@@ -110,6 +110,11 @@ EXPECTED_CONTRACTS = {
     },
 }
 
+ALLOWED_PRODUCTION_LICENSES = frozenset(
+    {"self-captured-commercial-ok", "licensed-partner-dataset", "commercial_ok"}
+)
+DEPLOYABLE_ADOPTION_TIERS = ("personal_kitchen", "public_release")
+
 PBX_ANCHOR_BUILD = "A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */; };"
 PBX_ANCHOR_REF = 'A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */ = {isa = PBXFileReference; lastKnownFileType = file; name = mill_classifier.tflite; path = CoffeeVideoMemo/Models/mill_classifier.tflite; sourceTree = "<group>"; };'
 PBX_ANCHOR_GROUP = "A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */,"
@@ -224,14 +229,32 @@ def inspect_tflite_flatbuffer(tflite_path: Path) -> Dict[str, Any]:
     }
 
 
+def _is_license_entry_allowed(lic: Any) -> Tuple[bool, str]:
+    """第7回レビュー §2: 許可リストに基づく明示的な商用利用許諾判定。"""
+    if not isinstance(lic, dict):
+        return False, "missing_license_object"
+    if lic.get("consentConfirmed") is not True:
+        return False, "consent_not_confirmed"
+    if lic.get("revoked") is True:
+        return False, "license_revoked"
+    ltype = str(lic.get("licenseType") or "").strip()
+    if ltype not in ALLOWED_PRODUCTION_LICENSES:
+        return False, f"license_not_in_allowlist:{ltype or 'empty'}"
+    return True, "ok"
+
+
 def validate_training_run(
     run_dir: Path,
     min_macro_f1: float = 0.70,
     min_test_samples: int = 18,
     max_tf_tflite_diff: float = 0.01,
-    adoption_tier: Optional[str] = None,
+    adoption_tier: str = "personal_kitchen",
 ) -> Dict[str, Any]:
     errors: List[str] = []
+    if adoption_tier not in DEPLOYABLE_ADOPTION_TIERS:
+        errors.append(
+            f"INVALID_OR_UNDEPLOYABLE_ADOPTION_TIER:{adoption_tier} (allowed={list(DEPLOYABLE_ADOPTION_TIERS)})"
+        )
     manifest_path = run_dir / "run_manifest.json"
     metrics_path = run_dir / "metrics.json"
 
@@ -365,8 +388,13 @@ def validate_training_run(
     if total_test_support < min_test_samples:
         errors.append(f"TEST_SUPPORT_INSUFFICIENT:{total_test_support} < {min_test_samples}")
 
-    # TF vs TFLite 変換比較結果の必須検証（欠落・NaN・超過を拒否）
-    tf_diff = manifest.get("tf_vs_tflite_max_abs_diff")
+    # TF vs TFLite 変換比較結果の必須検証（§2: 全クラス含む独立テストでの最大誤差・平均誤差・分類一致率）
+    tf_comp = manifest.get("tf_vs_tflite_comparison") or metrics.get("tf_vs_tflite_comparison")
+    tf_diff = (
+        tf_comp.get("max_abs_diff")
+        if isinstance(tf_comp, dict) and tf_comp.get("max_abs_diff") is not None
+        else manifest.get("tf_vs_tflite_max_abs_diff")
+    )
     if tf_diff is None or not isinstance(tf_diff, (int, float)) or isinstance(tf_diff, bool):
         errors.append("MISSING_TF_VS_TFLITE_DIFF")
     elif math.isnan(tf_diff) or math.isinf(tf_diff):
@@ -374,15 +402,25 @@ def validate_training_run(
     elif float(tf_diff) > max_tf_tflite_diff:
         errors.append(f"TF_VS_TFLITE_DIFF_TOO_HIGH:{tf_diff}")
 
-    # 採用ティア別ゲート（指定時）
-    if adoption_tier:
+    if not isinstance(tf_comp, dict):
+        errors.append("MISSING_FULL_TEST_TF_VS_TFLITE_COMPARISON")
+    else:
+        if tf_comp.get("all_classes_covered") is not True:
+            errors.append("TF_VS_TFLITE_COMPARISON_NOT_ALL_CLASSES_COVERED")
+        sc = tf_comp.get("sample_count")
+        if not isinstance(sc, int) or sc < len(contract["labels"]):
+            errors.append(f"TF_VS_TFLITE_SAMPLE_COUNT_INSUFFICIENT:{sc}<{len(contract['labels'])}")
+
+    # 採用ティア別品質ゲートを常時強制（§2: 品質ゲートを省略して配置できない）
+    if adoption_tier in DEPLOYABLE_ADOPTION_TIERS:
         from ml.train_coffee_models import evaluate_adoption_gate
 
         gate = evaluate_adoption_gate(
             metrics,
             task=task,
             tier=adoption_tier,
-            tf_vs_tflite_max_abs_diff=tf_diff if isinstance(tf_diff, (int, float)) else None,
+            tf_vs_tflite_max_abs_diff=tf_diff if isinstance(tf_diff, (int, float)) and not isinstance(tf_diff, bool) else None,
+            tf_vs_tflite_comparison=tf_comp if isinstance(tf_comp, dict) else None,
         )
         if not gate["passed"] or not gate["deployableToProduction"]:
             for r in gate["reasons"]:
@@ -390,17 +428,23 @@ def validate_training_run(
             if not gate["deployableToProduction"]:
                 errors.append(f"TIER_NOT_DEPLOYABLE:{adoption_tier}")
 
-    # ライセンス確認（商用不可・撤回・未確認を拒否）
+    # ライセンス確認（§2: 明示的許可リストのみ許可、source_licenses も全件確認）
     lic = manifest.get("license_info")
-    if not isinstance(lic, dict) or lic.get("consentConfirmed") is not True:
-        errors.append("DATASET_LICENSE_NOT_CONFIRMED")
-    elif lic.get("revoked") is True or lic.get("licenseType") in ("research_only", "non_commercial", "unknown", "revoked"):
-        errors.append(f"DATASET_LICENSE_NOT_COMMERCIAL_OK:{lic.get('licenseType')}")
+    lic_ok, lic_reason = _is_license_entry_allowed(lic)
+    if not lic_ok:
+        errors.append(f"DATASET_LICENSE_NOT_ALLOWED:{lic_reason}")
+    src_licenses = manifest.get("source_licenses")
+    if isinstance(src_licenses, dict):
+        for exp_id, src_lic in sorted(src_licenses.items()):
+            s_ok, s_reason = _is_license_entry_allowed(src_lic)
+            if not s_ok:
+                errors.append(f"SOURCE_LICENSE_NOT_ALLOWED({exp_id}):{s_reason}")
 
     return {
         "valid": len(errors) == 0,
         "errors": errors,
         "task": task,
+        "adoptionTier": adoption_tier,
         "modelFile": model_file,
         "modelName": contract["model_id"],
         "tflitePath": str(tflite_path),
@@ -413,6 +457,7 @@ def validate_training_run(
             "total_test_support": total_test_support,
             "all_classes_evaluated": metrics.get("all_classes_evaluated"),
             "tf_vs_tflite_max_abs_diff": tf_diff,
+            "tf_vs_tflite_comparison": tf_comp,
         },
     }
 
@@ -479,7 +524,7 @@ def deploy_runs(
     min_macro_f1: float = 0.70,
     min_test_samples: int = 18,
     dry_run: bool = False,
-    adoption_tier: Optional[str] = None,
+    adoption_tier: str = "personal_kitchen",
     _inject_failure_after_step: Optional[str] = None,
 ) -> Dict[str, Any]:
     # 1. 全モデル事前検証
@@ -799,7 +844,8 @@ def main() -> int:
     parser.add_argument(
         "--adoption-tier",
         choices=["personal_kitchen", "public_release"],
-        default=None,
+        default="personal_kitchen",
+        help="必須の製品品質ゲート採用ティア（既定: personal_kitchen、品質ゲート省略不可）",
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

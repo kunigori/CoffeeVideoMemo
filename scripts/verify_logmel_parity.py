@@ -19,6 +19,7 @@ Every executed platform pair compares EVERY float element and records:
   - per-platform status: PASSED | FAILED | SKIPPED
 """
 
+import argparse
 import json
 import math
 import os
@@ -312,14 +313,40 @@ def is_diff_within_tolerance(diff: Dict[str, Any]) -> bool:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="CoffeeVideoMemo Cross-Platform Real Numerical Log-Mel Parity Verifier"
+    )
+    parser.add_argument(
+        "--require-platforms",
+        nargs="+",
+        choices=[
+            "python_reference",
+            "tensorflow_training_fn",
+            "swift_ios_core",
+            "kotlin_android_extractor",
+        ],
+        default=["python_reference"],
+        help="必須検証プラットフォーム。SKIPPED または FAILED の場合は終了コード 1 で失敗する。",
+    )
+    parser.add_argument(
+        "--report-out",
+        type=Path,
+        required=False,
+        help="TensorFlow / Swift / Kotlin の区別付き数値比較結果を保存する JSON パス",
+    )
+    args = parser.parse_args()
+    required_platforms = list(dict.fromkeys(args.require_platforms))
+
     tmp_dir = Path(tempfile.mkdtemp(prefix="cvm_logmel_parity_"))
     report: Dict[str, Any] = {
+        "requiredPlatforms": required_platforms,
         "platforms": {
             "python_reference": {"status": "PASSED"},
             "tensorflow_training_fn": {"status": "SKIPPED", "reason": "not checked yet"},
             "swift_ios_core": {"status": "SKIPPED", "reason": "not checked yet"},
             "kotlin_android_extractor": {"status": "SKIPPED", "reason": "not checked yet"},
         },
+        "platformNumericalSummaries": {},
         "directPcmParity": {},
         "crossPlatformSwiftVsKotlin": {},
         "mediaEdgeCases": {},
@@ -769,6 +796,43 @@ def main() -> int:
                 "reason": f"kotlinc={kotlinc}, java={java_bin}",
             }
 
+        # プラットフォーム別（TensorFlow / Swift / Kotlin / Swift↔Kotlin）の数値比較サマリを区別して集計
+        def _summarize_comp(comp_key: str, source_map: Dict[str, Any], is_direct: bool = True) -> Dict[str, Any]:
+            diffs_max: List[float] = []
+            diffs_mean: List[float] = []
+            total_el = 0
+            all_passed = True
+            found = False
+            for case_data in source_map.values():
+                entry = case_data.get("comparisons", {}).get(comp_key) if is_direct else case_data
+                if not isinstance(entry, dict):
+                    continue
+                found = True
+                if entry.get("status") != "PASSED":
+                    all_passed = False
+                if isinstance(entry.get("maxAbsDiff"), (int, float)):
+                    diffs_max.append(float(entry["maxAbsDiff"]))
+                if isinstance(entry.get("meanAbsDiff"), (int, float)):
+                    diffs_mean.append(float(entry["meanAbsDiff"]))
+                total_el += int(entry.get("count", 0))
+            if not found:
+                return {"status": "SKIPPED", "checkedElements": 0, "maxAbsDiff": None, "meanAbsDiff": None}
+            return {
+                "status": "PASSED" if all_passed else "FAILED",
+                "checkedElements": total_el,
+                "maxAbsDiff": round(max(diffs_max), 7) if diffs_max else None,
+                "meanAbsDiff": round(sum(diffs_mean) / len(diffs_mean), 7) if diffs_mean else None,
+                "toleranceMax": TOLERANCE_MAX_ABS,
+                "toleranceMean": TOLERANCE_MEAN_ABS,
+            }
+
+        report["platformNumericalSummaries"] = {
+            "tensorflow_training_fn": _summarize_comp("python_vs_tensorflow", report["directPcmParity"]),
+            "swift_ios_core": _summarize_comp("python_vs_swift", report["directPcmParity"]),
+            "kotlin_android_extractor": _summarize_comp("python_vs_kotlin", report["directPcmParity"]),
+            "swift_vs_kotlin": _summarize_comp("", report["crossPlatformSwiftVsKotlin"], is_direct=False),
+        }
+
         executed_native = [
             p
             for p in ("tensorflow_training_fn", "swift_ios_core", "kotlin_android_extractor")
@@ -779,11 +843,24 @@ def main() -> int:
             for p, info in report["platforms"].items()
             if info["status"] == "SKIPPED"
         ]
+        missing_required = [
+            p
+            for p in required_platforms
+            if report["platforms"].get(p, {}).get("status") != "PASSED"
+        ]
+        if missing_required:
+            any_failed = True
+
         report["executedTargets"] = ["python_reference"] + executed_native
         report["skippedTargets"] = skipped_platforms
+        report["missingRequiredPlatforms"] = missing_required
         report["overallStatus"] = "FAILED" if any_failed else "PASSED"
 
-        print(json.dumps(report, ensure_ascii=False, indent=2))
+        out_text = json.dumps(report, ensure_ascii=False, indent=2)
+        if args.report_out:
+            args.report_out.parent.mkdir(parents=True, exist_ok=True)
+            args.report_out.write_text(out_text + "\n", encoding="utf-8")
+        print(out_text)
         return 1 if any_failed else 0
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

@@ -41,7 +41,9 @@ from ml.train_coffee_models import (
     check_training_preconditions,
     compute_classification_metrics,
     evaluate_adoption_gate,
+    evaluate_grind_intervals,
     merge_training_exports,
+    reconstruct_audio_event_intervals,
     sha256_file,
     validate_dataset_quality,
     verify_jpeg_integrity,
@@ -52,6 +54,7 @@ from scripts.deploy_trained_models import (
     inspect_tflite_flatbuffer,
     validate_training_run,
 )
+from scripts.evaluate_brew_session import evaluate_multimodal_sessions
 
 # Genuine 8x8 baseline JPEG (219 bytes, decodable by Pillow / ffmpeg / sips / TensorFlow)
 GENUINE_8X8_JPEG = base64.b64decode(
@@ -634,29 +637,61 @@ class MlPipelineTestSuite(unittest.TestCase):
             unknown_equipment_flags=[True] * 4 + [False] * (len(y_true) - 4),
         )
         self.assertTrue(metrics["all_classes_evaluated"])
+        self.assertEqual(metrics["evaluation_scope"], "single_modality_classifier")
         self.assertEqual(metrics["grinder_false_positive_rate"], 0.0)
         self.assertEqual(metrics["ambient_false_positive_rate"], 0.0)
-        self.assertEqual(metrics["rinse_vs_brew_confusion_rate"], 0.0)
+        self.assertEqual(metrics["classifier_discard_vs_pour_confusion_rate"], 0.0)
+        self.assertIsNone(metrics["multimodal_process_rinse_vs_brew_misclassification_rate"])
         self.assertEqual(metrics["grind_boundary_error_ms"], 125.0)
 
-        g_exp = evaluate_adoption_gate(metrics, "audio_event", "experimental", 0.0005)
+        metrics["grind_interval_evaluation"] = {
+            "status": "evaluated",
+            "gt_count": 3,
+            "pred_count": 3,
+            "matched_count": 3,
+            "missed_count": 0,
+            "false_positive_count": 0,
+            "interval_detection_rate": 1.0,
+            "start_error_ms_mae": 100.0,
+            "end_error_ms_mae": 150.0,
+            "boundary_error_ms_mae": 125.0,
+        }
+        full_comp = {
+            "sample_count": len(AUDIO_EVENT_CLASSES) * 3,
+            "classes_covered": list(AUDIO_EVENT_CLASSES),
+            "missing_classes": [],
+            "all_classes_covered": True,
+            "max_abs_diff": 0.0005,
+            "mean_abs_diff": 0.0001,
+            "classification_agreement_rate": 1.0,
+        }
+
+        g_exp = evaluate_adoption_gate(
+            metrics, "audio_event", "experimental", 0.0005, tf_vs_tflite_comparison=full_comp
+        )
         self.assertTrue(g_exp["passed"])
         self.assertFalse(g_exp["deployableToProduction"])  # experimental is NEVER prod-deployable
 
-        g_pk = evaluate_adoption_gate(metrics, "audio_event", "personal_kitchen", 0.0005)
+        g_pk = evaluate_adoption_gate(
+            metrics, "audio_event", "personal_kitchen", 0.0005, tf_vs_tflite_comparison=full_comp
+        )
         self.assertTrue(g_pk["passed"], msg=g_pk)
         self.assertTrue(g_pk["deployableToProduction"])
 
         # Only 3 sessions/class -> fails public_release (requires >= 5 sessions/class)
-        g_pub = evaluate_adoption_gate(metrics, "audio_event", "public_release", 0.0005)
+        g_pub = evaluate_adoption_gate(
+            metrics, "audio_event", "public_release", 0.0005, tf_vs_tflite_comparison=full_comp
+        )
         self.assertFalse(g_pub["passed"])
         self.assertTrue(any("CLASS_TEST_SESSIONS_SHORTAGE" in r for r in g_pub["reasons"]))
 
         # NaN metric rejected immediately
         bad_metrics = {**metrics, "macro_f1_all_classes": float("nan")}
-        g_nan = evaluate_adoption_gate(bad_metrics, "audio_event", "personal_kitchen", 0.0005)
+        g_nan = evaluate_adoption_gate(
+            bad_metrics, "audio_event", "personal_kitchen", 0.0005, tf_vs_tflite_comparison=full_comp
+        )
         self.assertFalse(g_nan["passed"])
-        self.assertTrue(any("INVALID_METRIC" in r for r in g_nan["reasons"]))
+        self.assertTrue(any("MISSING_OR_INVALID_METRIC" in r for r in g_nan["reasons"]))
 
     # ---------- §5: Deployment Validation, Dry-Run, Duplicate Conflict & Rollback ----------
 
@@ -703,6 +738,15 @@ class MlPipelineTestSuite(unittest.TestCase):
                         "color_order": "RGB",
                     },
                     "tf_vs_tflite_max_abs_diff": 0.0004,
+                    "tf_vs_tflite_comparison": {
+                        "sample_count": 27,
+                        "classes_covered": list(DRIPPER_VISUAL_STATES),
+                        "missing_classes": [],
+                        "all_classes_covered": True,
+                        "max_abs_diff": 0.0004,
+                        "mean_abs_diff": 0.0001,
+                        "classification_agreement_rate": 1.0,
+                    },
                     "model_file": "dripper_state_classifier.tflite",
                     "model_sha256": vis_sha,
                 },
@@ -713,12 +757,14 @@ class MlPipelineTestSuite(unittest.TestCase):
         (vis_run / "metrics.json").write_text(
             json.dumps(
                 {
+                    "evaluation_scope": "single_modality_classifier",
                     "accuracy": 0.88,
                     "macro_f1": 0.86,
                     "macro_f1_all_classes": 0.86,
                     "min_per_class_f1": 0.82,
                     "all_classes_evaluated": True,
                     "unevaluated_classes": [],
+                    "classifier_paper_vs_grounds_confusion_rate": 0.02,
                     "per_class": {
                         c: {"support": 3, "f1": 0.86, "test_sessions": 2}
                         for c in DRIPPER_VISUAL_STATES
@@ -751,6 +797,15 @@ class MlPipelineTestSuite(unittest.TestCase):
                     "labels": AUDIO_EVENT_CLASSES,
                     "input_spec": {"format": "log_mel_64_window_v1", "shape": [1, 96, 64, 1]},
                     "tf_vs_tflite_max_abs_diff": 0.0002,
+                    "tf_vs_tflite_comparison": {
+                        "sample_count": 24,
+                        "classes_covered": list(AUDIO_EVENT_CLASSES),
+                        "missing_classes": [],
+                        "all_classes_covered": True,
+                        "max_abs_diff": 0.0002,
+                        "mean_abs_diff": 0.00005,
+                        "classification_agreement_rate": 1.0,
+                    },
                     "model_file": "coffee_audio_classifier.tflite",
                     "model_sha256": aud_sha,
                 },
@@ -761,6 +816,7 @@ class MlPipelineTestSuite(unittest.TestCase):
         (aud_run / "metrics.json").write_text(
             json.dumps(
                 {
+                    "evaluation_scope": "single_modality_classifier",
                     "accuracy": 0.85,
                     "macro_f1": 0.84,
                     "macro_f1_all_classes": 0.84,
@@ -769,6 +825,20 @@ class MlPipelineTestSuite(unittest.TestCase):
                     "unevaluated_classes": [],
                     "grinder_false_positive_rate": 0.02,
                     "ambient_false_positive_rate": 0.03,
+                    "classifier_discard_vs_pour_confusion_rate": 0.02,
+                    "grind_boundary_error_ms": 220.0,
+                    "grind_interval_evaluation": {
+                        "status": "evaluated",
+                        "gt_count": 4,
+                        "pred_count": 4,
+                        "matched_count": 4,
+                        "missed_count": 0,
+                        "false_positive_count": 0,
+                        "interval_detection_rate": 1.0,
+                        "start_error_ms_mae": 200.0,
+                        "end_error_ms_mae": 240.0,
+                        "boundary_error_ms_mae": 220.0,
+                    },
                     "per_class": {
                         c: {"support": 3, "f1": 0.84, "test_sessions": 2}
                         for c in AUDIO_EVENT_CLASSES
@@ -839,6 +909,7 @@ class MlPipelineTestSuite(unittest.TestCase):
         shutil.copytree(vis_run, bad_nodiff)
         m_nd = json.loads((bad_nodiff / "run_manifest.json").read_text())
         del m_nd["tf_vs_tflite_max_abs_diff"]
+        m_nd.pop("tf_vs_tflite_comparison", None)
         (bad_nodiff / "run_manifest.json").write_text(json.dumps(m_nd), encoding="utf-8")
         v_nd = validate_training_run(bad_nodiff)
         self.assertFalse(v_nd["valid"])
@@ -1021,6 +1092,215 @@ class MlPipelineTestSuite(unittest.TestCase):
         )
         self.assertEqual(r_test_only["pipelineType"], "test_only_pipeline")
         self.assertFalse(r_test_only["hasDeployableArtifacts"])
+
+    # ---------- 第7回レビュー §1: グラインド区間再構築・評価＆必須指標未取得時の fail-closed ゲート ----------
+
+    def test_review7_grind_interval_reconstruction_and_fail_closed_gate(self) -> None:
+        win_preds = [
+            # Session s1: 2 consecutive overlapping windows -> merged [1000, 2440]
+            {"sessionId": "s1", "startMs": 1000, "endMs": 1960, "eventClass": "electric_grinder", "confidence": 0.90},
+            {"sessionId": "s1", "startMs": 1480, "endMs": 2440, "eventClass": "electric_grinder", "confidence": 0.85},
+            # Low confidence window must be ignored
+            {"sessionId": "s1", "startMs": 5000, "endMs": 5960, "eventClass": "electric_grinder", "confidence": 0.30},
+            # False positive window in s1 (no GT at 9000..9960)
+            {"sessionId": "s1", "startMs": 9000, "endMs": 9960, "eventClass": "hand_grinder", "confidence": 0.80},
+            # Ambient noise ignored
+            {"sessionId": "s1", "startMs": 12000, "endMs": 12960, "eventClass": "ambient_noise", "confidence": 0.99},
+        ]
+        pred_intervals = reconstruct_audio_event_intervals(
+            win_preds, target_classes={"electric_grinder", "hand_grinder"}
+        )
+        self.assertEqual(len(pred_intervals), 2)
+        self.assertEqual((pred_intervals[0]["startMs"], pred_intervals[0]["endMs"]), (1000, 2440))
+
+        gt_intervals = [
+            {"sessionId": "s1", "eventClass": "electric_grinder", "startMs": 900, "endMs": 2640},
+            {"sessionId": "s2", "eventClass": "hand_grinder", "startMs": 3000, "endMs": 6000},  # missed!
+        ]
+        ev = evaluate_grind_intervals(gt_intervals, pred_intervals)
+        self.assertEqual(ev["status"], "evaluated")
+        self.assertEqual(ev["matched_count"], 1)
+        self.assertEqual(ev["missed_count"], 1)
+        self.assertEqual(ev["false_positive_count"], 1)
+        self.assertEqual(ev["interval_detection_rate"], 0.5)
+        self.assertEqual(ev["start_error_ms_mae"], 100.0)
+        self.assertEqual(ev["end_error_ms_mae"], 200.0)
+        self.assertEqual(ev["boundary_error_ms_mae"], 150.0)
+
+        # Empty GT -> explicitly unevaluable (never fakes 0ms!)
+        ev_empty = evaluate_grind_intervals([], pred_intervals)
+        self.assertEqual(ev_empty["status"], "unevaluable")
+        self.assertIsNone(ev_empty["boundary_error_ms_mae"])
+
+        # Fail-closed gate: missing grind_boundary_error_ms / grind_interval_evaluation MUST FAIL personal_kitchen!
+        incomplete_metrics = {
+            "accuracy": 0.95,
+            "macro_f1_all_classes": 0.95,
+            "min_per_class_f1": 0.90,
+            "all_classes_evaluated": True,
+            "unevaluated_classes": [],
+            "grinder_false_positive_rate": 0.01,
+            "ambient_false_positive_rate": 0.01,
+            "classifier_discard_vs_pour_confusion_rate": 0.01,
+            "grind_boundary_error_ms": None,
+            "per_class": {c: {"support": 3, "f1": 0.95, "test_sessions": 2} for c in AUDIO_EVENT_CLASSES},
+        }
+        g_missing = evaluate_adoption_gate(
+            incomplete_metrics,
+            task="audio_event",
+            tier="personal_kitchen",
+            tf_vs_tflite_max_abs_diff=0.0002,
+            tf_vs_tflite_comparison={
+                "sample_count": 24,
+                "all_classes_covered": True,
+                "max_abs_diff": 0.0002,
+                "mean_abs_diff": 0.0001,
+                "classification_agreement_rate": 1.0,
+            },
+        )
+        self.assertFalse(g_missing["passed"])
+        self.assertTrue(any("MISSING_MANDATORY_METRIC:grind_boundary_error_ms" in r for r in g_missing["reasons"]))
+
+    # ---------- 第7回レビュー §2: デプロイ許可リスト・既定 personal_kitchen ゲート・全クラス TF/TFLite 比較 ----------
+
+    def test_review7_deploy_allowlist_mandatory_tier_and_full_tflite_comparison(self) -> None:
+        stage, vis_run, aud_run = self._make_staging_repo_and_valid_runs()
+
+        # 1. Non-allowlisted custom license MUST be rejected (even though not in old denylist)
+        bad_lic = self.tmp / "runs" / "bad_custom_lic"
+        shutil.copytree(vis_run, bad_lic)
+        m = json.loads((bad_lic / "run_manifest.json").read_text(encoding="utf-8"))
+        m["license_info"] = {"consentConfirmed": True, "licenseType": "cc-by-nc-custom"}
+        (bad_lic / "run_manifest.json").write_text(json.dumps(m), encoding="utf-8")
+        v_lic = validate_training_run(bad_lic)
+        self.assertFalse(v_lic["valid"])
+        self.assertTrue(any("DATASET_LICENSE_NOT_ALLOWED" in e for e in v_lic["errors"]))
+
+        # 2. adoption_tier='experimental' MUST be rejected for production deployment
+        v_exp = validate_training_run(vis_run, adoption_tier="experimental")
+        self.assertFalse(v_exp["valid"])
+        self.assertTrue(any("INVALID_OR_UNDEPLOYABLE_ADOPTION_TIER" in e for e in v_exp["errors"]))
+
+        # 3. Default adoption_tier='personal_kitchen' cannot be bypassed — missing tf_vs_tflite_comparison fails!
+        bad_comp = self.tmp / "runs" / "bad_no_full_comp"
+        shutil.copytree(vis_run, bad_comp)
+        mc = json.loads((bad_comp / "run_manifest.json").read_text(encoding="utf-8"))
+        del mc["tf_vs_tflite_comparison"]
+        (bad_comp / "run_manifest.json").write_text(json.dumps(mc), encoding="utf-8")
+        v_comp = validate_training_run(bad_comp)
+        self.assertFalse(v_comp["valid"])
+        self.assertTrue(any("MISSING_FULL_TEST_TF_VS_TFLITE_COMPARISON" in e for e in v_comp["errors"]))
+
+        # 4. Partial-class TF/TFLite comparison rejected
+        bad_partial = self.tmp / "runs" / "bad_partial_comp"
+        shutil.copytree(aud_run, bad_partial)
+        mp = json.loads((bad_partial / "run_manifest.json").read_text(encoding="utf-8"))
+        mp["tf_vs_tflite_comparison"]["all_classes_covered"] = False
+        (bad_partial / "run_manifest.json").write_text(json.dumps(mp), encoding="utf-8")
+        v_part = validate_training_run(bad_partial)
+        self.assertFalse(v_part["valid"])
+        self.assertTrue(any("NOT_ALL_CLASSES_COVERED" in e for e in v_part["errors"]))
+
+        # 5. Default deploy_runs(repo_root=stage) without specifying adoption_tier enforces personal_kitchen cleanly
+        ok_dry = deploy_runs([vis_run, aud_run], repo_root=stage, dry_run=True)
+        self.assertEqual(ok_dry["errors"], [])
+
+    # ---------- 第7回レビュー §1: マルチモーダル工程認識＆抽出数値 評価スクリプト ----------
+
+    def test_review7_multimodal_brew_session_evaluator(self) -> None:
+        # 1. No real data -> explicit unevaluable
+        empty_eval = evaluate_multimodal_sessions([])
+        self.assertEqual(empty_eval["evaluation_scope"], "multimodal_process_recognition")
+        self.assertEqual(empty_eval["status"], "unevaluable")
+        self.assertIsNone(empty_eval["rinse_vs_brew_process_evaluation"]["misclassification_rate"])
+
+        # 2. Predicted vs GT BrewSession with 1 rinse (misclassified as bloom_pour) + 2 brew pours (correct)
+        gt_sess = {
+            "sessionId": "eval_s1",
+            "processEvents": [
+                {"eventType": "grinding", "startMs": 2000, "endMs": 10000},
+                {"eventType": "paper_rinse", "startMs": 12000, "endMs": 20000},
+                {"eventType": "bloom_pour", "startMs": 30000, "endMs": 40000},
+                {"eventType": "brew_pour", "startMs": 60000, "endMs": 80000},
+            ],
+            "brewSummary": {
+                "coffeeBeansGrams": 15.0,
+                "rinseWaterGrams": 120.0,
+                "totalBrewWaterGrams": 250.0,
+                "totalBrewTimeMs": 150000,
+                "pourCount": 2,
+            },
+        }
+        pred_sess = {
+            "sessionId": "eval_s1",
+            "processEvents": [
+                {"eventType": "grinding", "startMs": 2200, "endMs": 9700},
+                {"eventType": "bloom_pour", "startMs": 12500, "endMs": 19500},  # rinse misclassified as brew!
+                {"eventType": "bloom_pour", "startMs": 30000, "endMs": 40000},
+                {"eventType": "brew_pour", "startMs": 60000, "endMs": 80000},
+            ],
+            "brewSummary": {
+                "coffeeBeansGrams": 15.2,
+                "rinseWaterGrams": 0.0,
+                "totalBrewWaterGrams": 370.0,
+                "totalBrewTimeMs": 152000,
+                "pourCount": 3,
+            },
+        }
+        res = evaluate_multimodal_sessions([(pred_sess, gt_sess)])
+        self.assertEqual(res["status"], "evaluated")
+        rb = res["rinse_vs_brew_process_evaluation"]
+        self.assertEqual(rb["rinse_misclassified_as_brew"], 1)
+        self.assertEqual(rb["brew_misclassified_as_rinse"], 0)
+        self.assertAlmostEqual(rb["misclassification_rate"], 1 / 3, places=3)
+        self.assertEqual(res["grind_interval_evaluation"]["start_error_ms_mae"], 200.0)
+        self.assertEqual(res["grind_interval_evaluation"]["end_error_ms_mae"], 300.0)
+        self.assertEqual(res["brew_metrics_evaluation"]["beans_weight_g"]["mae"], 0.2)
+        self.assertEqual(res["brew_metrics_evaluation"]["rinse_water_g"]["mae"], 120.0)
+        self.assertEqual(res["brew_metrics_evaluation"]["brew_water_g"]["mae"], 120.0)
+        self.assertEqual(res["brew_metrics_evaluation"]["brew_time_ms"]["mae"], 2000.0)
+        self.assertEqual(res["brew_metrics_evaluation"]["pour_count"]["exact_match_rate"], 0.0)
+
+    # ---------- 第7回レビュー §3: verify_logmel_parity.py --require-platforms 失敗検証 ----------
+
+    def test_review7_logmel_parity_required_platforms_and_report_output(self) -> None:
+        report_path = self.tmp / "logmel_report.json"
+        res_ok = subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "scripts/verify_logmel_parity.py"),
+                "--require-platforms",
+                "python_reference",
+                "--report-out",
+                str(report_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res_ok.returncode, 0, msg=res_ok.stderr + res_ok.stdout)
+        self.assertTrue(report_path.exists())
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertIn("tensorflow_training_fn", rep["platformNumericalSummaries"])
+        self.assertIn("swift_ios_core", rep["platformNumericalSummaries"])
+        self.assertIn("kotlin_android_extractor", rep["platformNumericalSummaries"])
+
+        # If a platform is SKIPPED (e.g., tensorflow_training_fn when TF absent), requiring it MUST fail!
+        if rep["platforms"]["tensorflow_training_fn"]["status"] == "SKIPPED":
+            res_fail = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "scripts/verify_logmel_parity.py"),
+                    "--require-platforms",
+                    "python_reference",
+                    "tensorflow_training_fn",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_fail.returncode, 1)
+            fail_rep = json.loads(res_fail.stdout)
+            self.assertEqual(fail_rep["overallStatus"], "FAILED")
+            self.assertIn("tensorflow_training_fn", fail_rep["missingRequiredPlatforms"])
 
 
 if __name__ == "__main__":

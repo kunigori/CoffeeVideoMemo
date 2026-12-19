@@ -19,10 +19,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22 with npm cache
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -49,15 +49,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
       - name: Setup JDK 21 (for real Kotlin Log-Mel execution)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -65,11 +65,11 @@ jobs:
       - name: Verify bundled TFLite cross-platform SHA-256 parity
         run: python3 ml/verify_tflite_models.py --check-parity-only
 
-      - name: Run ML quality audit, merge, FlatBuffer & deployment rollback tests
+      - name: Run ML quality audit, evaluation gates, deployment rollback & brew-eval tests
         run: python3 scripts/test_ml_pipeline.py
 
-      - name: Run real numerical Log-Mel parity (Python vs Kotlin; Swift/TF explicitly reported if skipped)
-        run: python3 scripts/verify_logmel_parity.py
+      - name: Run real numerical Log-Mel parity (FAIL if Kotlin or Python skipped)
+        run: python3 scripts/verify_logmel_parity.py --require-platforms python_reference kotlin_android_extractor --report-out /tmp/logmel_parity_ci_report.json
 
   android-kotlin-compile:
     name: Android Kotlin Compile & Debug APK Build (ubuntu-latest, Free Tier)
@@ -78,22 +78,22 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22 with npm cache
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Setup JDK 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Install JS dependencies and patches
         run: npm ci

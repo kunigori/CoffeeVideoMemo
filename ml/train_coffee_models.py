@@ -45,10 +45,11 @@ RESEARCH_ONLY_LICENSE_TYPES = frozenset(
     {"self-captured-research-only", "research_only", "research-only", "non-commercial"}
 )
 
-# 第6回レビュー §6: 採用ティア別の品質基準（少数データ基準を一般公開品質と混同しない）
+# 第6〜7回レビュー: 採用ティア別の品質基準（少数データ基準を一般公開品質と混同しない・必須評価値未取得時は通過不可）
 ADOPTION_TIER_THRESHOLDS: Dict[str, Dict[str, Any]] = {
     "experimental": {
         "require_all_classes": False,
+        "require_mandatory_metrics": False,
         "min_macro_f1": 0.0,
         "min_per_class_f1": 0.0,
         "min_test_sessions_per_class": 0,
@@ -56,11 +57,15 @@ ADOPTION_TIER_THRESHOLDS: Dict[str, Dict[str, Any]] = {
         "max_ambient_fpr": 1.0,
         "max_rinse_brew_confusion": 1.0,
         "max_grind_boundary_error_ms": 10000.0,
+        "min_grind_interval_detection_rate": 0.0,
         "max_tf_tflite_diff": 0.05,
+        "max_tf_tflite_mean_diff": 0.02,
+        "min_tf_tflite_agreement_rate": 0.0,
         "deployable_to_production": False,
     },
     "personal_kitchen": {
         "require_all_classes": True,
+        "require_mandatory_metrics": True,
         "min_macro_f1": 0.70,
         "min_per_class_f1": 0.55,
         "min_test_sessions_per_class": 1,
@@ -68,11 +73,15 @@ ADOPTION_TIER_THRESHOLDS: Dict[str, Dict[str, Any]] = {
         "max_ambient_fpr": 0.12,
         "max_rinse_brew_confusion": 0.10,
         "max_grind_boundary_error_ms": 1500.0,
+        "min_grind_interval_detection_rate": 0.75,
         "max_tf_tflite_diff": 0.01,
+        "max_tf_tflite_mean_diff": 0.005,
+        "min_tf_tflite_agreement_rate": 0.98,
         "deployable_to_production": True,
     },
     "public_release": {
         "require_all_classes": True,
+        "require_mandatory_metrics": True,
         "min_macro_f1": 0.85,
         "min_per_class_f1": 0.75,
         "min_test_sessions_per_class": 5,
@@ -80,9 +89,12 @@ ADOPTION_TIER_THRESHOLDS: Dict[str, Dict[str, Any]] = {
         "max_ambient_fpr": 0.03,
         "max_rinse_brew_confusion": 0.02,
         "max_grind_boundary_error_ms": 800.0,
+        "min_grind_interval_detection_rate": 0.90,
         "min_occlusion_recall": 0.75,
         "min_unknown_equipment_recall": 0.75,
         "max_tf_tflite_diff": 0.005,
+        "max_tf_tflite_mean_diff": 0.002,
+        "min_tf_tflite_agreement_rate": 0.99,
         "deployable_to_production": True,
     },
 }
@@ -1406,6 +1418,7 @@ def compute_classification_metrics(
     min_per_class_f1 = round(min(f1s_all) if f1s_all else 0.0, 4)
 
     result: Dict[str, Any] = {
+        "evaluation_scope": "single_modality_classifier",
         "accuracy": round(correct / total, 4),
         "macro_f1": macro_f1_all,
         "macro_f1_all_classes": macro_f1_all,
@@ -1425,7 +1438,7 @@ def compute_classification_metrics(
         non_g_fp = sum(1 for t, p in zip(y_true, y_pred) if t not in g_idxs and p in g_idxs)
         result["grinder_false_positive_rate"] = round(
             non_g_fp / non_g_total, 4
-        ) if non_g_total > 0 else 0.0
+        ) if non_g_total > 0 else None
 
     # 音響: 環境音誤検出率 (ambient_noise -> non-ambient)
     if "ambient_noise" in labels:
@@ -1434,9 +1447,10 @@ def compute_classification_metrics(
         amb_fp = sum(1 for t, p in zip(y_true, y_pred) if t == amb_idx and p != amb_idx)
         result["ambient_false_positive_rate"] = round(
             amb_fp / amb_total, 4
-        ) if amb_total > 0 else 0.0
+        ) if amb_total > 0 else None
 
-    # リンス vs 本抽出誤分類率（視覚: dry_paper/wet_paper <-> dry_grounds/wet_grounds/pouring）
+    # 第7回レビュー §1: 単一モダリティ分類器のクラス混同指標と、
+    # マルチモーダル工程認識のリンス/本抽出誤分類率を明確に分離する。
     if "wet_paper" in labels and "pouring" in labels:
         rinse_idxs = {labels.index("dry_paper"), labels.index("wet_paper")}
         brew_idxs = {labels.index("dry_grounds"), labels.index("wet_grounds"), labels.index("pouring")}
@@ -1446,9 +1460,10 @@ def compute_classification_metrics(
             for t, p in zip(y_true, y_pred)
             if (t in rinse_idxs and p in brew_idxs) or (t in brew_idxs and p in rinse_idxs)
         )
-        result["rinse_vs_brew_confusion_rate"] = round(
-            rb_confused / rb_total, 4
-        ) if rb_total > 0 else 0.0
+        result["classifier_paper_vs_grounds_confusion_rate"] = (
+            round(rb_confused / rb_total, 4) if rb_total > 0 else None
+        )
+        result["multimodal_process_rinse_vs_brew_misclassification_rate"] = None
     elif "liquid_discard" in labels and "water_pouring" in labels:
         d_idx = labels.index("liquid_discard")
         p_idx = labels.index("water_pouring")
@@ -1458,18 +1473,22 @@ def compute_classification_metrics(
             for t, p in zip(y_true, y_pred)
             if (t == d_idx and p == p_idx) or (t == p_idx and p == d_idx)
         )
-        result["rinse_vs_brew_confusion_rate"] = round(
-            rb_confused / rb_total, 4
-        ) if rb_total > 0 else 0.0
+        result["classifier_discard_vs_pour_confusion_rate"] = (
+            round(rb_confused / rb_total, 4) if rb_total > 0 else None
+        )
+        result["multimodal_process_rinse_vs_brew_misclassification_rate"] = None
 
-    # グラインド開始・終了時刻誤差 MAE (ms)
+    # グラインド開始・終了時刻誤差 MAE (ms)（後方互換引数。実評価は evaluate_grind_intervals を使用）
     if grind_boundary_pairs_ms:
-        errs = [
-            (abs(ts - ps) + abs(te - pe)) / 2.0
-            for ts, te, ps, pe in grind_boundary_pairs_ms
-        ]
+        start_errs = [abs(ts - ps) for ts, _te, ps, _pe in grind_boundary_pairs_ms]
+        end_errs = [abs(te - pe) for _ts, te, _ps, pe in grind_boundary_pairs_ms]
+        errs = [(s + e) / 2.0 for s, e in zip(start_errs, end_errs)]
+        result["grind_start_error_ms_mae"] = round(sum(start_errs) / len(start_errs), 1)
+        result["grind_end_error_ms_mae"] = round(sum(end_errs) / len(end_errs), 1)
         result["grind_boundary_error_ms"] = round(sum(errs) / len(errs), 1)
     else:
+        result["grind_start_error_ms_mae"] = None
+        result["grind_end_error_ms_mae"] = None
         result["grind_boundary_error_ms"] = None
 
     # 遮蔽物・未知器具サブセット精度
@@ -1512,78 +1531,329 @@ def compute_classification_metrics(
     return result
 
 
+GRINDER_AUDIO_CLASSES = frozenset({"electric_grinder", "hand_grinder"})
+
+
+def reconstruct_audio_event_intervals(
+    window_predictions: List[Dict[str, Any]],
+    target_classes: Optional[Set[str]] = None,
+    max_gap_ms: int = 600,
+    min_confidence: float = 0.45,
+) -> List[Dict[str, Any]]:
+    """
+    第7回レビュー §1: 音響モデルの時間窓ごとの推論結果からイベント区間 [startMs, endMs] を生成する。
+    iOS MediaAnalysisBridge.swift / Android MediaAnalysisModule.kt と同一の結合規則（600msギャップ・信頼度0.45以上）を使用。
+    """
+    filtered = [
+        w
+        for w in window_predictions
+        if float(w.get("confidence", 0.0)) >= min_confidence
+        and (target_classes is None or w.get("eventClass") in target_classes)
+        and w.get("eventClass") not in ("ambient_noise", "unknown", None)
+    ]
+    by_session: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for w in filtered:
+        by_session[str(w.get("sessionId") or "")].append(w)
+
+    intervals: List[Dict[str, Any]] = []
+    for sid in sorted(by_session.keys()):
+        wins = sorted(by_session[sid], key=lambda x: (int(x["startMs"]), int(x["endMs"])))
+        for w in wins:
+            st = int(w["startMs"])
+            en = int(w["endMs"])
+            cls = str(w["eventClass"])
+            conf = float(w.get("confidence", 0.0))
+            if (
+                intervals
+                and intervals[-1]["sessionId"] == sid
+                and intervals[-1]["eventClass"] == cls
+                and st <= intervals[-1]["endMs"] + max_gap_ms
+            ):
+                prev = intervals[-1]
+                prev["endMs"] = max(prev["endMs"], en)
+                prev["_confSum"] += conf
+                prev["_count"] += 1
+            else:
+                intervals.append(
+                    {
+                        "sessionId": sid,
+                        "eventClass": cls,
+                        "startMs": st,
+                        "endMs": en,
+                        "_confSum": conf,
+                        "_count": 1,
+                    }
+                )
+    out: List[Dict[str, Any]] = []
+    for seg in intervals:
+        out.append(
+            {
+                "sessionId": seg["sessionId"],
+                "eventClass": seg["eventClass"],
+                "startMs": seg["startMs"],
+                "endMs": seg["endMs"],
+                "confidence": round(seg["_confSum"] / max(1, seg["_count"]), 4),
+            }
+        )
+    return out
+
+
+def _interval_iou_ms(a_start: int, a_end: int, b_start: int, b_end: int) -> float:
+    inter = max(0, min(a_end, b_end) - max(a_start, b_start))
+    if inter <= 0:
+        return 0.0
+    union = max(a_end, b_end) - min(a_start, b_start)
+    return inter / union if union > 0 else 0.0
+
+
+def evaluate_grind_intervals(
+    gt_intervals: List[Dict[str, Any]],
+    pred_intervals: List[Dict[str, Any]],
+    iou_threshold: float = 0.25,
+) -> Dict[str, Any]:
+    """
+    第7回レビュー §1: 予測グラインド区間と正解グラインド区間を比較し、
+    開始時刻誤差・終了時刻誤差・区間検出率・未検出・誤検出を評価する。
+    正解データが存在しない場合は評価不能 (status='unevaluable') を返す。
+    """
+    gt_grind = [
+        g
+        for g in gt_intervals
+        if g.get("eventClass") in GRINDER_AUDIO_CLASSES or g.get("eventType") == "grinding"
+    ]
+    pred_grind = [
+        p
+        for p in pred_intervals
+        if p.get("eventClass") in GRINDER_AUDIO_CLASSES or p.get("eventType") == "grinding"
+    ]
+
+    if not gt_grind:
+        return {
+            "status": "unevaluable",
+            "reason": "no_ground_truth_grind_intervals",
+            "gt_count": 0,
+            "pred_count": len(pred_grind),
+            "matched_count": 0,
+            "missed_count": 0,
+            "false_positive_count": len(pred_grind),
+            "interval_detection_rate": None,
+            "start_error_ms_mae": None,
+            "end_error_ms_mae": None,
+            "boundary_error_ms_mae": None,
+        }
+
+    # セッション単位で IoU 最大の1対1貪欲マッチングを実施
+    gt_by_sess: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    pred_by_sess: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for g in gt_grind:
+        gt_by_sess[str(g.get("sessionId") or "")].append(g)
+    for p in pred_grind:
+        pred_by_sess[str(p.get("sessionId") or "")].append(p)
+
+    start_errors: List[float] = []
+    end_errors: List[float] = []
+    matched_count = 0
+    missed_count = 0
+    fp_count = 0
+
+    all_sids = sorted(set(gt_by_sess.keys()) | set(pred_by_sess.keys()))
+    for sid in all_sids:
+        gts = gt_by_sess.get(sid, [])
+        preds = pred_by_sess.get(sid, [])
+        cand_pairs: List[Tuple[float, int, int]] = []
+        for gi, g in enumerate(gts):
+            for pi, p in enumerate(preds):
+                iou = _interval_iou_ms(
+                    int(g["startMs"]), int(g["endMs"]), int(p["startMs"]), int(p["endMs"])
+                )
+                if iou >= iou_threshold:
+                    cand_pairs.append((iou, gi, pi))
+        cand_pairs.sort(reverse=True)
+        used_g: Set[int] = set()
+        used_p: Set[int] = set()
+        for _iou, gi, pi in cand_pairs:
+            if gi in used_g or pi in used_p:
+                continue
+            used_g.add(gi)
+            used_p.add(pi)
+            matched_count += 1
+            start_errors.append(abs(int(gts[gi]["startMs"]) - int(preds[pi]["startMs"])))
+            end_errors.append(abs(int(gts[gi]["endMs"]) - int(preds[pi]["endMs"])))
+        missed_count += len(gts) - len(used_g)
+        fp_count += len(preds) - len(used_p)
+
+    det_rate = round(matched_count / len(gt_grind), 4)
+    start_mae = round(sum(start_errors) / len(start_errors), 1) if start_errors else None
+    end_mae = round(sum(end_errors) / len(end_errors), 1) if end_errors else None
+    boundary_mae = (
+        round((start_mae + end_mae) / 2.0, 1)
+        if start_mae is not None and end_mae is not None
+        else None
+    )
+    return {
+        "status": "evaluated",
+        "reason": None,
+        "gt_count": len(gt_grind),
+        "pred_count": len(pred_grind),
+        "matched_count": matched_count,
+        "missed_count": missed_count,
+        "false_positive_count": fp_count,
+        "interval_detection_rate": det_rate,
+        "start_error_ms_mae": start_mae,
+        "end_error_ms_mae": end_mae,
+        "boundary_error_ms_mae": boundary_mae,
+    }
+
+
 def evaluate_adoption_gate(
     metrics: Dict[str, Any],
     task: str,
     tier: str = "personal_kitchen",
     tf_vs_tflite_max_abs_diff: Optional[float] = None,
+    tf_vs_tflite_comparison: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    第6回レビュー §6: 採用ティア別（experimental / personal_kitchen / public_release）に
-    製品品質ゲートを厳格判定する。NaN / Infinity は即座に拒否する。
+    第6〜7回レビュー: 採用ティア別（experimental / personal_kitchen / public_release）に
+    製品品質ゲートを厳格判定する。
+    - NaN / Infinity は即座に拒否
+    - 本番ティア（personal_kitchen / public_release）では必須評価値が未取得（None）の場合も通過させない（fail-closed）
+    - TF vs TFLite 変換比較は全クラス含む独立テストデータでの最大誤差・平均誤差・分類一致率を検証
     """
     if tier not in ADOPTION_TIER_THRESHOLDS:
         raise ValueError(f"Unknown adoption tier: {tier}")
     cfg = ADOPTION_TIER_THRESHOLDS[tier]
+    require_mandatory = bool(cfg.get("require_mandatory_metrics", True))
     reasons: List[str] = []
 
     def _is_bad_num(val: Any) -> bool:
-        return isinstance(val, (int, float)) and (math.isnan(val) or math.isinf(val))
+        return isinstance(val, bool) or (
+            isinstance(val, (int, float)) and (math.isnan(val) or math.isinf(val))
+        )
+
+    def _is_valid_num(val: Any) -> bool:
+        return isinstance(val, (int, float)) and not isinstance(val, bool) and not math.isnan(val) and not math.isinf(val)
 
     for k in ("accuracy", "macro_f1_all_classes", "min_per_class_f1"):
         v = metrics.get(k)
-        if v is None or _is_bad_num(v):
-            reasons.append(f"INVALID_METRIC:{k}={v}")
+        if not _is_valid_num(v):
+            reasons.append(f"MISSING_OR_INVALID_METRIC:{k}={v}")
 
-    if tf_vs_tflite_max_abs_diff is None or _is_bad_num(tf_vs_tflite_max_abs_diff):
+    # TF vs TFLite 変換前後比較（§2: 全クラス含む独立テストでの最大誤差・平均誤差・分類一致率）
+    comp = tf_vs_tflite_comparison or metrics.get("tf_vs_tflite_comparison")
+    eff_max_diff = (
+        comp.get("max_abs_diff")
+        if isinstance(comp, dict) and comp.get("max_abs_diff") is not None
+        else tf_vs_tflite_max_abs_diff
+    )
+    if not _is_valid_num(eff_max_diff):
         reasons.append("MISSING_OR_INVALID_TF_VS_TFLITE_DIFF")
-    elif float(tf_vs_tflite_max_abs_diff) > float(cfg["max_tf_tflite_diff"]):
+    elif float(eff_max_diff) > float(cfg["max_tf_tflite_diff"]):
         reasons.append(
-            f"TF_VS_TFLITE_DIFF_EXCEEDED:{tf_vs_tflite_max_abs_diff}>{cfg['max_tf_tflite_diff']}"
+            f"TF_VS_TFLITE_DIFF_EXCEEDED:{eff_max_diff}>{cfg['max_tf_tflite_diff']}"
         )
+
+    if require_mandatory:
+        if not isinstance(comp, dict):
+            reasons.append("MISSING_FULL_TEST_TF_VS_TFLITE_COMPARISON")
+        else:
+            if comp.get("all_classes_covered") is not True:
+                reasons.append("TF_VS_TFLITE_COMPARISON_NOT_ALL_CLASSES_COVERED")
+            mean_d = comp.get("mean_abs_diff")
+            agree = comp.get("classification_agreement_rate")
+            if not _is_valid_num(mean_d):
+                reasons.append("MISSING_OR_INVALID_TF_VS_TFLITE_MEAN_DIFF")
+            elif float(mean_d) > float(cfg["max_tf_tflite_mean_diff"]):
+                reasons.append(
+                    f"TF_VS_TFLITE_MEAN_DIFF_EXCEEDED:{mean_d}>{cfg['max_tf_tflite_mean_diff']}"
+                )
+            if not _is_valid_num(agree):
+                reasons.append("MISSING_OR_INVALID_TF_VS_TFLITE_AGREEMENT_RATE")
+            elif float(agree) < float(cfg["min_tf_tflite_agreement_rate"]):
+                reasons.append(
+                    f"TF_VS_TFLITE_AGREEMENT_BELOW_TIER:{agree}<{cfg['min_tf_tflite_agreement_rate']}"
+                )
 
     if cfg["require_all_classes"]:
         if metrics.get("all_classes_evaluated") is not True or metrics.get("unevaluated_classes"):
             reasons.append(f"UNEVALUATED_CLASSES:{metrics.get('unevaluated_classes')}")
 
-    macro_f1 = float(metrics.get("macro_f1_all_classes", 0.0) or 0.0)
+    macro_f1 = float(metrics.get("macro_f1_all_classes")) if _is_valid_num(metrics.get("macro_f1_all_classes")) else -1.0
     if macro_f1 < float(cfg["min_macro_f1"]):
         reasons.append(f"MACRO_F1_BELOW_TIER:{macro_f1:.4f}<{cfg['min_macro_f1']}")
 
-    min_cls_f1 = float(metrics.get("min_per_class_f1", 0.0) or 0.0)
+    min_cls_f1 = float(metrics.get("min_per_class_f1")) if _is_valid_num(metrics.get("min_per_class_f1")) else -1.0
     if min_cls_f1 < float(cfg["min_per_class_f1"]):
         reasons.append(f"MIN_PER_CLASS_F1_BELOW_TIER:{min_cls_f1:.4f}<{cfg['min_per_class_f1']}")
 
     min_sess = int(cfg["min_test_sessions_per_class"])
     if min_sess > 0:
-        for cls_name, cinfo in (metrics.get("per_class") or {}).items():
-            ts = cinfo.get("test_sessions")
-            if ts is None or int(ts) < min_sess:
-                reasons.append(f"CLASS_TEST_SESSIONS_SHORTAGE:{cls_name}={ts}<{min_sess}")
+        per_cls = metrics.get("per_class")
+        if not isinstance(per_cls, dict) or not per_cls:
+            reasons.append("MISSING_PER_CLASS_METRICS")
+        else:
+            for cls_name, cinfo in per_cls.items():
+                ts = cinfo.get("test_sessions") if isinstance(cinfo, dict) else None
+                if ts is None or not isinstance(ts, int) or ts < min_sess:
+                    reasons.append(f"CLASS_TEST_SESSIONS_SHORTAGE:{cls_name}={ts}<{min_sess}")
 
     if task == "audio_event":
         gfpr = metrics.get("grinder_false_positive_rate")
-        if gfpr is not None and (_is_bad_num(gfpr) or float(gfpr) > float(cfg["max_grinder_fpr"])):
+        if gfpr is None:
+            if require_mandatory:
+                reasons.append("MISSING_MANDATORY_METRIC:grinder_false_positive_rate")
+        elif _is_bad_num(gfpr) or float(gfpr) > float(cfg["max_grinder_fpr"]):
             reasons.append(f"GRINDER_FPR_EXCEEDED:{gfpr}>{cfg['max_grinder_fpr']}")
+
         afpr = metrics.get("ambient_false_positive_rate")
-        if afpr is not None and (_is_bad_num(afpr) or float(afpr) > float(cfg["max_ambient_fpr"])):
+        if afpr is None:
+            if require_mandatory:
+                reasons.append("MISSING_MANDATORY_METRIC:ambient_false_positive_rate")
+        elif _is_bad_num(afpr) or float(afpr) > float(cfg["max_ambient_fpr"]):
             reasons.append(f"AMBIENT_FPR_EXCEEDED:{afpr}>{cfg['max_ambient_fpr']}")
-        gerr = metrics.get("grind_boundary_error_ms")
-        if gerr is not None and (_is_bad_num(gerr) or float(gerr) > float(cfg["max_grind_boundary_error_ms"])):
+
+        g_eval = metrics.get("grind_interval_evaluation")
+        gerr = (
+            g_eval.get("boundary_error_ms_mae")
+            if isinstance(g_eval, dict) and g_eval.get("boundary_error_ms_mae") is not None
+            else metrics.get("grind_boundary_error_ms")
+        )
+        if gerr is None:
+            if require_mandatory:
+                reasons.append("MISSING_MANDATORY_METRIC:grind_boundary_error_ms")
+        elif _is_bad_num(gerr) or float(gerr) > float(cfg["max_grind_boundary_error_ms"]):
             reasons.append(
                 f"GRIND_BOUNDARY_ERROR_EXCEEDED:{gerr}ms>{cfg['max_grind_boundary_error_ms']}ms"
             )
 
-    rb = metrics.get("rinse_vs_brew_confusion_rate")
-    if rb is not None and (_is_bad_num(rb) or float(rb) > float(cfg["max_rinse_brew_confusion"])):
-        reasons.append(f"RINSE_VS_BREW_CONFUSION_EXCEEDED:{rb}>{cfg['max_rinse_brew_confusion']}")
+        if require_mandatory:
+            if not isinstance(g_eval, dict) or g_eval.get("status") != "evaluated":
+                reasons.append("MISSING_MANDATORY_METRIC:grind_interval_evaluation")
+            else:
+                det_rate = g_eval.get("interval_detection_rate")
+                if not _is_valid_num(det_rate):
+                    reasons.append("MISSING_MANDATORY_METRIC:grind_interval_detection_rate")
+                elif float(det_rate) < float(cfg["min_grind_interval_detection_rate"]):
+                    reasons.append(
+                        f"GRIND_INTERVAL_DETECTION_BELOW_TIER:{det_rate}<{cfg['min_grind_interval_detection_rate']}"
+                    )
+
+    # 単一モダリティ分類器のクラス混同（マルチモーダル工程認識とは区別してチェック）
+    cls_rb = metrics.get(
+        "classifier_paper_vs_grounds_confusion_rate",
+        metrics.get("classifier_discard_vs_pour_confusion_rate"),
+    )
+    if cls_rb is None:
+        if require_mandatory:
+            reasons.append("MISSING_MANDATORY_METRIC:classifier_rinse_brew_proxy_confusion")
+    elif _is_bad_num(cls_rb) or float(cls_rb) > float(cfg["max_rinse_brew_confusion"]):
+        reasons.append(f"CLASSIFIER_RINSE_BREW_CONFUSION_EXCEEDED:{cls_rb}>{cfg['max_rinse_brew_confusion']}")
 
     if tier == "public_release":
         occ = metrics.get("occlusion_subset_metrics")
-        if not occ or float(occ.get("accuracy", 0.0)) < float(cfg["min_occlusion_recall"]):
+        if not occ or not _is_valid_num(occ.get("accuracy")) or float(occ.get("accuracy", 0.0)) < float(cfg["min_occlusion_recall"]):
             reasons.append("PUBLIC_RELEASE_OCCLUSION_BENCHMARK_MISSING_OR_BELOW_THRESHOLD")
         unk = metrics.get("unknown_equipment_metrics")
-        if not unk or float(unk.get("accuracy", 0.0)) < float(cfg["min_unknown_equipment_recall"]):
+        if not unk or not _is_valid_num(unk.get("accuracy")) or float(unk.get("accuracy", 0.0)) < float(cfg["min_unknown_equipment_recall"]):
             reasons.append("PUBLIC_RELEASE_UNKNOWN_EQUIPMENT_BENCHMARK_MISSING_OR_BELOW_THRESHOLD")
 
     passed = len(reasons) == 0
@@ -1627,6 +1897,68 @@ def check_training_preconditions(
             f"{modality} 品質監査違反のため学習を中止: {mod_audit['critical_issues']}"
         )
     return audit
+
+
+def compare_tf_vs_tflite_on_test_set(
+    tf_model: Any,
+    tflite_path: Path,
+    x_test: Any,
+    y_true: List[int],
+    labels: List[str],
+) -> Dict[str, Any]:
+    """
+    第7回レビュー §2: 全クラスを含む独立テストデータ全体で TensorFlow と TFLite の推論を比較し、
+    最大誤差・平均誤差・分類結果一致率・クラスカバレッジを算出・保存する。
+    """
+    import numpy as np
+    import tensorflow as tf
+
+    x_arr = np.asarray(x_test, dtype=np.float32)
+    n = int(x_arr.shape[0])
+    if n == 0:
+        return {
+            "sample_count": 0,
+            "classes_covered": [],
+            "missing_classes": list(labels),
+            "all_classes_covered": False,
+            "max_abs_diff": None,
+            "mean_abs_diff": None,
+            "classification_agreement_rate": None,
+        }
+
+    tf_probs = np.asarray(tf_model.predict(x_arr, verbose=0), dtype=np.float32)
+    interp = tf.lite.Interpreter(model_path=str(tflite_path))
+    interp.allocate_tensors()
+    in_idx = interp.get_input_details()[0]["index"]
+    out_idx = interp.get_output_details()[0]["index"]
+
+    tflite_rows: List[np.ndarray] = []
+    for i in range(n):
+        interp.set_tensor(in_idx, x_arr[i : i + 1])
+        interp.invoke()
+        tflite_rows.append(np.asarray(interp.get_tensor(out_idx)[0], dtype=np.float32))
+    tflite_probs = np.stack(tflite_rows, axis=0)
+
+    diffs = np.abs(tf_probs - tflite_probs)
+    max_diff = float(np.max(diffs))
+    mean_diff = float(np.mean(diffs))
+    tf_pred = np.argmax(tf_probs, axis=1)
+    tfl_pred = np.argmax(tflite_probs, axis=1)
+    agreement = float(np.mean(tf_pred == tfl_pred))
+
+    covered_idx = sorted(set(int(y) for y in y_true if 0 <= int(y) < len(labels)))
+    covered_names = [labels[i] for i in covered_idx]
+    missing_names = [c for c in labels if c not in covered_names]
+
+    return {
+        "sample_count": n,
+        "classes_covered": covered_names,
+        "missing_classes": missing_names,
+        "all_classes_covered": len(missing_names) == 0,
+        "max_abs_diff": round(max_diff, 6),
+        "mean_abs_diff": round(mean_diff, 6),
+        "classification_agreement_rate": round(agreement, 4),
+    }
 
 
 def train_visual_state_model(
@@ -1762,21 +2094,22 @@ def train_visual_state_model(
     tflite_bytes = converter.convert()
     tflite_path.write_bytes(tflite_bytes)
 
-    # TF vs TFLite 推論数値一致チェック
-    sample_batch = next(iter(test_ds))[0][:1].numpy()
-    tf_out = model.predict(sample_batch, verbose=0)
-    interp = tf.lite.Interpreter(model_path=str(tflite_path))
-    interp.allocate_tensors()
-    interp.set_tensor(interp.get_input_details()[0]["index"], sample_batch)
-    interp.invoke()
-    tflite_out = interp.get_tensor(interp.get_output_details()[0]["index"])
-    max_abs_diff = float(np.max(np.abs(tf_out - tflite_out)))
+    # 第7回レビュー §2: 全クラスを含む独立テストデータ全体で TF vs TFLite 変換前後を比較
+    test_x_all = np.concatenate([batch_x.numpy() for batch_x, _ in test_ds], axis=0).astype(
+        np.float32
+    )
+    tf_vs_tflite_comp = compare_tf_vs_tflite_on_test_set(
+        model, tflite_path, test_x_all, y_true, DRIPPER_VISUAL_STATES
+    )
+    max_abs_diff = float(tf_vs_tflite_comp["max_abs_diff"])
+    metrics["tf_vs_tflite_comparison"] = tf_vs_tflite_comp
 
     adoption_gate = evaluate_adoption_gate(
         metrics,
         task="visual_state",
         tier=adoption_tier,
         tf_vs_tflite_max_abs_diff=max_abs_diff,
+        tf_vs_tflite_comparison=tf_vs_tflite_comp,
     )
     adoption_gates_by_tier = {
         t: evaluate_adoption_gate(
@@ -1784,6 +2117,7 @@ def train_visual_state_model(
             task="visual_state",
             tier=t,
             tf_vs_tflite_max_abs_diff=max_abs_diff,
+            tf_vs_tflite_comparison=tf_vs_tflite_comp,
         )
         for t in ("experimental", "personal_kitchen", "public_release")
     }
@@ -1825,11 +2159,14 @@ def train_visual_state_model(
         "all_classes_evaluated": metrics["all_classes_evaluated"],
         "unevaluated_classes": metrics["unevaluated_classes"],
         "evaluation_summary": {
+            "evaluation_scope": "single_modality_classifier",
             "accuracy": metrics["accuracy"],
             "macro_f1_all_classes": metrics["macro_f1_all_classes"],
             "macro_f1_evaluated_only": metrics["macro_f1_evaluated_only"],
             "min_per_class_f1": metrics["min_per_class_f1"],
-            "rinse_vs_brew_confusion_rate": metrics.get("rinse_vs_brew_confusion_rate"),
+            "classifier_paper_vs_grounds_confusion_rate": metrics.get(
+                "classifier_paper_vs_grounds_confusion_rate"
+            ),
             "occlusion_subset_metrics": metrics.get("occlusion_subset_metrics"),
             "unknown_equipment_metrics": metrics.get("unknown_equipment_metrics"),
         },
@@ -1849,6 +2186,7 @@ def train_visual_state_model(
             "activation": "SOFTMAX",
         },
         "tf_vs_tflite_max_abs_diff": round(max_abs_diff, 6),
+        "tf_vs_tflite_comparison": tf_vs_tflite_comp,
         "quantization": "float16_weights_float32_io",
         "model_file": tflite_path.name,
         "model_sha256": sha256_file(tflite_path),
@@ -1986,20 +2324,32 @@ def train_audio_event_model(
 
     def expand_windows(
         subset: List[Dict[str, Any]],
-    ) -> Tuple[np.ndarray, np.ndarray, List[Optional[str]], List[str]]:
+    ) -> Tuple[np.ndarray, np.ndarray, List[Optional[str]], List[str], List[Dict[str, Any]]]:
         xs: List[np.ndarray] = []
         ys: List[int] = []
         neg_cats: List[Optional[str]] = []
         sess_ids: List[str] = []
+        win_metas: List[Dict[str, Any]] = []
         for r in subset:
             lbl_idx = label_to_idx[r["audioEventLabel"]]
+            clip_start_ms = int(r.get("startMs", 0) or 0)
+            clip_end_ms = int(r.get("endMs", clip_start_ms + 960) or (clip_start_ms + 960))
             patches = slice_waveform_to_logmel_windows(r["_resolvedPath"])
-            for p in patches:
+            for w_idx, p in enumerate(patches):
+                w_start = clip_start_ms + w_idx * 480
+                w_end = min(clip_end_ms, w_start + 960) if clip_end_ms > w_start else (w_start + 960)
                 xs.append(p)
                 ys.append(lbl_idx)
                 neg_cats.append(r.get("negativeCategory"))
                 sess_ids.append(str(r.get("sessionId") or ""))
-        return np.stack(xs), np.array(ys, dtype=np.int32), neg_cats, sess_ids
+                win_metas.append(
+                    {
+                        "sessionId": str(r.get("sessionId") or ""),
+                        "startMs": w_start,
+                        "endMs": w_end,
+                    }
+                )
+        return np.stack(xs), np.array(ys, dtype=np.int32), neg_cats, sess_ids, win_metas
 
     if backbone == "yamnet_end2end":
         # YAMNet を使用する場合はオンデバイスで単体完結するエンドツーエンド統合モデルのみ許可
@@ -2012,35 +2362,49 @@ def train_audio_event_model(
 
         def load_raw_windows(
             subset: List[Dict[str, Any]],
-        ) -> Tuple[np.ndarray, np.ndarray, List[Optional[str]], List[str]]:
+        ) -> Tuple[np.ndarray, np.ndarray, List[Optional[str]], List[str], List[Dict[str, Any]]]:
             xs: List[np.ndarray] = []
             ys: List[int] = []
             neg_cats: List[Optional[str]] = []
             sess_ids: List[str] = []
+            win_metas: List[Dict[str, Any]] = []
             for r in subset:
                 raw = tf.io.read_file(r["_resolvedPath"])
                 audio, _ = tf.audio.decode_wav(raw, desired_channels=1)
                 wf = tf.squeeze(audio, axis=-1).numpy().astype(np.float32)
                 lbl_idx = label_to_idx[r["audioEventLabel"]]
+                clip_start_ms = int(r.get("startMs", 0) or 0)
+                clip_end_ms = int(r.get("endMs", clip_start_ms + 960) or (clip_start_ms + 960))
                 pos = 0
+                w_idx = 0
                 while pos < wf.shape[0]:
                     chunk = wf[pos : pos + AUDIO_WINDOW_SAMPLES]
                     if chunk.shape[0] < AUDIO_STFT_FRAME_LENGTH:
                         break
                     if chunk.shape[0] < AUDIO_WINDOW_SAMPLES:
                         chunk = np.pad(chunk, (0, AUDIO_WINDOW_SAMPLES - chunk.shape[0]))
+                    w_start = clip_start_ms + w_idx * 480
+                    w_end = min(clip_end_ms, w_start + 960) if clip_end_ms > w_start else (w_start + 960)
                     xs.append(chunk)
                     ys.append(lbl_idx)
                     neg_cats.append(r.get("negativeCategory"))
                     sess_ids.append(str(r.get("sessionId") or ""))
+                    win_metas.append(
+                        {
+                            "sessionId": str(r.get("sessionId") or ""),
+                            "startMs": w_start,
+                            "endMs": w_end,
+                        }
+                    )
+                    w_idx += 1
                     if pos + AUDIO_WINDOW_SAMPLES >= wf.shape[0]:
                         break
                     pos += AUDIO_HOP_SAMPLES
-            return np.stack(xs), np.array(ys, dtype=np.int32), neg_cats, sess_ids
+            return np.stack(xs), np.array(ys, dtype=np.int32), neg_cats, sess_ids, win_metas
 
-        x_train, y_train, _, _ = load_raw_windows(train_rows)
-        x_val, y_val, _, _ = load_raw_windows(val_rows)
-        x_test, y_test, test_neg_cats, test_sess_ids = load_raw_windows(test_rows)
+        x_train, y_train, _, _, _ = load_raw_windows(train_rows)
+        x_val, y_val, _, _, _ = load_raw_windows(val_rows)
+        x_test, y_test, test_neg_cats, test_sess_ids, test_win_metas = load_raw_windows(test_rows)
 
         wf_in = tf.keras.Input(shape=(AUDIO_WINDOW_SAMPLES,), name="pcm_16khz_096s")
         # バッチ単位でYAMNet埋め込みを抽出して1グラフへ統合
@@ -2067,9 +2431,9 @@ def train_audio_event_model(
         }
     else:
         # 採用標準オンデバイス形式: log_mel_64_window_v1 ([1, 96, 64, 1] -> [1, 8])
-        x_train, y_train, _, _ = expand_windows(train_rows)
-        x_val, y_val, _, _ = expand_windows(val_rows)
-        x_test, y_test, test_neg_cats, test_sess_ids = expand_windows(test_rows)
+        x_train, y_train, _, _, _ = expand_windows(train_rows)
+        x_val, y_val, _, _, _ = expand_windows(val_rows)
+        x_test, y_test, test_neg_cats, test_sess_ids, test_win_metas = expand_windows(test_rows)
 
         model = tf.keras.Sequential(
             [
@@ -2129,6 +2493,7 @@ def train_audio_event_model(
 
     preds = model.predict(x_test)
     y_pred = [int(np.argmax(p)) for p in preds]
+    y_conf = [float(np.max(p)) for p in preds]
     test_loss, _ = model.evaluate(x_test, y_test, verbose=0)
     metrics = compute_classification_metrics(
         y_test.tolist(),
@@ -2137,6 +2502,36 @@ def train_audio_event_model(
         negative_categories=test_neg_cats,
         session_ids=test_sess_ids,
     )
+    # 第7回レビュー §1: 時間窓ごとの推論結果からグラインド区間を再構築し、正解区間と比較評価
+    window_preds_for_intervals = [
+        {
+            "sessionId": meta["sessionId"],
+            "startMs": meta["startMs"],
+            "endMs": meta["endMs"],
+            "eventClass": AUDIO_EVENT_CLASSES[p_idx],
+            "confidence": conf,
+        }
+        for meta, p_idx, conf in zip(test_win_metas, y_pred, y_conf)
+    ]
+    pred_grind_intervals = reconstruct_audio_event_intervals(
+        window_preds_for_intervals, target_classes=set(GRINDER_AUDIO_CLASSES)
+    )
+    gt_grind_intervals = [
+        {
+            "sessionId": str(r.get("sessionId") or ""),
+            "eventClass": str(r.get("audioEventLabel") or ""),
+            "startMs": int(r.get("startMs", 0) or 0),
+            "endMs": int(r.get("endMs", 0) or 0),
+        }
+        for r in test_rows
+        if r.get("audioEventLabel") in GRINDER_AUDIO_CLASSES
+    ]
+    grind_eval = evaluate_grind_intervals(gt_grind_intervals, pred_grind_intervals)
+    metrics["grind_interval_evaluation"] = grind_eval
+    metrics["grind_start_error_ms_mae"] = grind_eval.get("start_error_ms_mae")
+    metrics["grind_end_error_ms_mae"] = grind_eval.get("end_error_ms_mae")
+    metrics["grind_boundary_error_ms"] = grind_eval.get("boundary_error_ms_mae")
+
     metrics["test_loss"] = round(float(test_loss), 4)
     metrics["window_counts"] = {
         "train": int(x_train.shape[0]),
@@ -2154,21 +2549,19 @@ def train_audio_event_model(
     converter.target_spec.supported_types = [tf.float16]
     tflite_path.write_bytes(converter.convert())
 
-    # TF vs TFLite 推論数値一致チェック
-    sample_x = x_test[:1].astype(np.float32)
-    tf_out = model.predict(sample_x, verbose=0)
-    interp = tf.lite.Interpreter(model_path=str(tflite_path))
-    interp.allocate_tensors()
-    interp.set_tensor(interp.get_input_details()[0]["index"], sample_x)
-    interp.invoke()
-    tflite_out = interp.get_tensor(interp.get_output_details()[0]["index"])
-    max_abs_diff = float(np.max(np.abs(tf_out - tflite_out)))
+    # 第7回レビュー §2: 全クラスを含む独立テストデータ全体で TF vs TFLite 変換前後を比較
+    tf_vs_tflite_comp = compare_tf_vs_tflite_on_test_set(
+        model, tflite_path, x_test, y_test.tolist(), AUDIO_EVENT_CLASSES
+    )
+    max_abs_diff = float(tf_vs_tflite_comp["max_abs_diff"])
+    metrics["tf_vs_tflite_comparison"] = tf_vs_tflite_comp
 
     adoption_gate = evaluate_adoption_gate(
         metrics,
         task="audio_event",
         tier=adoption_tier,
         tf_vs_tflite_max_abs_diff=max_abs_diff,
+        tf_vs_tflite_comparison=tf_vs_tflite_comp,
     )
     adoption_gates_by_tier = {
         t: evaluate_adoption_gate(
@@ -2176,6 +2569,7 @@ def train_audio_event_model(
             task="audio_event",
             tier=t,
             tf_vs_tflite_max_abs_diff=max_abs_diff,
+            tf_vs_tflite_comparison=tf_vs_tflite_comp,
         )
         for t in ("experimental", "personal_kitchen", "public_release")
     }
@@ -2223,13 +2617,17 @@ def train_audio_event_model(
         "all_classes_evaluated": metrics["all_classes_evaluated"],
         "unevaluated_classes": metrics["unevaluated_classes"],
         "evaluation_summary": {
+            "evaluation_scope": "single_modality_classifier",
             "accuracy": metrics["accuracy"],
             "macro_f1_all_classes": metrics["macro_f1_all_classes"],
             "macro_f1_evaluated_only": metrics["macro_f1_evaluated_only"],
             "min_per_class_f1": metrics["min_per_class_f1"],
             "grinder_false_positive_rate": metrics.get("grinder_false_positive_rate"),
             "ambient_false_positive_rate": metrics.get("ambient_false_positive_rate"),
-            "rinse_vs_brew_confusion_rate": metrics.get("rinse_vs_brew_confusion_rate"),
+            "classifier_discard_vs_pour_confusion_rate": metrics.get(
+                "classifier_discard_vs_pour_confusion_rate"
+            ),
+            "grind_interval_evaluation": grind_eval,
             "grind_boundary_error_ms": metrics.get("grind_boundary_error_ms"),
             "negative_false_positive_rate": metrics.get("negative_false_positive_rate"),
         },
@@ -2240,6 +2638,7 @@ def train_audio_event_model(
             "activation": "SOFTMAX",
         },
         "tf_vs_tflite_max_abs_diff": round(max_abs_diff, 6),
+        "tf_vs_tflite_comparison": tf_vs_tflite_comp,
         "quantization": "float16_weights_float32_io",
         "model_file": tflite_path.name,
         "model_sha256": sha256_file(tflite_path),
