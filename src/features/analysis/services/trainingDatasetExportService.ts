@@ -51,22 +51,45 @@ import {
  * - 外部送信は一切行わず、ZIP 化＋OS 共有/ファイル保存によりユーザー操作で PC へ移動する。
  */
 
-export const TRAINING_DATASET_SCHEMA_VERSION = '2.0.0' as const;
+export const TRAINING_DATASET_SCHEMA_VERSION = '2.1.0' as const;
 
 export type DatasetSplit = 'train' | 'val' | 'test';
 
 export type TrainingDataLicenseType =
   | 'self-captured-commercial-ok'
   | 'self-captured-research-only'
-  | 'licensed-partner-dataset';
+  | 'licensed-partner-dataset'
+  | 'unknown';
+
+export type TrainingDataOrigin = 'real_device_capture' | 'synthetic_test';
 
 export interface TrainingDataLicenseInfo {
   readonly consentConfirmed: boolean;
   readonly licenseType: TrainingDataLicenseType;
   readonly ownerLabel: string;
   readonly exportedAtIso: string;
+  /** 利用許諾が撤回済みか（第6回レビュー §2） */
+  readonly revoked?: boolean;
   /** 本人の許可なき外部送信を禁止するため常に false でローカル書き出しのみ */
   readonly externalUploadAllowed: false;
+}
+
+/**
+ * 除外・削除・確定解除されたサンプルの履歴レコード（第6回レビュー §1）。
+ * 複数エクスポート統合時に古いZIPの確定済みレコードによって復活することを防ぐ。
+ */
+export interface ExportedAnnotationTombstoneRecord {
+  readonly modality: 'visual' | 'audio';
+  readonly sampleId: string;
+  readonly sampleKey: string;
+  readonly sessionId: string;
+  readonly split: DatasetSplit;
+  readonly annotationStatus: 'excluded' | 'deleted';
+  readonly annotationRevision: number;
+  readonly annotationUpdatedAtIso: string;
+  readonly excludeReason: string | null;
+  readonly imageSha256?: string | null;
+  readonly audioSha256?: string | null;
 }
 
 export interface TrainingSampleEquipmentMeta {
@@ -107,13 +130,18 @@ export interface ExportedVisualFrameRecord {
   /** エクスポートルートからの相対パス（例: `frames/xxx_roi.jpg`）。ドリッパー状態モデルでは必須 */
   readonly roiCropPath: string;
   readonly imageSha256?: string | null;
+  readonly confirmedImageSha256?: string | null;
   readonly preprocessingVersion: string;
   readonly reusedConfirmedPreviewImage?: boolean;
+  readonly reconfirmationRequired?: boolean;
   /** 個別確定済みの画像状態ラベル（未確定時は null — 工程確定のみでは埋めない） */
   readonly visualStateLabel: DripperVisualState | null;
   /** 工程から参考推定された候補ラベル（正解ラベルとは明確に分離） */
   readonly candidateVisualStateLabel: DripperVisualState | null;
   readonly annotationStatus: SampleAnnotationStatus;
+  readonly annotationRevision?: number;
+  readonly annotationUpdatedAtIso?: string;
+  readonly dataOrigin?: TrainingDataOrigin;
   readonly groundTruthConfirmed: boolean;
   readonly occludedByHandOrKettle: boolean;
   readonly isHardNegative?: boolean;
@@ -145,6 +173,10 @@ export interface ExportedAudioClipRecord {
   readonly overlappingClasses?: readonly AudioEventClass[];
   readonly isHardNegative?: boolean;
   readonly annotationStatus: SampleAnnotationStatus;
+  readonly annotationRevision?: number;
+  readonly annotationUpdatedAtIso?: string;
+  readonly audioSha256?: string | null;
+  readonly dataOrigin?: TrainingDataOrigin;
   readonly groundTruthConfirmed: boolean;
   readonly sourceProcessEventId: string;
   readonly processEventLabel: BrewProcessEventType | 'manual_sample';
@@ -243,6 +275,7 @@ export interface TrainingDatasetManifest {
     readonly visualFramesJsonl: 'visual_frames.jsonl';
     readonly audioClipsJsonl: 'audio_clips.jsonl';
     readonly processSegmentsJsonl: 'process_segments.jsonl';
+    readonly annotationTombstonesJsonl?: 'annotation_tombstones.jsonl';
   };
 }
 
@@ -251,6 +284,8 @@ export interface TrainingExportOptions {
   readonly consentConfirmed: boolean;
   readonly licenseType?: TrainingDataLicenseType;
   readonly ownerLabel?: string;
+  /** データの由来（実機撮影 vs 合成テストデータの分離 / 第6回レビュー §3） */
+  readonly dataOrigin?: TrainingDataOrigin;
   /** 既定 true: RECORD でユーザー確定・修正済み (`confirmed` / `edited`) イベントのみ対象 */
   readonly confirmedOnly?: boolean;
   /** セッション単位の事前ロード済みアノテーション（省略時は端末ストアから自動読込・再利用） */
@@ -280,6 +315,7 @@ export interface TrainingExportResult {
   readonly visualFrames: readonly ExportedVisualFrameRecord[];
   readonly audioClips: readonly ExportedAudioClipRecord[];
   readonly processSegments: readonly ExportedProcessSegmentRecord[];
+  readonly tombstones?: readonly ExportedAnnotationTombstoneRecord[];
   readonly warnings: readonly string[];
 }
 
@@ -708,8 +744,11 @@ export async function exportConfirmedSessionsForTraining(
   const visualFrames: ExportedVisualFrameRecord[] = [];
   const audioClips: ExportedAudioClipRecord[] = [];
   const processSegments: ExportedProcessSegmentRecord[] = [];
+  const tombstones: ExportedAnnotationTombstoneRecord[] = [];
   const failedExtractions: FailedExtractionEntry[] = [];
   const warnings: string[] = [];
+  const dataOrigin: TrainingDataOrigin =
+    options.dataOrigin ?? 'real_device_capture';
 
   if (splitPlan.splitReadiness === 'insufficient_sessions_for_3way_split') {
     warnings.push(
@@ -925,8 +964,20 @@ export async function exportConfirmedSessionsForTraining(
           );
         }
 
-        if (savedVis?.status === 'excluded') {
+        if (savedVis?.status === 'excluded' || savedVis?.status === 'deleted') {
           visualExcludedCount += 1;
+          tombstones.push({
+            modality: 'visual',
+            sampleId,
+            sampleKey,
+            sessionId: session.sessionId,
+            split,
+            annotationStatus: savedVis.status,
+            annotationRevision: savedVis.revision ?? 1,
+            annotationUpdatedAtIso: savedVis.updatedAtIso,
+            excludeReason: savedVis.excludeReason,
+            imageSha256: savedVis.imageSha256 ?? null,
+          });
           continue;
         }
 
@@ -936,19 +987,16 @@ export async function exportConfirmedSessionsForTraining(
             options.visualStateOverrides,
             ev.eventId,
           );
-        const annotationStatus: SampleAnnotationStatus = hasExplicitOverride
+        let annotationStatus: SampleAnnotationStatus = hasExplicitOverride
           ? 'confirmed'
           : (savedVis?.status ?? 'candidate');
         // 工程確定のみでは visualStateLabel を確定済みにしない（個別確定または明示上書き時のみ設定）
-        const confirmedVisualLabel: DripperVisualState | null =
+        let confirmedVisualLabel: DripperVisualState | null =
           hasExplicitOverride
             ? (options.visualStateOverrides![ev.eventId] ?? null)
             : savedVis?.status === 'confirmed'
               ? savedVis.confirmedLabel
               : null;
-        if (confirmedVisualLabel && !segmentConfirmedVisual) {
-          segmentConfirmedVisual = confirmedVisualLabel;
-        }
 
         const baseName = `${session.sessionId}_${ev.eventId}_t${tsMs}`;
         const extracted = await extractOrReuseVisualSample({
@@ -961,6 +1009,28 @@ export async function exportConfirmedSessionsForTraining(
         });
         if (!extracted) {
           continue;
+        }
+
+        // 第6回レビュー §3: 再抽出画像のハッシュがアノテーション時確認画像と異なる場合は再確認を要求
+        let reconfirmationRequired = false;
+        if (
+          !hasExplicitOverride &&
+          annotationStatus === 'confirmed' &&
+          savedVis?.imageSha256 &&
+          extracted.imageSha256 &&
+          savedVis.imageSha256.toLowerCase() !==
+            extracted.imageSha256.toLowerCase()
+        ) {
+          reconfirmationRequired = true;
+          annotationStatus = 'candidate';
+          confirmedVisualLabel = null;
+          warnings.push(
+            `再抽出画像のSHA-256が確認済み画像と不一致のため再確認を要求します (${sampleId})。`,
+          );
+        }
+
+        if (confirmedVisualLabel && !segmentConfirmedVisual) {
+          segmentConfirmedVisual = confirmedVisualLabel;
         }
 
         if (extracted.imageSha256 && sessionHashes.has(extracted.imageSha256)) {
@@ -988,11 +1058,16 @@ export async function exportConfirmedSessionsForTraining(
           roiRect,
           roiCropPath: extracted.relRoiPath,
           imageSha256: extracted.imageSha256,
+          confirmedImageSha256: savedVis?.imageSha256 ?? null,
           preprocessingVersion: VISUAL_STATE_PREPROCESSING_VERSION,
           reusedConfirmedPreviewImage: extracted.reusedConfirmedPreviewImage,
+          reconfirmationRequired,
           visualStateLabel: confirmedVisualLabel,
           candidateVisualStateLabel: savedVis?.candidateLabel ?? candidateVisual,
           annotationStatus,
+          annotationRevision: savedVis?.revision ?? 0,
+          annotationUpdatedAtIso: savedVis?.updatedAtIso ?? exportedAtIso,
+          dataOrigin,
           groundTruthConfirmed:
             annotationStatus === 'confirmed' && confirmedVisualLabel !== null,
           occludedByHandOrKettle: savedVis?.occludedByHandOrKettle ?? false,
@@ -1028,8 +1103,20 @@ export async function exportConfirmedSessionsForTraining(
       let relAudioClipPath: string | null = null;
       let confirmedAudioLabel: AudioEventClass | null = null;
 
-      if (savedAud?.status === 'excluded') {
+      if (savedAud?.status === 'excluded' || savedAud?.status === 'deleted') {
         audioExcludedCount += 1;
+        tombstones.push({
+          modality: 'audio',
+          sampleId: audioSampleId,
+          sampleKey: audioSampleKey,
+          sessionId: session.sessionId,
+          split,
+          annotationStatus: savedAud.status,
+          annotationRevision: savedAud.revision ?? 1,
+          annotationUpdatedAtIso: savedAud.updatedAtIso,
+          excludeReason: savedAud.excludeReason,
+          audioSha256: savedAud.audioSha256 ?? null,
+        });
       } else if (seenAudioIds.has(audioSampleId)) {
         deduplicatedCount += 1;
       } else {
@@ -1095,6 +1182,10 @@ export async function exportConfirmedSessionsForTraining(
                 overlappingClasses: savedAud?.overlappingClasses ?? [],
                 isHardNegative: savedAud?.isHardNegative ?? false,
                 annotationStatus: audioAnnotationStatus,
+                annotationRevision: savedAud?.revision ?? 0,
+                annotationUpdatedAtIso: savedAud?.updatedAtIso ?? exportedAtIso,
+                audioSha256: savedAud?.audioSha256 ?? null,
+                dataOrigin,
                 groundTruthConfirmed:
                   audioAnnotationStatus === 'confirmed' &&
                   confirmedAudioLabel !== null,
@@ -1178,11 +1269,23 @@ export async function exportConfirmedSessionsForTraining(
         savedAnnotations.visualAnnotations,
       ).filter(v => v.sourceKind === 'manual_timestamp');
       for (const mv of manualVisuals) {
-        if (mv.status === 'excluded') {
+        const sampleId = `vis_${session.sessionId}_${mv.eventId}_t${mv.timestampMs}`;
+        if (mv.status === 'excluded' || mv.status === 'deleted') {
           visualExcludedCount += 1;
+          tombstones.push({
+            modality: 'visual',
+            sampleId,
+            sampleKey: mv.sampleKey,
+            sessionId: session.sessionId,
+            split,
+            annotationStatus: mv.status,
+            annotationRevision: mv.revision ?? 1,
+            annotationUpdatedAtIso: mv.updatedAtIso,
+            excludeReason: mv.excludeReason,
+            imageSha256: mv.imageSha256 ?? null,
+          });
           continue;
         }
-        const sampleId = `vis_${session.sessionId}_${mv.eventId}_t${mv.timestampMs}`;
         if (seenVisualIds.has(sampleId)) {
           deduplicatedCount += 1;
           continue;
@@ -1208,8 +1311,23 @@ export async function exportConfirmedSessionsForTraining(
           sessionHashes.add(extracted.imageSha256);
         }
 
-        const confirmedLabel =
+        let mvStatus: SampleAnnotationStatus = mv.status;
+        let confirmedLabel =
           mv.status === 'confirmed' ? mv.confirmedLabel : null;
+        let reconfirmationRequired = false;
+        if (
+          mvStatus === 'confirmed' &&
+          mv.imageSha256 &&
+          extracted.imageSha256 &&
+          mv.imageSha256.toLowerCase() !== extracted.imageSha256.toLowerCase()
+        ) {
+          reconfirmationRequired = true;
+          mvStatus = 'candidate';
+          confirmedLabel = null;
+          warnings.push(
+            `再抽出画像のSHA-256が確認済み画像と不一致のため再確認を要求します (${sampleId})。`,
+          );
+        }
         visualFrames.push({
           sampleId,
           sampleKey: mv.sampleKey,
@@ -1224,13 +1342,18 @@ export async function exportConfirmedSessionsForTraining(
           roiRect: unifiedVisualRoi.roiRect,
           roiCropPath: extracted.relRoiPath,
           imageSha256: extracted.imageSha256,
+          confirmedImageSha256: mv.imageSha256 ?? null,
           preprocessingVersion: VISUAL_STATE_PREPROCESSING_VERSION,
           reusedConfirmedPreviewImage: extracted.reusedConfirmedPreviewImage,
+          reconfirmationRequired,
           visualStateLabel: confirmedLabel,
           candidateVisualStateLabel: mv.candidateLabel,
-          annotationStatus: mv.status,
+          annotationStatus: mvStatus,
+          annotationRevision: mv.revision ?? 0,
+          annotationUpdatedAtIso: mv.updatedAtIso,
+          dataOrigin,
           groundTruthConfirmed:
-            mv.status === 'confirmed' && confirmedLabel !== null,
+            mvStatus === 'confirmed' && confirmedLabel !== null,
           occludedByHandOrKettle: mv.occludedByHandOrKettle,
           isHardNegative: mv.isHardNegative ?? false,
           sourceProcessEventId: mv.eventId,
@@ -1247,11 +1370,23 @@ export async function exportConfirmedSessionsForTraining(
         savedAnnotations.audioAnnotations,
       ).filter(a => a.sourceKind === 'manual_range');
       for (const ma of manualAudios) {
-        if (ma.status === 'excluded') {
+        const audioSampleId = `aud_${session.sessionId}_${ma.eventId}`;
+        if (ma.status === 'excluded' || ma.status === 'deleted') {
           audioExcludedCount += 1;
+          tombstones.push({
+            modality: 'audio',
+            sampleId: audioSampleId,
+            sampleKey: ma.sampleKey,
+            sessionId: session.sessionId,
+            split,
+            annotationStatus: ma.status,
+            annotationRevision: ma.revision ?? 1,
+            annotationUpdatedAtIso: ma.updatedAtIso,
+            excludeReason: ma.excludeReason,
+            audioSha256: ma.audioSha256 ?? null,
+          });
           continue;
         }
-        const audioSampleId = `aud_${session.sessionId}_${ma.eventId}`;
         if (seenAudioIds.has(audioSampleId)) {
           deduplicatedCount += 1;
           continue;
@@ -1312,6 +1447,10 @@ export async function exportConfirmedSessionsForTraining(
                 overlappingClasses: ma.overlappingClasses ?? [],
                 isHardNegative: ma.isHardNegative ?? false,
                 annotationStatus: ma.status,
+                annotationRevision: ma.revision ?? 0,
+                annotationUpdatedAtIso: ma.updatedAtIso,
+                audioSha256: ma.audioSha256 ?? null,
+                dataOrigin,
                 groundTruthConfirmed:
                   ma.status === 'confirmed' && confirmedLabel !== null,
                 sourceProcessEventId: ma.eventId,
@@ -1408,6 +1547,7 @@ export async function exportConfirmedSessionsForTraining(
     visualFramesJsonl: 'visual_frames.jsonl' as const,
     audioClipsJsonl: 'audio_clips.jsonl' as const,
     processSegmentsJsonl: 'process_segments.jsonl' as const,
+    annotationTombstonesJsonl: 'annotation_tombstones.jsonl' as const,
   };
 
   const manifest: TrainingDatasetManifest = {
@@ -1453,6 +1593,11 @@ export async function exportConfirmedSessionsForTraining(
         (processSegments.length > 0 ? '\n' : ''),
     );
     await adapter.writeTrainingDatasetFile(
+      `${exportDirAbsolute}/${relFiles.annotationTombstonesJsonl}`,
+      tombstones.map(r => JSON.stringify(r)).join('\n') +
+        (tombstones.length > 0 ? '\n' : ''),
+    );
+    await adapter.writeTrainingDatasetFile(
       `${exportDirAbsolute}/${relFiles.manifest}`,
       JSON.stringify(manifest, null, 2),
     );
@@ -1492,6 +1637,7 @@ export async function exportConfirmedSessionsForTraining(
     visualFrames,
     audioClips,
     processSegments,
+    tombstones,
     warnings,
   };
 }

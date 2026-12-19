@@ -32,7 +32,7 @@
 ## 開発環境
 
 - macOS：iOSアプリのビルドに必要（Xcode、CocoaPods）
-- Android Studio / Android SDK / JDK：Androidビルドに必要
+- Android Studio / Android SDK / **JDK 21**（Gradle 9.4.1 / Android Studio 同梱 JBR 21 / GitHub Actions CI と統一）：Androidビルドに必要
 - Node.js / npm：React Native 0.88と `package.json` / lockfile に適合するバージョンを使用
 - Android/iOS実機：カメラ、AEロック、Frame Processorの検証に必要
 

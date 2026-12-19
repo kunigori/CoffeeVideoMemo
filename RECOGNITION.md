@@ -99,14 +99,15 @@ flowchart TD
   - 異なる機種・生活騒音・会話・BGM による誤認識を評価セットに含める。
   - マイク権限がない／音声録音 OFF の場合は、音響解析を `status: 'unavailable'`（未取得）として記録し、エラー落ちや偽データ生成を行わない。
   - 固定配列による疑似オーディオモニター表示は厳禁とする。
-- **現行状況（データ不足の明示）:** データ契約（`AUDIO_EVENT_CLASSES` / `AudioSpectralFrame`）、iOS/Android 双方のネイティブ音声抽出＆4状態 TFLite 推論ランタイム（`classifyAudioEventsWithTFLite` / O(1) ストリーミング窓抽出）、および周波数特徴ベース分類器まで実装・統合テスト済み。`scripts/verify_logmel_parity.py` により Python 基準値と Swift `MediaAnalysisCore` の数値一致を検証済み（無音 `maxAbsDiff=2e-7`・多音+ノイズ `maxAbsDiff=1.62e-5`・短時間末尾パディング・65秒ストリーミング・44.1kHzステレオ・48kHz・非ゼロPTSオフセット検証済、Kotlin契約一致確認済）。**実キッチン録音データは現在 0 件（未収集）のため、専用音響 `.tflite` モデル本体は未学習・未配置**。
-- **正式採用モデル仕様（第5回レビュー §8 統一）:**
+- **現行状況（データ不足の明示）:** データ契約（`AUDIO_EVENT_CLASSES` / `AudioSpectralFrame`）、iOS/Android 双方のネイティブ音声抽出＆4状態 TFLite 推論ランタイム（`classifyAudioEventsWithTFLite` / O(1) ストリーミング窓抽出）、および周波数特徴ベース分類器まで実装・統合テスト済み。`scripts/verify_logmel_parity.py` により、Python 基準値・実コンパイル Swift (`MediaAnalysisCore.swift`)・実コンパイル Kotlin (`AudioLogMelExtractor.kt`) の 3 環境へ同一 PCM を入力した実数値比較を検証済み（多音+ノイズ 24,576 要素で Python↔Swift `maxAbsDiff=1.62e-5`、Python↔Kotlin `maxAbsDiff=2.9e-6`、Swift↔Kotlin `maxAbsDiff=1.38e-5`、無音・短時間末尾パディング・65秒 135 窓・44.1kHz ステレオ・48kHz・非ゼロ PTS オフセット検証済。ローカル Python 環境は TensorFlow 未導入のため `tensorflow_training_fn` は `SKIPPED` と明示報告し Colab 等で実比較）。**実キッチン録音データは現在 0 件（未収集）のため、専用音響 `.tflite` モデル本体は未学習・未配置**。
+- **正式採用モデル仕様（第5回レビュー §8・第6回レビュー §4・§6 統一）:**
   - **初期製品版正式採用:** `Log-Mel DS-CNN`（`16kHz mono PCM`, `0.96s` 窓 / `0.48s` ホップ, `400` サンプル STFT フレーム / `160` ステップ / `512` 点 FFT, Periodic Hann `0.5*(1 - cos(2*pi*n/400))`, `64-bin` HTK Mel `80–7600Hz` [Mel 軸線形・DC ビン 0], `log(mel + 1e-6)`, Float32, 入力 `[1, 96, 64, 1]`, 出力 `[1, 8]` Softmax）。
   - **YAMNet (`yamnet_end2end`) の扱い:** 実験専用（`--mode experimental_partial`）として残置するが、`scripts/deploy_trained_models.py` および iOS/Android の `model_manifest.json` 検証により製品版への自動配置・実行を明示的にブロックする。
+  - **採用品質ゲート 3 ティア:** `experimental`（実験専用・本番配置不可）、`personal_kitchen`（個人キッチン向け・全クラス評価・各クラス独立テストセッション >=1・Macro F1 >= 0.70・Grinder/Ambient FPR <= 0.12）、`public_release`（一般公開向け・各クラス独立テストセッション >=5・Macro F1 >= 0.85・最小クラス F1 >= 0.75・Grinder/Ambient FPR <= 0.03・遮蔽/未知器具ベンチマーク必須）。
 - **一括学習・自動配置ワークフロー:**
-  - 複数エクスポート統合＆品質監査: `ml/train_coffee_models.py --task merge` / `--task inspect --mode production_full`
-  - Colab 一括実行: `ml/CoffeeVideoMemo_StateAndAudio_Colab.ipynb`（`ml/run_colab_pipeline.py` + `ml/requirements-colab.txt`）
-  - 学習済みモデル自動検証・両OS配置・`project.pbxproj` 登録・`model_manifest.json` 更新: `scripts/deploy_trained_models.py --run-dir ml/runs/<run_id>`
+  - 複数エクスポート統合（リビジョン優先・順序不変・Tombstone保持）＆品質監査: `ml/train_coffee_models.py --task merge` / `--task inspect --mode production_full`
+  - Colab 一括実行（終了状態・配置可否の厳格分離）: `ml/CoffeeVideoMemo_StateAndAudio_Colab.ipynb`（`ml/run_colab_pipeline.py` + `ml/requirements-colab.txt`）
+  - 学習済みモデル自動検証・ステージング配置・途中失敗時ロールバック・両OS整合確認: `scripts/deploy_trained_models.py --run-dir ml/runs/<run_id> --adoption-tier personal_kitchen`
 
 ### 2.4 系統 4：マルチモーダル工程認識（Multimodal Timeline Fusion）
 - **担当:** 画像観測（系統 1・2）・音響観測（系統 3）・BLE テレメトリ（重量・流速・安定フラグ・Tare・欠損）・時系列コンテキストを統合し、[DATA_SCHEMA.md](./DATA_SCHEMA.md) §3 の 24 種工程イベント候補を生成する純粋ドメイン層。

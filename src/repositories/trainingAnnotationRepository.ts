@@ -23,9 +23,13 @@ import {
  *   へ永続化し、次回エクスポート時に自動再利用する。
  */
 
-export const TRAINING_ANNOTATION_SCHEMA_VERSION = '2.0.0' as const;
+export const TRAINING_ANNOTATION_SCHEMA_VERSION = '2.1.0' as const;
 
-export type SampleAnnotationStatus = 'candidate' | 'confirmed' | 'excluded';
+export type SampleAnnotationStatus =
+  | 'candidate'
+  | 'confirmed'
+  | 'excluded'
+  | 'deleted';
 
 export type VisualSampleSourceKind = 'process_event' | 'manual_timestamp';
 export type AudioSampleSourceKind = 'process_event' | 'manual_range';
@@ -49,6 +53,9 @@ export interface VisualSampleAnnotation {
   readonly sampleKey: string;
   readonly eventId: string;
   readonly sourceKind?: VisualSampleSourceKind;
+  /** アノテーション更新ごとに単調増加するリビジョン番号（第6回レビュー §1） */
+  readonly revision?: number;
+  readonly deletedAtIso?: string | null;
   readonly timestampMs: number;
   readonly candidateLabel: DripperVisualState | null;
   readonly confirmedLabel: DripperVisualState | null;
@@ -77,6 +84,9 @@ export interface AudioClipAnnotation {
   readonly sampleKey: string;
   readonly eventId: string;
   readonly sourceKind?: AudioSampleSourceKind;
+  /** アノテーション更新ごとに単調増加するリビジョン番号（第6回レビュー §1） */
+  readonly revision?: number;
+  readonly deletedAtIso?: string | null;
   readonly originalStartMs: number;
   readonly originalEndMs: number;
   readonly adjustedStartMs: number;
@@ -92,13 +102,17 @@ export interface AudioClipAnnotation {
   readonly status: SampleAnnotationStatus;
   readonly excludeReason: string | null;
   readonly previewClipPath?: string | null;
+  readonly audioSha256?: string | null;
   readonly playbackVerified?: boolean;
   readonly eventSnapshot?: EventSnapshotMetadata | null;
   readonly updatedAtIso: string;
 }
 
 export interface SessionTrainingAnnotations {
-  readonly schemaVersion: typeof TRAINING_ANNOTATION_SCHEMA_VERSION | '1.0.0';
+  readonly schemaVersion:
+    | typeof TRAINING_ANNOTATION_SCHEMA_VERSION
+    | '2.0.0'
+    | '1.0.0';
   readonly sessionId: string;
   readonly visualAnnotations: Readonly<Record<string, VisualSampleAnnotation>>;
   readonly audioAnnotations: Readonly<Record<string, AudioClipAnnotation>>;
@@ -294,12 +308,20 @@ export function upsertVisualAnnotation(
   entry: Omit<VisualSampleAnnotation, 'updatedAtIso'>,
 ): SessionTrainingAnnotations {
   const now = new Date().toISOString();
+  const prev = current.visualAnnotations[entry.sampleKey];
+  const nextRevision =
+    Math.max(prev?.revision ?? 0, entry.revision ?? 0) + 1;
   return {
     ...current,
     visualAnnotations: {
       ...current.visualAnnotations,
       [entry.sampleKey]: {
         ...entry,
+        revision: nextRevision,
+        deletedAtIso:
+          entry.status === 'deleted'
+            ? (entry.deletedAtIso ?? now)
+            : null,
         updatedAtIso: now,
       },
     },
@@ -312,6 +334,9 @@ export function upsertAudioAnnotation(
   entry: Omit<AudioClipAnnotation, 'updatedAtIso'>,
 ): SessionTrainingAnnotations {
   const now = new Date().toISOString();
+  const prev = current.audioAnnotations[entry.sampleKey];
+  const nextRevision =
+    Math.max(prev?.revision ?? 0, entry.revision ?? 0) + 1;
   const safeStart = Math.max(0, Math.round(entry.adjustedStartMs));
   const safeEnd = Math.max(safeStart + 200, Math.round(entry.adjustedEndMs));
   return {
@@ -320,6 +345,11 @@ export function upsertAudioAnnotation(
       ...current.audioAnnotations,
       [entry.sampleKey]: {
         ...entry,
+        revision: nextRevision,
+        deletedAtIso:
+          entry.status === 'deleted'
+            ? (entry.deletedAtIso ?? now)
+            : null,
         adjustedStartMs: safeStart,
         adjustedEndMs: safeEnd,
         updatedAtIso: now,
@@ -330,7 +360,7 @@ export function upsertAudioAnnotation(
 }
 
 /**
- * 複数の視覚サンプルへ一括で状態ラベル・確定/除外ステータスを適用する（第4回レビュー §2）。
+ * 複数の視覚サンプルへ一括で状態ラベル・確定/除外ステータスを適用する（第4回 §2 / 第6回 §1 リビジョン単調増加）。
  */
 export function bulkUpdateVisualAnnotations(
   current: SessionTrainingAnnotations,
@@ -353,11 +383,15 @@ export function bulkUpdateVisualAnnotations(
     }
     nextMap[key] = {
       ...existing,
+      revision: (existing.revision ?? 0) + 1,
       confirmedLabel:
         patch.confirmedLabel !== undefined
           ? patch.confirmedLabel
-          : existing.confirmedLabel,
+          : patch.status === 'excluded' || patch.status === 'deleted'
+            ? null
+            : existing.confirmedLabel,
       status: patch.status,
+      deletedAtIso: patch.status === 'deleted' ? now : null,
       occludedByHandOrKettle:
         patch.occludedByHandOrKettle ?? existing.occludedByHandOrKettle,
       excludeReason:
@@ -375,7 +409,7 @@ export function bulkUpdateVisualAnnotations(
 }
 
 /**
- * 複数の音声サンプルへ一括で音響クラス・確定/除外ステータスを適用する（第4回レビュー §2）。
+ * 複数の音声サンプルへ一括で音響クラス・確定/除外ステータスを適用する（第4回 §2 / 第6回 §1 リビジョン単調増加）。
  */
 export function bulkUpdateAudioAnnotations(
   current: SessionTrainingAnnotations,
@@ -398,15 +432,19 @@ export function bulkUpdateAudioAnnotations(
     }
     nextMap[key] = {
       ...existing,
+      revision: (existing.revision ?? 0) + 1,
       confirmedLabel:
         patch.confirmedLabel !== undefined
           ? patch.confirmedLabel
-          : existing.confirmedLabel,
+          : patch.status === 'excluded' || patch.status === 'deleted'
+            ? null
+            : existing.confirmedLabel,
       negativeCategory:
         patch.negativeCategory !== undefined
           ? patch.negativeCategory
           : existing.negativeCategory,
       status: patch.status,
+      deletedAtIso: patch.status === 'deleted' ? now : null,
       excludeReason:
         patch.excludeReason !== undefined
           ? patch.excludeReason

@@ -1,26 +1,18 @@
 #!/usr/bin/env python3
 """
-CoffeeVideoMemo — 学習済み TFLite モデル自動検証・配置・マニフェスト更新スクリプト（第5回レビュー §10）
+CoffeeVideoMemo — 学習済み TFLite モデル自動検証・ステージング配置・ロールバック付き更新スクリプト
+（第5回レビュー §10 + 第6回レビュー §5）
 
-1コマンドで以下 12 項目を自動実行する:
-  1. 学習成果物ディレクトリの検証
-  2. run_manifest.json の検証（必須来歴フィールド完備）
-  3. モデルの SHA-256 確認
-  4. 入出力テンソル仕様の確認（Pure-Python TFLite FlatBuffer パーサ＋TF利用可能時は Interpreter も検証）
-  5. ラベル順序の確認
-  6. 前処理契約の確認（yamnet_end2end 等のモバイル未対応モデルを拒否）
-  7. モデル評価結果の確認（全クラス評価済み・実データ十分・Macro F1 基準充足）
-  8. iOS リソース (`ios/CoffeeVideoMemo/Models/`) への配置
-  9. Android assets (`android/app/src/main/assets/`) への配置
- 10. Xcode `project.pbxproj` への必要なリソース登録（既存 mill/dripper モデルを破壊しない）
- 11. iOS・Android 間のハッシュ完全一致確認
- 12. 両プラットフォームへの `model_manifest.json` 配置（来歴追跡用）
+全モデル事前検証 -> 重複 model_id 拒否 -> NaN/Inf・必須評価値/TF-TFLite比較値欠落の拒否
+-> バックアップ取得 -> 一時ステージング検証 -> 本配置 -> iOS/Android 完全整合検証
+-> 途中失敗時の完全ロールバック を保証する。
 
 Usage:
   python3 scripts/deploy_trained_models.py \
     --run-dir ml/runs/2026xxxx_visual_state \
     [--run-dir ml/runs/2026xxxx_audio_event] \
     [--repo-root .] \
+    [--adoption-tier personal_kitchen] \
     [--min-macro-f1 0.70] \
     [--min-test-samples 18] \
     [--dry-run]
@@ -32,11 +24,18 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
+import os
 import shutil
 import struct
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 DRIPPER_VISUAL_STATES = [
     "no_dripper",
@@ -61,7 +60,6 @@ AUDIO_EVENT_CLASSES = [
     "unknown",
 ]
 
-# TFLite FlatBuffer TensorType enum (tensorflow/lite/schema/schema.fbs)
 TFLITE_TENSOR_TYPES = {
     0: "FLOAT32",
     1: "FLOAT16",
@@ -87,6 +85,8 @@ EXPECTED_CONTRACTS = {
     "visual_state": {
         "model_id": "dripper_state_classifier",
         "model_file": "dripper_state_classifier.tflite",
+        "input_count": 1,
+        "output_count": 1,
         "input_shape": [1, 224, 224, 3],
         "input_dtype": "FLOAT32",
         "output_shape": [1, len(DRIPPER_VISUAL_STATES)],
@@ -98,6 +98,8 @@ EXPECTED_CONTRACTS = {
     "audio_event": {
         "model_id": "coffee_audio_classifier",
         "model_file": "coffee_audio_classifier.tflite",
+        "input_count": 1,
+        "output_count": 1,
         "input_shape": [1, 96, 64, 1],
         "input_dtype": "FLOAT32",
         "output_shape": [1, len(AUDIO_EVENT_CLASSES)],
@@ -108,6 +110,11 @@ EXPECTED_CONTRACTS = {
     },
 }
 
+PBX_ANCHOR_BUILD = "A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */; };"
+PBX_ANCHOR_REF = 'A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */ = {isa = PBXFileReference; lastKnownFileType = file; name = mill_classifier.tflite; path = CoffeeVideoMemo/Models/mill_classifier.tflite; sourceTree = "<group>"; };'
+PBX_ANCHOR_GROUP = "A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */,"
+PBX_ANCHOR_PHASE = "A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */,"
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -117,7 +124,23 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-# ---------- Pure-Python TFLite FlatBuffer Inspector (zero external dependencies) ----------
+def _find_non_finite_numbers(obj: Any, prefix: str = "") -> List[str]:
+    bad: List[str] = []
+    if isinstance(obj, bool):
+        return bad
+    if isinstance(obj, (int, float)):
+        if math.isnan(obj) or math.isinf(obj):
+            bad.append(f"{prefix}={obj}")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            bad.extend(_find_non_finite_numbers(v, f"{prefix}.{k}" if prefix else str(k)))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            bad.extend(_find_non_finite_numbers(v, f"{prefix}[{i}]"))
+    return bad
+
+
+# ---------- Pure-Python TFLite FlatBuffer Inspector ----------
 
 def _u16(buf: bytes, off: int) -> int:
     return struct.unpack_from("<H", buf, off)[0]
@@ -164,13 +187,6 @@ def _read_vector_tables(buf: bytes, table_pos: int, field_index: int) -> List[in
 
 
 def inspect_tflite_flatbuffer(tflite_path: Path) -> Dict[str, Any]:
-    """
-    TensorFlow ランタイム不要で `.tflite` FlatBuffer の入出力テンソル形状・データ型を直接検証する。
-    schema.fbs:
-      Model: [0:version, 1:operator_codes, 2:subgraphs, 3:description, 4:buffers]
-      SubGraph: [0:tensors, 1:inputs, 2:outputs, 3:operators, 4:name]
-      Tensor: [0:shape, 1:type(byte), 2:buffer, 3:name, ...]
-    """
     buf = tflite_path.read_bytes()
     if len(buf) < 16:
         raise ValueError(f"TFLite file too small: {tflite_path}")
@@ -213,6 +229,7 @@ def validate_training_run(
     min_macro_f1: float = 0.70,
     min_test_samples: int = 18,
     max_tf_tflite_diff: float = 0.01,
+    adoption_tier: Optional[str] = None,
 ) -> Dict[str, Any]:
     errors: List[str] = []
     manifest_path = run_dir / "run_manifest.json"
@@ -223,8 +240,15 @@ def validate_training_run(
     if not metrics_path.exists():
         raise FileNotFoundError(f"metrics.json missing in {run_dir}")
 
+    # NaN/Infinity を含むJSONでもパースした後に明示エラーで拒否する
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+
+    # NaN / Infinity 厳格拒否（§5）
+    bad_manifest_nums = _find_non_finite_numbers(manifest, "manifest")
+    bad_metrics_nums = _find_non_finite_numbers(metrics, "metrics")
+    for b in bad_manifest_nums + bad_metrics_nums:
+        errors.append(f"NON_FINITE_METRIC:{b}")
 
     task = manifest.get("task")
     if task not in EXPECTED_CONTRACTS:
@@ -248,6 +272,9 @@ def validate_training_run(
         if not manifest.get(k):
             errors.append(f"MISSING_MANIFEST_FIELD:{k}")
 
+    if manifest.get("model_id") != contract["model_id"]:
+        errors.append(f"MODEL_ID_MISMATCH:{manifest.get('model_id')} != {contract['model_id']}")
+
     if manifest.get("training_mode") != "production_full":
         errors.append(
             f"NON_PRODUCTION_TRAINING_MODE:{manifest.get('training_mode')} (must be production_full)"
@@ -269,11 +296,17 @@ def validate_training_run(
             f"MODEL_SHA256_MISMATCH: manifest={manifest.get('model_sha256')} actual={live_sha}"
         )
 
-    # 4. FlatBuffer 入出力テンソル仕様確認
+    # 4. FlatBuffer 入出力テンソル数・型・形状の厳格検証（§5）
     fb_info = inspect_tflite_flatbuffer(tflite_path)
-    if not fb_info["inputs"] or not fb_info["outputs"]:
-        errors.append("TFLITE_NO_INPUT_OR_OUTPUT_TENSOR")
-    else:
+    if len(fb_info["inputs"]) != contract["input_count"]:
+        errors.append(
+            f"INPUT_TENSOR_COUNT_MISMATCH:{len(fb_info['inputs'])} != {contract['input_count']}"
+        )
+    if len(fb_info["outputs"]) != contract["output_count"]:
+        errors.append(
+            f"OUTPUT_TENSOR_COUNT_MISMATCH:{len(fb_info['outputs'])} != {contract['output_count']}"
+        )
+    if fb_info["inputs"] and fb_info["outputs"]:
         in0 = fb_info["inputs"][0]
         out0 = fb_info["outputs"][0]
         if in0["shape"] != contract["input_shape"]:
@@ -313,28 +346,56 @@ def validate_training_run(
         if in_spec.get("format") != "log_mel_64_window_v1":
             errors.append(f"AUDIO_INPUT_FORMAT_MISMATCH:{in_spec.get('format')}")
 
-    # 7. モデル評価基準確認（未評価クラス・実データ不足・変換劣化を厳格拒否）
+    # 7. 必須評価結果と変換比較結果の存在・基準確認（§5: 欠落を拒否）
+    required_metric_keys = ("accuracy", "macro_f1_all_classes", "per_class", "all_classes_evaluated")
+    for mk in required_metric_keys:
+        if mk not in metrics or metrics.get(mk) is None:
+            errors.append(f"MISSING_REQUIRED_METRIC:{mk}")
+
     if metrics.get("all_classes_evaluated") is not True or metrics.get("unevaluated_classes"):
-        errors.append(
-            f"UNEVALUATED_CLASSES_PRESENT:{metrics.get('unevaluated_classes')}"
-        )
-    macro_f1_all = float(metrics.get("macro_f1_all_classes", metrics.get("macro_f1", 0.0)))
+        errors.append(f"UNEVALUATED_CLASSES_PRESENT:{metrics.get('unevaluated_classes')}")
+
+    raw_f1 = metrics.get("macro_f1_all_classes")
+    macro_f1_all = float(raw_f1) if isinstance(raw_f1, (int, float)) and not math.isnan(raw_f1) and not math.isinf(raw_f1) else -1.0
     if macro_f1_all < min_macro_f1:
         errors.append(f"MACRO_F1_BELOW_THRESHOLD:{macro_f1_all:.4f} < {min_macro_f1:.4f}")
+
     per_class = metrics.get("per_class") or {}
-    total_test_support = sum(int(v.get("support", 0)) for v in per_class.values())
+    total_test_support = sum(int(v.get("support", 0)) for v in per_class.values() if isinstance(v, dict))
     if total_test_support < min_test_samples:
-        errors.append(
-            f"TEST_SUPPORT_INSUFFICIENT:{total_test_support} < {min_test_samples}"
-        )
+        errors.append(f"TEST_SUPPORT_INSUFFICIENT:{total_test_support} < {min_test_samples}")
+
+    # TF vs TFLite 変換比較結果の必須検証（欠落・NaN・超過を拒否）
     tf_diff = manifest.get("tf_vs_tflite_max_abs_diff")
-    if tf_diff is not None and float(tf_diff) > max_tf_tflite_diff:
+    if tf_diff is None or not isinstance(tf_diff, (int, float)) or isinstance(tf_diff, bool):
+        errors.append("MISSING_TF_VS_TFLITE_DIFF")
+    elif math.isnan(tf_diff) or math.isinf(tf_diff):
+        errors.append(f"NON_FINITE_TF_VS_TFLITE_DIFF:{tf_diff}")
+    elif float(tf_diff) > max_tf_tflite_diff:
         errors.append(f"TF_VS_TFLITE_DIFF_TOO_HIGH:{tf_diff}")
 
-    # ライセンス確認
+    # 採用ティア別ゲート（指定時）
+    if adoption_tier:
+        from ml.train_coffee_models import evaluate_adoption_gate
+
+        gate = evaluate_adoption_gate(
+            metrics,
+            task=task,
+            tier=adoption_tier,
+            tf_vs_tflite_max_abs_diff=tf_diff if isinstance(tf_diff, (int, float)) else None,
+        )
+        if not gate["passed"] or not gate["deployableToProduction"]:
+            for r in gate["reasons"]:
+                errors.append(f"ADOPTION_GATE_FAILED({adoption_tier}):{r}")
+            if not gate["deployableToProduction"]:
+                errors.append(f"TIER_NOT_DEPLOYABLE:{adoption_tier}")
+
+    # ライセンス確認（商用不可・撤回・未確認を拒否）
     lic = manifest.get("license_info")
     if not isinstance(lic, dict) or lic.get("consentConfirmed") is not True:
         errors.append("DATASET_LICENSE_NOT_CONFIRMED")
+    elif lic.get("revoked") is True or lic.get("licenseType") in ("research_only", "non_commercial", "unknown", "revoked"):
+        errors.append(f"DATASET_LICENSE_NOT_COMMERCIAL_OK:{lic.get('licenseType')}")
 
     return {
         "valid": len(errors) == 0,
@@ -351,6 +412,7 @@ def validate_training_run(
             "macro_f1_all_classes": macro_f1_all,
             "total_test_support": total_test_support,
             "all_classes_evaluated": metrics.get("all_classes_evaluated"),
+            "tf_vs_tflite_max_abs_diff": tf_diff,
         },
     }
 
@@ -359,50 +421,56 @@ def _deterministic_pbx_id(seed: str) -> str:
     return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:24].upper()
 
 
-def register_resource_in_pbxproj(pbxproj_path: Path, file_name: str, relative_path: str) -> bool:
-    """
-    Xcode project.pbxproj へリソース（.tflite / model_manifest.json）を冪等登録する。
-    既存の mill_classifier.tflite / dripper_classifier.tflite を一切変更・破壊しない。
-    """
+def check_pbxproj_registrable(pbxproj_path: Path) -> Tuple[bool, List[str]]:
+    if not pbxproj_path.exists():
+        return False, [f"pbxproj not found: {pbxproj_path}"]
     text = pbxproj_path.read_text(encoding="utf-8")
-    if f"/* {file_name} in Resources */" in text and f"/* {file_name} */ = {{isa = PBXFileReference" in text:
-        return False
-
-    anchor_build = "A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */; };"
-    anchor_ref = 'A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */ = {isa = PBXFileReference; lastKnownFileType = file; name = mill_classifier.tflite; path = CoffeeVideoMemo/Models/mill_classifier.tflite; sourceTree = "<group>"; };'
-    anchor_group = "A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */,"
-    anchor_phase = "A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */,"
-
+    missing: List[str] = []
     for label, anchor in [
-        ("PBXBuildFile", anchor_build),
-        ("PBXFileReference", anchor_ref),
-        ("PBXGroup", anchor_group),
-        ("PBXResourcesBuildPhase", anchor_phase),
+        ("PBXBuildFile", PBX_ANCHOR_BUILD),
+        ("PBXFileReference", PBX_ANCHOR_REF),
+        ("PBXGroup", PBX_ANCHOR_GROUP),
+        ("PBXResourcesBuildPhase", PBX_ANCHOR_PHASE),
     ]:
         if anchor not in text:
-            raise RuntimeError(f"Xcode pbxproj anchor not found ({label}): {pbxproj_path}")
+            missing.append(f"MISSING_PBX_ANCHOR:{label}")
+    for preserved in ("mill_classifier.tflite", "dripper_classifier.tflite"):
+        if preserved not in text:
+            missing.append(f"MISSING_EXISTING_MODEL_IN_PBX:{preserved}")
+    return len(missing) == 0, missing
+
+
+def build_updated_pbxproj_text(text: str, file_name: str, relative_path: str) -> Tuple[str, bool]:
+    if f"/* {file_name} in Resources */" in text and f"/* {file_name} */ = {{isa = PBXFileReference" in text:
+        return text, False
+
+    for label, anchor in [
+        ("PBXBuildFile", PBX_ANCHOR_BUILD),
+        ("PBXFileReference", PBX_ANCHOR_REF),
+        ("PBXGroup", PBX_ANCHOR_GROUP),
+        ("PBXResourcesBuildPhase", PBX_ANCHOR_PHASE),
+    ]:
+        if anchor not in text:
+            raise RuntimeError(f"Xcode pbxproj anchor not found ({label})")
 
     build_id = _deterministic_pbx_id(f"build::{file_name}")
     ref_id = _deterministic_pbx_id(f"ref::{file_name}")
     file_type = "text.json" if file_name.endswith(".json") else "file"
 
-    new_build = f"{anchor_build}\n\t\t{build_id} /* {file_name} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref_id} /* {file_name} */; }};"
-    new_ref = f'{anchor_ref}\n\t\t{ref_id} /* {file_name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; name = {file_name}; path = {relative_path}; sourceTree = "<group>"; }};'
-    new_group = f"{anchor_group}\n\t\t\t\t{ref_id} /* {file_name} */,"
-    new_phase = f"{anchor_phase}\n\t\t\t\t{build_id} /* {file_name} in Resources */,"
+    new_build = f"{PBX_ANCHOR_BUILD}\n\t\t{build_id} /* {file_name} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref_id} /* {file_name} */; }};"
+    new_ref = f'{PBX_ANCHOR_REF}\n\t\t{ref_id} /* {file_name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; name = {file_name}; path = {relative_path}; sourceTree = "<group>"; }};'
+    new_group = f"{PBX_ANCHOR_GROUP}\n\t\t\t\t{ref_id} /* {file_name} */,"
+    new_phase = f"{PBX_ANCHOR_PHASE}\n\t\t\t\t{build_id} /* {file_name} in Resources */,"
 
-    updated = text.replace(anchor_build, new_build, 1)
-    updated = updated.replace(anchor_ref, new_ref, 1)
-    updated = updated.replace(anchor_group, new_group, 1)
-    updated = updated.replace(anchor_phase, new_phase, 1)
+    updated = text.replace(PBX_ANCHOR_BUILD, new_build, 1)
+    updated = updated.replace(PBX_ANCHOR_REF, new_ref, 1)
+    updated = updated.replace(PBX_ANCHOR_GROUP, new_group, 1)
+    updated = updated.replace(PBX_ANCHOR_PHASE, new_phase, 1)
 
-    # 既存モデルが破壊されていないことを書き込み前に自己検証
     for preserved in ("mill_classifier.tflite", "dripper_classifier.tflite"):
         if preserved not in updated:
             raise RuntimeError(f"Safety check failed: {preserved} missing after pbxproj edit")
-
-    pbxproj_path.write_text(updated, encoding="utf-8")
-    return True
+    return updated, True
 
 
 def deploy_runs(
@@ -411,27 +479,81 @@ def deploy_runs(
     min_macro_f1: float = 0.70,
     min_test_samples: int = 18,
     dry_run: bool = False,
+    adoption_tier: Optional[str] = None,
+    _inject_failure_after_step: Optional[str] = None,
 ) -> Dict[str, Any]:
-    validations = [
-        validate_training_run(
-            rd, min_macro_f1=min_macro_f1, min_test_samples=min_test_samples
-        )
-        for rd in run_dirs
-    ]
+    # 1. 全モデル事前検証
+    validations: List[Dict[str, Any]] = []
+    pre_errors: List[str] = []
+    for rd in run_dirs:
+        try:
+            validations.append(
+                validate_training_run(
+                    rd,
+                    min_macro_f1=min_macro_f1,
+                    min_test_samples=min_test_samples,
+                    adoption_tier=adoption_tier,
+                )
+            )
+        except Exception as e:
+            pre_errors.append(f"VALIDATION_EXCEPTION({rd}):{e}")
+
+    # 同一 model_id に異なるファイルを同時指定した場合を拒否（§5）
+    seen_model_id: Dict[str, Tuple[str, str]] = {}
+    for v in validations:
+        mid = v["modelName"]
+        if mid in seen_model_id:
+            prev_path, prev_sha = seen_model_id[mid]
+            if prev_sha != v["sha256"] or prev_path != v["tflitePath"]:
+                pre_errors.append(
+                    f"DUPLICATE_MODEL_ID_CONFLICT:{mid} ({prev_path} vs {v['tflitePath']})"
+                )
+        else:
+            seen_model_id[mid] = (v["tflitePath"], v["sha256"])
+
     failed = [v for v in validations if not v["valid"]]
-    if failed:
+    all_pre_errors = pre_errors + [e for v in failed for e in v["errors"]]
+    if all_pre_errors:
         return {
             "deployed": False,
             "dryRun": dry_run,
+            "rolledBack": False,
             "validations": validations,
-            "errors": [e for v in failed for e in v["errors"]],
+            "errors": all_pre_errors,
+            "rebuildRequired": {"ios": False, "android": False, "reason": "deployment rejected before write"},
         }
 
     ios_models_dir = repo_root / "ios" / "CoffeeVideoMemo" / "Models"
     android_assets_dir = repo_root / "android" / "app" / "src" / "main" / "assets"
     pbxproj_path = repo_root / "ios" / "CoffeeVideoMemo.xcodeproj" / "project.pbxproj"
 
-    # 既存の mill_classifier / dripper_classifier のハッシュを事前記録し破壊しないことを保証
+    # 配置先ディレクトリと Xcode project.pbxproj 登録可否チェック（dry-run でも実施）
+    target_checks: Dict[str, Any] = {
+        "iosModelsDir": str(ios_models_dir),
+        "iosDirExists": ios_models_dir.exists(),
+        "iosDirWritable": os.access(ios_models_dir if ios_models_dir.exists() else repo_root, os.W_OK),
+        "androidAssetsDir": str(android_assets_dir),
+        "androidDirExists": android_assets_dir.exists(),
+        "androidDirWritable": os.access(android_assets_dir if android_assets_dir.exists() else repo_root, os.W_OK),
+        "pbxprojPresent": pbxproj_path.exists(),
+        "pbxprojRegistrable": True,
+        "pbxprojIssues": [],
+    }
+    if pbxproj_path.exists():
+        pbx_ok, pbx_issues = check_pbxproj_registrable(pbxproj_path)
+        target_checks["pbxprojRegistrable"] = pbx_ok
+        target_checks["pbxprojIssues"] = pbx_issues
+        if not pbx_ok:
+            return {
+                "deployed": False,
+                "dryRun": dry_run,
+                "rolledBack": False,
+                "targetChecks": target_checks,
+                "errors": pbx_issues,
+                "rebuildRequired": {"ios": False, "android": False, "reason": "pbxproj check failed"},
+            }
+
+    # 既存器具モデルハッシュ記録
     preserved_before: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
     for existing in ("mill_classifier.tflite", "dripper_classifier.tflite"):
         ios_p = ios_models_dir / existing
@@ -443,20 +565,29 @@ def deploy_runs(
 
     manifest_ios_path = ios_models_dir / "model_manifest.json"
     manifest_android_path = android_assets_dir / "model_manifest.json"
+
+    # 既存 manifest の整合確認（破損 JSON を黙って握りつぶさない）
     merged_manifest: Dict[str, Any] = {
         "schemaVersion": "1.0.0",
         "updatedAtIso": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "models": {},
     }
-    if manifest_ios_path.exists():
-        try:
-            prev = json.loads(manifest_ios_path.read_text(encoding="utf-8"))
-            if isinstance(prev.get("models"), dict):
+    for m_path in (manifest_ios_path, manifest_android_path):
+        if m_path.exists():
+            try:
+                prev = json.loads(m_path.read_text(encoding="utf-8"))
+                if not isinstance(prev, dict) or not isinstance(prev.get("models"), dict):
+                    raise ValueError(f"Invalid existing model_manifest.json structure: {m_path}")
                 merged_manifest["models"].update(prev["models"])
-        except Exception:
-            pass
+            except Exception as e:
+                return {
+                    "deployed": False,
+                    "dryRun": dry_run,
+                    "rolledBack": False,
+                    "errors": [f"EXISTING_MANIFEST_CORRUPT({m_path}):{e}"],
+                    "rebuildRequired": {"ios": False, "android": False, "reason": "existing manifest corrupt"},
+                }
 
-    # 既存の器具2モデルの現在ハッシュも記録
     for name in ("mill_classifier", "dripper_classifier"):
         fname = f"{name}.tflite"
         ios_h = preserved_before[fname][0]
@@ -470,19 +601,14 @@ def deploy_runs(
             }
 
     deployed_items: List[Dict[str, Any]] = []
-    if not dry_run:
-        ios_models_dir.mkdir(parents=True, exist_ok=True)
-        android_assets_dir.mkdir(parents=True, exist_ok=True)
+    pbx_text_staged: Optional[str] = pbxproj_path.read_text(encoding="utf-8") if pbxproj_path.exists() else None
+    pbx_any_changed = False
 
     for v in validations:
         m = v["manifest"]
         fname = v["modelFile"]
         model_id = v["modelName"]
-        src_tflite = Path(v["tflitePath"])
-        ios_dst = ios_models_dir / fname
-        and_dst = android_assets_dir / fname
-
-        entry = {
+        merged_manifest["models"][model_id] = {
             "modelId": m["model_id"],
             "modelVersion": m["model_version"],
             "trainingRunId": m["training_run_id"],
@@ -497,44 +623,123 @@ def deploy_runs(
             "deploymentApproved": True,
             "evaluationSummary": v["metricsSummary"],
         }
-        merged_manifest["models"][model_id] = entry
-
         pbx_updated = False
-        if not dry_run:
-            shutil.copy2(src_tflite, ios_dst)
-            shutil.copy2(src_tflite, and_dst)
-            ios_sha = sha256_file(ios_dst)
-            and_sha = sha256_file(and_dst)
-            if ios_sha != v["sha256"] or and_sha != v["sha256"]:
-                raise RuntimeError(
-                    f"CROSS_PLATFORM_HASH_MISMATCH for {fname}: src={v['sha256']}, ios={ios_sha}, android={and_sha}"
-                )
-            if pbxproj_path.exists():
-                pbx_updated = register_resource_in_pbxproj(
-                    pbxproj_path, fname, f"CoffeeVideoMemo/Models/{fname}"
-                )
-
+        if pbx_text_staged is not None:
+            pbx_text_staged, pbx_updated = build_updated_pbxproj_text(
+                pbx_text_staged, fname, f"CoffeeVideoMemo/Models/{fname}"
+            )
+            if pbx_updated:
+                pbx_any_changed = True
         deployed_items.append(
             {
                 "modelId": model_id,
                 "modelFile": fname,
                 "sha256": v["sha256"],
-                "iosPath": str(ios_dst),
-                "androidPath": str(and_dst),
-                "pbxprojRegistered": pbx_updated,
+                "iosPath": str(ios_models_dir / fname),
+                "androidPath": str(android_assets_dir / fname),
+                "pbxprojWouldRegister": pbx_updated,
             }
         )
 
-    if not dry_run:
-        manifest_text = json.dumps(merged_manifest, ensure_ascii=False, indent=2) + "\n"
+    if pbx_text_staged is not None:
+        pbx_text_staged, m_pbx_changed = build_updated_pbxproj_text(
+            pbx_text_staged, "model_manifest.json", "CoffeeVideoMemo/Models/model_manifest.json"
+        )
+        if m_pbx_changed:
+            pbx_any_changed = True
+
+    manifest_text = json.dumps(merged_manifest, ensure_ascii=False, indent=2) + "\n"
+
+    if dry_run:
+        return {
+            "deployed": False,
+            "dryRun": True,
+            "rolledBack": False,
+            "targetChecks": target_checks,
+            "items": deployed_items,
+            "manifest": merged_manifest,
+            "errors": [],
+            "rebuildRequired": {
+                "ios": True,
+                "android": True,
+                "pbxprojChanges": pbx_any_changed,
+                "reason": "Dry-run passed. Actual deployment will require iOS Xcode and Android Gradle rebuild.",
+            },
+        }
+
+    # 5-6. 一時ステージングで全ファイル＆整合性を先に検証
+    staging_dir = Path(tempfile.mkdtemp(prefix="cvm_deploy_stage_"))
+    backup_dir = Path(tempfile.mkdtemp(prefix="cvm_deploy_backup_"))
+    backed_up_files: List[Tuple[Path, Optional[Path]]] = []  # (target_path, backup_copy_or_None_if_new)
+
+    def _backup_target(target: Path) -> None:
+        if any(t == target for t, _ in backed_up_files):
+            return
+        if target.exists():
+            bkp = backup_dir / f"{len(backed_up_files)}_{target.name}"
+            shutil.copy2(target, bkp)
+            backed_up_files.append((target, bkp))
+        else:
+            backed_up_files.append((target, None))
+
+    def _rollback() -> None:
+        for target, bkp in reversed(backed_up_files):
+            if bkp is not None and bkp.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(bkp, target)
+            elif target.exists():
+                target.unlink()
+
+    try:
+        # ステージング検証
+        for v in validations:
+            st_file = staging_dir / v["modelFile"]
+            shutil.copy2(Path(v["tflitePath"]), st_file)
+            if sha256_file(st_file) != v["sha256"]:
+                raise RuntimeError(f"Staging SHA-256 mismatch for {v['modelFile']}")
+            inspect_tflite_flatbuffer(st_file)
+        st_manifest = staging_dir / "model_manifest.json"
+        st_manifest.write_text(manifest_text, encoding="utf-8")
+        json.loads(st_manifest.read_text(encoding="utf-8"))
+
+        # バックアップ取得
+        ios_models_dir.mkdir(parents=True, exist_ok=True)
+        android_assets_dir.mkdir(parents=True, exist_ok=True)
+        for v in validations:
+            _backup_target(ios_models_dir / v["modelFile"])
+            _backup_target(android_assets_dir / v["modelFile"])
+        _backup_target(manifest_ios_path)
+        _backup_target(manifest_android_path)
+        if pbxproj_path.exists():
+            _backup_target(pbxproj_path)
+
+        # 本配置
+        for v in validations:
+            fname = v["modelFile"]
+            shutil.copy2(staging_dir / fname, ios_models_dir / fname)
+            if _inject_failure_after_step == "after_ios_copy":
+                raise RuntimeError("INJECTED_FAILURE:after_ios_copy")
+            shutil.copy2(staging_dir / fname, android_assets_dir / fname)
+
         manifest_ios_path.write_text(manifest_text, encoding="utf-8")
         manifest_android_path.write_text(manifest_text, encoding="utf-8")
-        if pbxproj_path.exists():
-            register_resource_in_pbxproj(
-                pbxproj_path,
-                "model_manifest.json",
-                "CoffeeVideoMemo/Models/model_manifest.json",
-            )
+        if _inject_failure_after_step == "after_manifest_write":
+            raise RuntimeError("INJECTED_FAILURE:after_manifest_write")
+
+        if pbxproj_path.exists() and pbx_text_staged is not None:
+            pbxproj_path.write_text(pbx_text_staged, encoding="utf-8")
+
+        # 配置後の iOS / Android 完全整合確認
+        if sha256_file(manifest_ios_path) != sha256_file(manifest_android_path):
+            raise RuntimeError("CROSS_PLATFORM_MANIFEST_MISMATCH")
+        for v in validations:
+            fname = v["modelFile"]
+            ios_sha = sha256_file(ios_models_dir / fname)
+            and_sha = sha256_file(android_assets_dir / fname)
+            if ios_sha != v["sha256"] or and_sha != v["sha256"]:
+                raise RuntimeError(
+                    f"CROSS_PLATFORM_HASH_MISMATCH:{fname} ios={ios_sha} android={and_sha}"
+                )
 
         # 既存2モデルが一切改変されていないことを最終確認
         for existing, (b_ios, b_and) in preserved_before.items():
@@ -543,17 +748,43 @@ def deploy_runs(
             if b_and is not None and sha256_file(android_assets_dir / existing) != b_and:
                 raise RuntimeError(f"Existing Android model modified unexpectedly: {existing}")
 
-    return {
-        "deployed": not dry_run,
-        "dryRun": dry_run,
-        "items": deployed_items,
-        "manifest": merged_manifest,
-    }
+        return {
+            "deployed": True,
+            "dryRun": False,
+            "rolledBack": False,
+            "targetChecks": target_checks,
+            "items": deployed_items,
+            "manifest": merged_manifest,
+            "errors": [],
+            "rebuildRequired": {
+                "ios": True,
+                "android": True,
+                "pbxprojUpdated": pbx_any_changed,
+                "reason": "TFLite models and model_manifest.json updated in iOS bundle and Android assets. Rebuild both iOS and Android binaries.",
+            },
+        }
+    except Exception as exc:
+        _rollback()
+        return {
+            "deployed": False,
+            "dryRun": False,
+            "rolledBack": True,
+            "targetChecks": target_checks,
+            "errors": [f"DEPLOY_FAILED_AND_ROLLED_BACK:{exc}"],
+            "rebuildRequired": {
+                "ios": False,
+                "android": False,
+                "reason": "Deployment failed mid-way and all files were rolled back to prior state.",
+            },
+        }
+    finally:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        shutil.rmtree(backup_dir, ignore_errors=True)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="CoffeeVideoMemo Automated TFLite Model Validation & Cross-Platform Deployment"
+        description="CoffeeVideoMemo Automated TFLite Model Validation, Staged Deployment & Rollback"
     )
     parser.add_argument(
         "--run-dir",
@@ -565,6 +796,11 @@ def main() -> int:
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--min-macro-f1", type=float, default=0.70)
     parser.add_argument("--min-test-samples", type=int, default=18)
+    parser.add_argument(
+        "--adoption-tier",
+        choices=["personal_kitchen", "public_release"],
+        default=None,
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -574,6 +810,7 @@ def main() -> int:
         min_macro_f1=args.min_macro_f1,
         min_test_samples=args.min_test_samples,
         dry_run=args.dry_run,
+        adoption_tier=args.adoption_tier,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if (result.get("deployed") or (args.dry_run and not result.get("errors"))) else 2

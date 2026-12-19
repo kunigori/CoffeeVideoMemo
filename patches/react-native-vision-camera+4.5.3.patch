@@ -127,7 +127,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    internal val lifecycleRegistry = LifecycleRegistry(this)
    internal var recording: Recording? = null
    internal var isRecordingCanceled = false
-@@ -84,6 +85,7 @@
+@@ -84,13 +85,15 @@
    override fun close() {
      Log.i(TAG, "Closing CameraSession...")
      isDestroyed = true
@@ -135,6 +135,15 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
      orientationManager.stopOrientationUpdates()
      runOnUiThread {
        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+     }
+   }
+ 
+-  override fun getLifecycle(): Lifecycle = lifecycleRegistry
++  override val lifecycle: Lifecycle
++    get() = lifecycleRegistry
+ 
+   /**
+    * Configures the [CameraSession] with new values in one batch.
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
@@ -209,6 +218,17 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
      cameraSession.close()
    }
  
+diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt
+--- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt
++++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt
+@@ -41,6 +41,7 @@
+       .put("averageFpsChanged", MapBuilder.of("registrationName", "onAverageFpsChanged"))
+       .put("cameraError", MapBuilder.of("registrationName", "onError"))
+       .put("cameraCodeScanned", MapBuilder.of("registrationName", "onCodeScanned"))
+       .build()
++      .toMutableMap()
+ 
+   override fun getName(): String = TAG
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
@@ -875,7 +895,8 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +  }
 +
    private fun canRequestPermission(permission: String): Boolean {
-     val activity = currentActivity as? PermissionAwareActivity
+-    val activity = currentActivity as? PermissionAwareActivity
++    val activity = reactApplicationContext.currentActivity as? PermissionAwareActivity
      return activity?.shouldShowRequestPermissionRationale(permission) ?: false
 @@ -202,6 +837,115 @@
      return parsed

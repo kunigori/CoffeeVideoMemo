@@ -991,11 +991,10 @@ class MediaAnalysisModule(
         codec.configure(audioFormat, null, null, 0)
         codec.start()
 
-        val targetRate = 16000.0
-        val needSamples = 15360 + 240 // 15600 samples for 96 full 400-sample frames
-        val melBank = buildMelFilterbank(64, 257, targetRate, 80.0, 7600.0)
-        // Python tf.signal.hann_window(400, periodic=True) / iOS と完全一致する Periodic Hann 窓
-        val hann400 = DoubleArray(400) { n -> 0.5 * (1.0 - cos(2.0 * PI * n / 400.0)) }
+        val targetRate = AudioLogMelExtractor.TARGET_SAMPLE_RATE.toDouble()
+        val needSamples = AudioLogMelExtractor.NEED_SAMPLES // 15600 samples for 96 full 400-sample frames
+        val melBank = AudioLogMelExtractor.buildMelFilterbank()
+        val hann400 = AudioLogMelExtractor.periodicHann400()
         val inputBuffer = ByteBuffer.allocateDirect(1 * 96 * 64 * 1 * 4).order(ByteOrder.nativeOrder())
         val outputScores = Array(1) { FloatArray(AUDIO_EVENT_LABELS.size) }
 
@@ -1017,7 +1016,7 @@ class MediaAnalysisModule(
 
           attemptedCount += 1
           try {
-            val patch = computeLogMel64Patch(slice, hann400, melBank)
+            val patch = AudioLogMelExtractor.computeLogMel64Patch(slice, hann400, melBank)
             inputBuffer.rewind()
             for (v in patch) inputBuffer.putFloat(v)
             interpreter!!.run(inputBuffer, outputScores)
@@ -1093,7 +1092,7 @@ class MediaAnalysisModule(
                   s / chCount.toFloat()
                 }
                 val step = srcRate.toDouble() / targetRate
-                resamplePhase = appendLinearResampled16k(
+                resamplePhase = AudioLogMelExtractor.appendLinearResampled16k(
                   mono = mono,
                   step = step,
                   initialPhase = resamplePhase,
@@ -1218,111 +1217,6 @@ class MediaAnalysisModule(
         }
       }
     }
-  }
-
-  /**
-   * 44.1kHz / 48kHz -> 16kHz ダウンサンプリング時のエイリアシングを抑制する
-   * ボックスカー平均＋線形補間リサンプラー。
-   */
-  private fun appendLinearResampled16k(
-    mono: FloatArray,
-    step: Double,
-    initialPhase: Double,
-    prevTailSample: Float,
-    out: MutableList<Float>,
-    onAdded: (Int) -> Unit,
-  ): Double {
-    var phase = initialPhase
-    var count = 0
-    val n = mono.size
-    if (step <= 1.0001 && step >= 0.9999) {
-      for (v in mono) out.add(v)
-      onAdded(n)
-      return 0.0
-    }
-    val halfTap = max(0, floor(step * 0.5).toInt())
-    while (phase < n.toDouble()) {
-      val idx0 = floor(phase).toInt()
-      val frac = (phase - idx0.toDouble()).toFloat()
-      val sample = if (halfTap >= 1 && idx0 >= halfTap && idx0 + halfTap < n) {
-        // 簡易ローパス平均で 8kHz 超のエイリアシングを低減
-        var acc = 0f
-        for (k in (idx0 - halfTap)..(idx0 + halfTap)) acc += mono[k]
-        acc / (2 * halfTap + 1).toFloat()
-      } else {
-        val s0 = if (idx0 < 0) prevTailSample else mono[idx0.coerceIn(0, n - 1)]
-        val s1 = mono[(idx0 + 1).coerceIn(0, n - 1)]
-        s0 + (s1 - s0) * frac
-      }
-      out.add(sample)
-      count += 1
-      phase += step
-    }
-    onAdded(count)
-    return phase - n.toDouble()
-  }
-
-  private fun buildMelFilterbank(
-    numMelBins: Int,
-    numSpecBins: Int,
-    sampleRate: Double,
-    lowerHz: Double,
-    upperHz: Double,
-  ): Array<DoubleArray> {
-    fun hzToMel(hz: Double) = 1127.0 * ln(1.0 + hz / 700.0)
-    val lowMel = hzToMel(lowerHz)
-    val highMel = hzToMel(upperHz)
-    val melPts = DoubleArray(numMelBins + 2) { i ->
-      lowMel + (highMel - lowMel) * i.toDouble() / (numMelBins + 1).toDouble()
-    }
-    val binStep = (sampleRate / 2.0) / (numSpecBins - 1).toDouble()
-    // tf.signal.linear_to_mel_weight_matrix / iOS と完全一致: DC ビン (k == 0) = 0, Mel 軸線形三角フィルタ
-    return Array(numMelBins) { m ->
-      val mL = melPts[m]
-      val mC = melPts[m + 1]
-      val mR = melPts[m + 2]
-      DoubleArray(numSpecBins) { k ->
-        if (k == 0) {
-          0.0
-        } else {
-          val binMel = hzToMel(k * binStep)
-          val lowerSlope = if (mC > mL) (binMel - mL) / (mC - mL) else 0.0
-          val upperSlope = if (mR > mC) (mR - binMel) / (mR - mC) else 0.0
-          max(0.0, min(lowerSlope, upperSlope))
-        }
-      }
-    }
-  }
-
-  private fun computeLogMel64Patch(
-    samples: FloatArray,
-    hann400: DoubleArray,
-    melBank: Array<DoubleArray>,
-  ): FloatArray {
-    val out = FloatArray(96 * 64) { ln(1e-6).toFloat() }
-    val re = DoubleArray(512)
-    val im = DoubleArray(512)
-    val power = DoubleArray(257)
-    for (f in 0 until 96) {
-      val base = f * 160
-      if (base + 400 > samples.size) break
-      for (i in 0 until 512) {
-        re[i] = if (i < 400) samples[base + i].toDouble() * hann400[i] else 0.0
-        im[i] = 0.0
-      }
-      fftRadix2(re, im)
-      for (k in 0..256) {
-        power[k] = re[k] * re[k] + im[k] * im[k]
-      }
-      val row = f * 64
-      for (m in 0 until 64) {
-        var dot = 0.0
-        val w = melBank[m]
-        for (k in 0..256) dot += power[k] * w[k]
-        out[row + m] = ln(max(dot, 0.0) + 1e-6).toFloat()
-      }
-    }
-    return out
   }
 
   @ReactMethod
@@ -1721,7 +1615,7 @@ class MediaAnalysisModule(
                   sum / channelCount.toFloat()
                 }
                 val step = sampleRate.toDouble() / targetRate.toDouble()
-                resamplePhase = appendLinearResampled16k(
+                resamplePhase = AudioLogMelExtractor.appendLinearResampled16k(
                   mono = mono,
                   step = step,
                   initialPhase = resamplePhase,
@@ -1825,7 +1719,7 @@ class MediaAnalysisModule(
         im[i] = 0.0
       }
       subRms.add(sqrt(subSumSq / fftSize.toDouble()))
-      fftRadix2(re, im)
+      AudioLogMelExtractor.fftRadix2(re, im)
       for (k in 0 until halfN) {
         avgPower[k] += re[k] * re[k] + im[k] * im[k]
       }
@@ -1932,50 +1826,6 @@ class MediaAnalysisModule(
     }
     val factor = if (zc >= 2) 1.0 else 0.45
     return max(0.0, min(1.0, cv * 1.15 * factor))
-  }
-
-  private fun fftRadix2(re: DoubleArray, im: DoubleArray) {
-    val n = re.size
-    var j = 0
-    for (i in 1 until n) {
-      var bit = n shr 1
-      while (j and bit != 0) {
-        j = j xor bit
-        bit = bit shr 1
-      }
-      j = j xor bit
-      if (i < j) {
-        val tr = re[i]; re[i] = re[j]; re[j] = tr
-        val ti = im[i]; im[i] = im[j]; im[j] = ti
-      }
-    }
-    var len = 2
-    while (len <= n) {
-      val angle = -2.0 * PI / len.toDouble()
-      val wlenRe = cos(angle)
-      val wlenIm = sin(angle)
-      var i = 0
-      while (i < n) {
-        var wRe = 1.0
-        var wIm = 0.0
-        val half = len shr 1
-        for (k in 0 until half) {
-          val uRe = re[i + k]
-          val uIm = im[i + k]
-          val vRe = re[i + k + half] * wRe - im[i + k + half] * wIm
-          val vIm = re[i + k + half] * wIm + im[i + k + half] * wRe
-          re[i + k] = uRe + vRe
-          im[i + k] = uIm + vIm
-          re[i + k + half] = uRe - vRe
-          im[i + k + half] = uIm - vIm
-          val nextWRe = wRe * wlenRe - wIm * wlenIm
-          wIm = wRe * wlenIm + wIm * wlenRe
-          wRe = nextWRe
-        }
-        i += len
-      }
-      len = len shl 1
-    }
   }
 
   private fun writeWavFile(file: File, pcm16Mono: ByteArray, sampleRate: Int) {

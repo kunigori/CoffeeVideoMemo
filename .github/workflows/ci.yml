@@ -43,7 +43,7 @@ jobs:
         run: npm test -- --watchAll=false
 
   ml-pipeline-and-parity:
-    name: Python ML Quality / Deployment / Log-Mel Contract (ubuntu-latest)
+    name: Python ML Quality / Deployment / Real Kotlin Log-Mel Parity (ubuntu-latest)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -56,19 +56,25 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Setup JDK 21 (for real Kotlin Log-Mel execution)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
       - name: Verify bundled TFLite cross-platform SHA-256 parity
         run: python3 ml/verify_tflite_models.py --check-parity-only
 
-      - name: Run ML quality audit, merge, FlatBuffer & deployment tests
+      - name: Run ML quality audit, merge, FlatBuffer & deployment rollback tests
         run: python3 scripts/test_ml_pipeline.py
 
-      - name: Verify Log-Mel Kotlin & Python preprocessing contract
+      - name: Run real numerical Log-Mel parity (Python vs Kotlin; Swift/TF explicitly reported if skipped)
         run: python3 scripts/verify_logmel_parity.py
 
   android-kotlin-compile:
-    name: Android Kotlin Compile Check (ubuntu-latest, Free Tier)
+    name: Android Kotlin Compile & Debug APK Build (ubuntu-latest, Free Tier)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -92,6 +98,10 @@ jobs:
       - name: Install JS dependencies and patches
         run: npm ci
 
-      - name: Compile Android Debug Kotlin sources (MediaAnalysisModule & native bridges)
+      - name: Compile Android Debug Kotlin sources (MediaAnalysisModule & AudioLogMelExtractor)
         working-directory: android
         run: ./gradlew :app:compileDebugKotlin --no-daemon
+
+      - name: Assemble Android Debug APK (verify packaging, TFLite deps & native bridges)
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --no-daemon
