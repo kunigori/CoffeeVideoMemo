@@ -71,32 +71,103 @@ export interface TimestampedWeightSample {
   readonly weightGrams: number;
 }
 
+export type WeighingPurpose =
+  | 'beans'
+  | 'grounds'
+  | 'rinse_water'
+  | 'brew_water'
+  | 'beverage'
+  | 'equipment'
+  | 'unknown';
+
+export type TelemetryRecord =
+  | {
+      readonly kind: 'weight_sample';
+      readonly receivedAtMonotonicMs: number;
+      readonly receivedAtEpochMs: number;
+      readonly videoOffsetMs: number | null;
+      readonly weightGrams: number;
+      readonly deviceFlowRateGramsPerSec: number | null;
+      readonly computedFlowRateGramsPerSec: number | null;
+      readonly isStable: boolean | null;
+      readonly zeroOffsetGrams: number | null;
+      readonly batteryPercent: number | null;
+      readonly weighingPurpose: WeighingPurpose;
+    }
+  | {
+      readonly kind: 'tare_request' | 'tare_ack';
+      readonly receivedAtMonotonicMs: number;
+      readonly videoOffsetMs: number | null;
+      readonly preTareWeightGrams: number | null;
+    }
+  | {
+      readonly kind: 'ble_connection';
+      readonly state:
+        | 'connected'
+        | 'disconnected'
+        | 'reconnecting'
+        | 'reconnected';
+      readonly receivedAtMonotonicMs: number;
+      readonly videoOffsetMs: number | null;
+      readonly deviceModel: string | null;
+      readonly deviceId: string | null;
+      readonly resolutionGrams: number | null;
+    }
+  | {
+      readonly kind: 'data_gap';
+      readonly startVideoOffsetMs: number;
+      readonly endVideoOffsetMs: number;
+      readonly reason: 'ble_disconnect' | 'packet_timeout' | 'app_background';
+    };
+
 /**
  * 録画開始時点（t = 0）を基準として動画ファイルと一緒に保存する同期データ点
  */
 export interface VideoSyncedScaleSample {
-  /** 録画開始（REC押下時）からの経過ミリ秒 (t >= 0) */
+  /** 録画開始からの経過ミリ秒 (t >= 0) */
   readonly timestampMs: number;
   /** 重量 (g, 0.1g単位) */
   readonly weight: number;
   /** 移動平均流速 (g/s, 0.1g/s単位) */
   readonly flowRate: number;
+  /** センサー受信時刻（単調増加 ms） */
+  readonly receivedAtMonotonicMs?: number;
+  /** センサー受信時刻（epoch ms） */
+  readonly receivedAtEpochMs?: number;
+  /** スケール報告の重量安定フラグ */
+  readonly isStable?: boolean | null;
+  /** スケール電池残量 (%) */
+  readonly batteryPercent?: number | null;
+  /** スケールのゼロ点オフセット (g) */
+  readonly zeroOffsetGrams?: number | null;
+  /** 計量用途（豆・粉・リンス水・抽出水・抽出液・器具・不明） */
+  readonly weighingPurpose?: WeighingPurpose;
 }
 
 export interface VideoSyncedPourMarker {
-  /** 投数ステージ (1 = 1投目, 2 = 2投目, 3 = 3投目) */
-  readonly stageNumber: 1 | 2 | 3;
+  /** 投数（1始まり、3投上限なし: 1投式〜5投式以上に対応） */
+  readonly stageNumber: number;
   /** 録画開始からの経過ミリ秒 */
   readonly timestampMs: number;
   /** その時点の重量 (g) */
   readonly weightAtMarker: number;
 }
 
+export interface VideoSyncedDataGap {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly reason: 'ble_disconnect' | 'packet_timeout' | 'app_background';
+}
+
 export interface VideoSyncedScaleLog {
-  readonly deviceModel: 'TES017';
+  readonly deviceModel: string | null;
+  readonly deviceId?: string | null;
+  readonly resolutionGrams?: number | null;
   readonly recordingStartedAtEpochMs: number;
   readonly pourMarkers: readonly VideoSyncedPourMarker[];
   readonly samples: readonly VideoSyncedScaleSample[];
+  readonly telemetryRecords?: readonly TelemetryRecord[];
+  readonly dataGaps?: readonly VideoSyncedDataGap[];
 }
 
 const BASE64_ALPHABET =
@@ -474,8 +545,13 @@ export function calculateMovingAverageFlowRate(
 export function toVideoSyncedScaleSample(params: {
   recordingStartMonotonicMs: number;
   sampleMonotonicMs: number;
+  sampleEpochMs?: number;
   weightGrams: number;
   flowRateGramsPerSec: number;
+  isStable?: boolean | null;
+  batteryPercent?: number | null;
+  zeroOffsetGrams?: number | null;
+  weighingPurpose?: WeighingPurpose;
 }): VideoSyncedScaleSample | null {
   if (
     !Number.isFinite(params.recordingStartMonotonicMs) ||
@@ -489,9 +565,32 @@ export function toVideoSyncedScaleSample(params: {
   if (elapsed < 0) {
     return null;
   }
+  const hasExtendedMetadata =
+    params.sampleEpochMs !== undefined ||
+    params.isStable !== undefined ||
+    params.batteryPercent !== undefined ||
+    params.zeroOffsetGrams !== undefined ||
+    params.weighingPurpose !== undefined;
+
   return {
     timestampMs: elapsed,
     weight: Math.round(params.weightGrams * 10) / 10,
     flowRate: Math.round(params.flowRateGramsPerSec * 10) / 10,
+    ...(hasExtendedMetadata
+      ? { receivedAtMonotonicMs: params.sampleMonotonicMs }
+      : {}),
+    ...(params.sampleEpochMs !== undefined
+      ? { receivedAtEpochMs: params.sampleEpochMs }
+      : {}),
+    ...(params.isStable !== undefined ? { isStable: params.isStable } : {}),
+    ...(params.batteryPercent !== undefined
+      ? { batteryPercent: params.batteryPercent }
+      : {}),
+    ...(params.zeroOffsetGrams !== undefined
+      ? { zeroOffsetGrams: params.zeroOffsetGrams }
+      : {}),
+    ...(params.weighingPurpose !== undefined
+      ? { weighingPurpose: params.weighingPurpose }
+      : {}),
   };
 }

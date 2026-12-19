@@ -12,6 +12,10 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		A1B2C3D42D01000100AA1101 /* EquipmentTFLiteBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000200AA1101 /* EquipmentTFLiteBridge.swift */; };
+		A1B2C3D42D01000300AA1101 /* EquipmentTFLiteBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000400AA1101 /* EquipmentTFLiteBridge.m */; };
+		A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */; };
+		A1B2C3D42D01000700AA1101 /* dripper_classifier.tflite in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D01000800AA1101 /* dripper_classifier.tflite */; };
 		C830B04519E5CFB726B61C17 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -26,6 +30,10 @@
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = CoffeeVideoMemo/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = CoffeeVideoMemo/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = CoffeeVideoMemo/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		A1B2C3D42D01000200AA1101 /* EquipmentTFLiteBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EquipmentTFLiteBridge.swift; path = CoffeeVideoMemo/EquipmentTFLiteBridge.swift; sourceTree = "<group>"; };
+		A1B2C3D42D01000400AA1101 /* EquipmentTFLiteBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = EquipmentTFLiteBridge.m; path = CoffeeVideoMemo/EquipmentTFLiteBridge.m; sourceTree = "<group>"; };
+		A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */ = {isa = PBXFileReference; lastKnownFileType = file; name = mill_classifier.tflite; path = CoffeeVideoMemo/Models/mill_classifier.tflite; sourceTree = "<group>"; };
+		A1B2C3D42D01000800AA1101 /* dripper_classifier.tflite */ = {isa = PBXFileReference; lastKnownFileType = file; name = dripper_classifier.tflite; path = CoffeeVideoMemo/Models/dripper_classifier.tflite; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -47,6 +55,10 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				761780EE2CA45674006654EF /* SceneDelegate.swift */,
+				A1B2C3D42D01000200AA1101 /* EquipmentTFLiteBridge.swift */,
+				A1B2C3D42D01000400AA1101 /* EquipmentTFLiteBridge.m */,
+				A1B2C3D42D01000600AA1101 /* mill_classifier.tflite */,
+				A1B2C3D42D01000800AA1101 /* dripper_classifier.tflite */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
@@ -165,6 +177,8 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				C830B04519E5CFB726B61C17 /* PrivacyInfo.xcprivacy in Resources */,
+				A1B2C3D42D01000500AA1101 /* mill_classifier.tflite in Resources */,
+				A1B2C3D42D01000700AA1101 /* dripper_classifier.tflite in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -252,6 +266,8 @@
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
+				A1B2C3D42D01000100AA1101 /* EquipmentTFLiteBridge.swift in Sources */,
+				A1B2C3D42D01000300AA1101 /* EquipmentTFLiteBridge.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

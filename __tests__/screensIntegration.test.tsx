@@ -10,9 +10,31 @@ import {
   createBrewSessionFromCapture,
 } from '../src/domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../src/domain/communityBrewSamples';
+import { AppShell } from '../src/app/AppShell';
+import {
+  formatActualCameraFormatBadge,
+  PLACEMENT_GUIDE_ZONES,
+} from '../src/features/camera/constants';
+import { PlacementGuideOverlay } from '../src/features/camera/components/PlacementGuideOverlay';
+import { CameraScreen } from '../src/features/camera/screens/CameraScreen';
 import { LibraryScreen } from '../src/features/library/screens/LibraryScreen';
 import { MapScreen } from '../src/features/map/screens/MapScreen';
 import { SettingsScreen } from '../src/features/settings/screens/SettingsScreen';
+import {
+  applyScreenOrientationPolicy,
+  resolveOrientationPolicyForTab,
+  setOrientationAdapter,
+} from '../src/platform/orientationService';
+import {
+  createMemoryAppSettingsAdapter,
+  loadAppSettings,
+  saveAppSettings,
+  setAppSettingsStorageAdapter,
+} from '../src/repositories/appSettingsRepository';
+import {
+  createMemoryBrewSessionStorageAdapter,
+  setBrewSessionStorageAdapter,
+} from '../src/repositories/brewSessionRepository';
 import {
   clearDiagnosticLogs,
   logDiagnostic,
@@ -200,7 +222,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     });
   });
 
-  it('SettingsScreen: 診断ログ表示・クリアとWi-Fi自動送信トグルが動作する', async () => {
+  it('SettingsScreen: ユーザー設定と開発者モードが分離され、展開後に診断ログ表示・クリアが動作する', async () => {
     logDiagnostic({
       category: 'ble',
       level: 'warn',
@@ -217,13 +239,12 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
           onSelectNavTab={jest.fn()}
           cameraStatus={{
             formatLabel: '3840x2160 @ 30fps固定',
-            shutterSpeed: '1/60',
             aeLockState: 'locked',
             scaleConnectionState: 'connected',
             scaleDiagnosticMessage: 'TES017 接続完了',
             equipmentModelReadiness: 'TFLite学習モデル待機中',
           }}
-          storageBackend="memory-fallback"
+          storageBackend="memory-test"
           ownSessions={[buildSampleSession()]}
           wifiOnlyAutoUpload={true}
           onToggleWifiOnlyAutoUpload={onToggleWifi}
@@ -232,28 +253,174 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
       );
     });
 
+    // 初期状態では開発者モードは折りたたまれている
+    const collapsedText = collectText(renderer);
+    expect(collapsedText).toContain('開発者モード（診断・詳細）');
+    expect(collapsedText).not.toContain('ble/powered-off');
+
+    // 開発者モードを展開
+    const devToggle = renderer.root.findByProps({
+      accessibilityLabel: '開発者モードを展開または折りたたむ',
+    });
+    await ReactTestRenderer.act(async () => {
+      devToggle.props.onPress();
+    });
+
     const text = collectText(renderer);
     expect(text).toContain('ble/powered-off');
     expect(text).toContain('空きストレージ');
 
     // ログクリア押下
-    const clearBtn = renderer.root
-      .findAll(n => typeof n.props?.onPress === 'function')
-      .find(n => {
-        try {
-          return n.findAllByType(Text).some(t => t.props.children === 'ログをクリア');
-        } catch {
-          return false;
-        }
-      });
-    expect(clearBtn).toBeDefined();
+    const clearBtn = renderer.root.findByProps({
+      accessibilityLabel: '診断ログをクリア',
+    });
     await ReactTestRenderer.act(async () => {
-      clearBtn!.props.onPress();
+      clearBtn.props.onPress();
     });
     expect(collectText(renderer)).toContain('診断イベントはまだ記録されていません');
 
     await ReactTestRenderer.act(async () => {
       renderer.unmount();
     });
+  });
+
+  it('[Phase C] CameraScreen にダミー表示（AUDIO MONITOR / 偽豆名 / 偽重量 / FLICKER / SHOT番号）が一切存在せず、解像度表記が正直である', async () => {
+    expect(formatActualCameraFormatBadge(3840, 2160)).toBe('4K 30');
+    expect(formatActualCameraFormatBadge(1920, 1080)).toBe('1080p 30');
+    expect(formatActualCameraFormatBadge(undefined, undefined)).toBe('30fps');
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CameraScreen
+          appSettings={{
+            schemaVersion: '1.0.0',
+            captureMode: 'full-process',
+            showPlacementGuide: true,
+            audioRecordingEnabled: true,
+            aeLockBeforeRecording: true,
+            preferredExposureEv: 0,
+            wifiOnlyAutoUpload: true,
+            onboardingCompleted: true,
+            targetDoseGrams: null,
+            targetWaterGrams: null,
+            targetWaterTempC: null,
+            updatedAtIso: null,
+          }}
+        />,
+      );
+    });
+
+    const text = collectText(renderer);
+    expect(text).not.toContain('AUDIO MONITOR');
+    expect(text).not.toContain('−18 dB');
+    expect(text).not.toContain('Ethiopia Guji');
+    expect(text).not.toContain('046.2 g');
+    expect(text).not.toContain('SHOT 001');
+    expect(text).not.toContain('TFLite / OCR READY');
+    expect(text).not.toContain('FLICKER');
+
+    await ReactTestRenderer.act(async () => {
+      renderer.unmount();
+    });
+  });
+
+  it('[Phase C] PlacementGuideOverlay は録画中に自動非表示となり、待機時は PLACEMENT_GUIDE_ZONES 単一座標を使用する', async () => {
+    expect(PLACEMENT_GUIDE_ZONES).toHaveLength(3);
+
+    let idleRenderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      idleRenderer = ReactTestRenderer.create(
+        <PlacementGuideOverlay
+          visible={true}
+          captureMode="full-process"
+          isRecording={false}
+          millStatus="recognized"
+          dripperStatus="detecting"
+          beansStatus="unrecognized"
+        />,
+      );
+    });
+    expect(collectText(idleRenderer)).toContain('MILL');
+    expect(collectText(idleRenderer)).toContain('✓');
+    await ReactTestRenderer.act(async () => {
+      idleRenderer.unmount();
+    });
+
+    // 録画中は null を返しビューファインダーを完全に解放する
+    let recRenderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      recRenderer = ReactTestRenderer.create(
+        <PlacementGuideOverlay
+          visible={true}
+          captureMode="full-process"
+          isRecording={true}
+        />,
+      );
+    });
+    expect(recRenderer.toJSON()).toBeNull();
+    await ReactTestRenderer.act(async () => {
+      recRenderer.unmount();
+    });
+  });
+
+  it('[Phase C / Case 14] 画面方向ポリシーと AppShell の設定永続化（初回オンボーディング完了→再マウント復元）が正しく動作する', async () => {
+    const appliedPolicies: string[] = [];
+    setOrientationAdapter({
+      setOrientationPolicy: jest.fn(async policy => {
+        appliedPolicies.push(policy);
+        return true;
+      }),
+    });
+    expect(resolveOrientationPolicyForTab('camera')).toBe('landscape');
+    expect(
+      resolveOrientationPolicyForTab('library', { allowMediaLandscape: true }),
+    ).toBe('all-but-upside-down');
+    expect(
+      resolveOrientationPolicyForTab('library', { allowMediaLandscape: false }),
+    ).toBe('portrait');
+    expect(resolveOrientationPolicyForTab('map')).toBe('portrait');
+    expect(resolveOrientationPolicyForTab('settings')).toBe('portrait');
+    await applyScreenOrientationPolicy('landscape');
+    expect(appliedPolicies).toContain('landscape');
+
+    const memSettings = createMemoryAppSettingsAdapter();
+    setAppSettingsStorageAdapter(memSettings);
+    setBrewSessionStorageAdapter(createMemoryBrewSessionStorageAdapter());
+
+    // 初回起動: オンボーディングが表示され、完了タップで永続化される
+    let shell1!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      shell1 = ReactTestRenderer.create(<AppShell />);
+    });
+    expect(collectText(shell1)).toContain('撮影を始める');
+
+    const startBtn = shell1.root.findByProps({
+      accessibilityLabel: 'ガイドを閉じて撮影を始める',
+    });
+    await ReactTestRenderer.act(async () => {
+      startBtn.props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      shell1.unmount();
+    });
+
+    const saved = await loadAppSettings();
+    expect(saved.onboardingCompleted).toBe(true);
+
+    // 再起動（再マウント）: オンボーディングは表示されず即カメラ画面へ（Camera First）
+    await saveAppSettings({ showPlacementGuide: false }, saved);
+    let shell2!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      shell2 = ReactTestRenderer.create(<AppShell />);
+    });
+    expect(collectText(shell2)).not.toContain('撮影を始める');
+    await ReactTestRenderer.act(async () => {
+      shell2.unmount();
+    });
+
+    setOrientationAdapter(null);
+    setAppSettingsStorageAdapter(null);
+    setBrewSessionStorageAdapter(null);
   });
 });

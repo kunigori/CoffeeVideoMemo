@@ -1,23 +1,54 @@
 import { NativeModules } from 'react-native';
-import type { BrewSession } from '../domain/brewSession';
+import {
+  BrewSession,
+  migrateBrewSession,
+} from '../domain/brewSession';
+import type { SessionObservationsBundle } from '../domain/recognitionObservations';
+import type { TelemetryRecord } from '../domain/timemoreScaleProtocol';
+import { logDiagnostic } from '../shared/diagnostics/diagnosticLogger';
 
 /**
- * ローカルファースト BrewSession JSON サイドカーリポジトリ (設計書 §06)
+ * ローカルファースト BrewSession JSON サイドカーリポジトリ (DATA_SCHEMA.md §6)
  *
- * 原本動画 (video.mp4) とは分離して `BrewSessions/<sessionId>/session.json` を管理する。
- * ネイティブファイルI/Oブリッジがリンク済みなら Documents 配下の実JSONファイルへ永続化し、
- * 未ビルド環境・ユニットテスト環境ではインメモリアダプターへフォールバックする。
+ * - 原本動画 (video.mp4 / ph:// / content://) とは分離して `BrewSessions/<sessionId>/session.json` 等を管理する。
+ * - 本番ランタイムでネイティブファイル I/O ブリッジが利用不可の場合は、
+ *   インメモリに逃げて「保存成功」と偽ることを禁止し、明示的な `BrewSessionPersistenceError` を送出する。
+ * - `createMemoryBrewSessionStorageAdapter()` はユニットテストでの明示注入専用とする。
+ * - 同一 sessionId への書き込みは直列化し、非同期完了処理とユーザー編集の競合による上書きを防ぐ。
+ * - 読み込み時は `migrateBrewSession` による実行時バリデーション＋旧スキーマ自動移行を行い、
+ *   破損JSONは握りつぶさず診断ログとレポートで明示する。
  */
 
 export type SessionStorageBackendType =
   | 'native-documents-json'
-  | 'memory-fallback';
+  | 'unavailable'
+  | 'memory-test';
+
+export class BrewSessionPersistenceError extends Error {
+  public readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'BrewSessionPersistenceError';
+    this.code = code;
+  }
+}
 
 export interface BrewSessionStorageAdapter {
   readonly backendType: SessionStorageBackendType;
   saveSessionJson: (sessionId: string, jsonText: string) => Promise<string>;
   readAllSessionsJson: () => Promise<string[]>;
   deleteSessionJson: (sessionId: string) => Promise<void>;
+  getSessionsRootDirectory?: () => Promise<string | null>;
+  writeSessionAuxFile?: (
+    sessionId: string,
+    fileName: string,
+    content: string,
+  ) => Promise<string>;
+  readSessionAuxFile?: (
+    sessionId: string,
+    fileName: string,
+  ) => Promise<string | null>;
 }
 
 interface NativeSessionSidecarModule {
@@ -27,6 +58,16 @@ interface NativeSessionSidecarModule {
   ) => Promise<string>;
   readAllSessionSidecars?: () => Promise<string[]>;
   deleteSessionSidecar?: (sessionId: string) => Promise<boolean>;
+  getSessionsRootDirectory?: () => Promise<string>;
+  writeSessionAuxFile?: (
+    sessionId: string,
+    fileName: string,
+    content: string,
+  ) => Promise<string>;
+  readSessionAuxFile?: (
+    sessionId: string,
+    fileName: string,
+  ) => Promise<string | null>;
 }
 
 function getNativeSessionSidecarModule(): NativeSessionSidecarModule | null {
@@ -39,19 +80,67 @@ function getNativeSessionSidecarModule(): NativeSessionSidecarModule | null {
   return (candidate as NativeSessionSidecarModule | null) ?? null;
 }
 
+/**
+ * ユニットテスト専用のインメモリアダプター。
+ * 本番コードから暗黙フォールバックとして使用してはならない（AGENTS.md §2 / DATA_SCHEMA.md §6.3）。
+ */
 export function createMemoryBrewSessionStorageAdapter(): BrewSessionStorageAdapter {
   const store = new Map<string, string>();
+  const auxStore = new Map<string, string>();
   return {
-    backendType: 'memory-fallback',
+    backendType: 'memory-test',
     async saveSessionJson(sessionId: string, jsonText: string): Promise<string> {
       store.set(sessionId, jsonText);
-      return `memory://BrewSessions/${sessionId}/session.json`;
+      return `BrewSessions/${sessionId}/session.json`;
     },
     async readAllSessionsJson(): Promise<string[]> {
       return Array.from(store.values());
     },
     async deleteSessionJson(sessionId: string): Promise<void> {
       store.delete(sessionId);
+      for (const key of Array.from(auxStore.keys())) {
+        if (key.startsWith(`${sessionId}/`)) {
+          auxStore.delete(key);
+        }
+      }
+    },
+    async getSessionsRootDirectory(): Promise<string | null> {
+      return '/memory-test/BrewSessions';
+    },
+    async writeSessionAuxFile(
+      sessionId: string,
+      fileName: string,
+      content: string,
+    ): Promise<string> {
+      auxStore.set(`${sessionId}/${fileName}`, content);
+      return `BrewSessions/${sessionId}/${fileName}`;
+    },
+    async readSessionAuxFile(
+      sessionId: string,
+      fileName: string,
+    ): Promise<string | null> {
+      return auxStore.get(`${sessionId}/${fileName}`) ?? null;
+    },
+  };
+}
+
+export function createUnavailableBrewSessionStorageAdapter(): BrewSessionStorageAdapter {
+  return {
+    backendType: 'unavailable',
+    async saveSessionJson(sessionId: string): Promise<string> {
+      throw new BrewSessionPersistenceError(
+        'persistence/unavailable',
+        `永続ストレージ用ネイティブブリッジが未リンクのため、セッション (${sessionId}) を端末へ保存できません。ネイティブビルドを再適用してください。`,
+      );
+    },
+    async readAllSessionsJson(): Promise<string[]> {
+      return [];
+    },
+    async deleteSessionJson(sessionId: string): Promise<void> {
+      throw new BrewSessionPersistenceError(
+        'persistence/unavailable',
+        `永続ストレージ用ネイティブブリッジが未リンクのため、セッション (${sessionId}) を削除できません。`,
+      );
     },
   };
 }
@@ -79,13 +168,60 @@ export function createNativeBrewSessionStorageAdapter(): BrewSessionStorageAdapt
       async deleteSessionJson(sessionId: string): Promise<void> {
         await nativeModule.deleteSessionSidecar!(sessionId);
       },
+      async getSessionsRootDirectory(): Promise<string | null> {
+        if (typeof nativeModule.getSessionsRootDirectory !== 'function') {
+          return null;
+        }
+        return nativeModule.getSessionsRootDirectory();
+      },
+      async writeSessionAuxFile(
+        sessionId: string,
+        fileName: string,
+        content: string,
+      ): Promise<string> {
+        if (typeof nativeModule.writeSessionAuxFile !== 'function') {
+          throw new BrewSessionPersistenceError(
+            'persistence/aux-unavailable',
+            `補助ファイル (${fileName}) の書き込みブリッジが未リンクです。`,
+          );
+        }
+        return nativeModule.writeSessionAuxFile(sessionId, fileName, content);
+      },
+      async readSessionAuxFile(
+        sessionId: string,
+        fileName: string,
+      ): Promise<string | null> {
+        if (typeof nativeModule.readSessionAuxFile !== 'function') {
+          return null;
+        }
+        return nativeModule.readSessionAuxFile(sessionId, fileName);
+      },
     };
   }
-  return createMemoryBrewSessionStorageAdapter();
+  return createUnavailableBrewSessionStorageAdapter();
 }
 
 let activeStorageAdapter: BrewSessionStorageAdapter =
   createNativeBrewSessionStorageAdapter();
+
+const sessionWriteQueues = new Map<string, Promise<unknown>>();
+
+function enqueueSessionOperation<T>(
+  sessionId: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const previous = sessionWriteQueues.get(sessionId) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  const cleanup = next
+    .catch(() => undefined)
+    .finally(() => {
+      if (sessionWriteQueues.get(sessionId) === cleanup) {
+        sessionWriteQueues.delete(sessionId);
+      }
+    });
+  sessionWriteQueues.set(sessionId, cleanup);
+  return next;
+}
 
 export function setBrewSessionStorageAdapter(
   adapter: BrewSessionStorageAdapter | null,
@@ -97,6 +233,61 @@ export function getBrewSessionStorageBackend(): SessionStorageBackendType {
   return activeStorageAdapter.backendType;
 }
 
+/**
+ * サンドボックス絶対パスから `BrewSessions/<sessionId>/<file>` 形式の相対パスを抽出する。
+ * アプリ更新による iOS コンテナ UUID 変化でのリンク切れを防ぐ（DATA_SCHEMA.md §6.1）。
+ */
+export function toRelativeSessionPath(
+  absoluteOrRelativePath: string | null | undefined,
+  sessionId: string,
+): string | null {
+  if (!absoluteOrRelativePath || !absoluteOrRelativePath.trim()) {
+    return null;
+  }
+  const normalized = absoluteOrRelativePath
+    .trim()
+    .replace(/^file:\/\//, '')
+    .replace(/\\/g, '/');
+  const marker = `BrewSessions/${sessionId}/`;
+  const idx = normalized.indexOf(marker);
+  if (idx >= 0) {
+    return normalized.slice(idx);
+  }
+  if (!normalized.startsWith('/') && !normalized.includes('://')) {
+    return `${marker}${normalized}`;
+  }
+  return null;
+}
+
+/**
+ * 相対パス（例: `BrewSessions/brew_xxx/thumbnail.jpg`）を実行時の Documents ルートと結合して解決する。
+ */
+export function resolveRelativeSessionPath(
+  relativePath: string | null | undefined,
+  sessionsRootDirectory: string | null | undefined,
+): string | null {
+  if (!relativePath || !relativePath.trim()) {
+    return null;
+  }
+  const trimmed = relativePath.trim();
+  if (
+    trimmed.startsWith('file://') ||
+    trimmed.startsWith('ph://') ||
+    trimmed.startsWith('content://') ||
+    trimmed.startsWith('/')
+  ) {
+    return trimmed;
+  }
+  if (!sessionsRootDirectory || !sessionsRootDirectory.trim()) {
+    return trimmed;
+  }
+  const cleanRoot = sessionsRootDirectory.replace(/\/+$/, '');
+  const subPath = trimmed.startsWith('BrewSessions/')
+    ? trimmed.slice('BrewSessions/'.length)
+    : trimmed;
+  return `file://${cleanRoot}/${subPath}`;
+}
+
 function sortSessionsByRecordedDesc(sessions: BrewSession[]): BrewSession[] {
   return [...sessions].sort(
     (a, b) =>
@@ -105,36 +296,269 @@ function sortSessionsByRecordedDesc(sessions: BrewSession[]): BrewSession[] {
 }
 
 /**
- * BrewSession を session.json としてローカル保存する（非破壊で原本動画を変更しない）
+ * BrewSession を session.json としてローカル保存する（非破壊で原本動画を変更しない）。
+ * 同一 sessionId への並行書き込みを直列化する。
  */
 export async function saveBrewSession(
   session: BrewSession,
 ): Promise<{ session: BrewSession; sidecarPath: string }> {
-  const jsonText = JSON.stringify(session, null, 2);
-  const sidecarPath = await activeStorageAdapter.saveSessionJson(
-    session.sessionId,
-    jsonText,
+  return enqueueSessionOperation(session.sessionId, async () => {
+    const persistedSession: BrewSession = {
+      ...session,
+      persistenceState: {
+        video:
+          session.persistenceState?.video ??
+          (session.video.storageStatus === 'persisted'
+            ? 'persisted'
+            : 'temporary'),
+        metadata: 'saved',
+        telemetry: session.persistenceState?.telemetry ?? 'flushed',
+      },
+    };
+    const jsonText = JSON.stringify(persistedSession, null, 2);
+    const sidecarPath = await activeStorageAdapter.saveSessionJson(
+      session.sessionId,
+      jsonText,
+    );
+
+    // 補助ファイル（events.json / edits.json）が書ける場合は併せて同期保存
+    if (activeStorageAdapter.writeSessionAuxFile) {
+      if (persistedSession.processEvents) {
+        await activeStorageAdapter
+          .writeSessionAuxFile(
+            session.sessionId,
+            'events.json',
+            JSON.stringify(persistedSession.processEvents, null, 2),
+          )
+          .catch(err => {
+            logDiagnostic({
+              category: 'session',
+              level: 'warn',
+              code: 'session/aux-events-write-failed',
+              message:
+                err instanceof Error
+                  ? err.message
+                  : 'events.json の保存に失敗しました。',
+            });
+          });
+      }
+      if (
+        persistedSession.editHistory &&
+        persistedSession.editHistory.length > 0
+      ) {
+        await activeStorageAdapter
+          .writeSessionAuxFile(
+            session.sessionId,
+            'edits.json',
+            JSON.stringify(persistedSession.editHistory, null, 2),
+          )
+          .catch(err => {
+            logDiagnostic({
+              category: 'session',
+              level: 'warn',
+              code: 'session/aux-edits-write-failed',
+              message:
+                err instanceof Error
+                  ? err.message
+                  : 'edits.json の保存に失敗しました。',
+            });
+          });
+      }
+    }
+
+    return { session: persistedSession, sidecarPath };
+  });
+}
+
+/**
+ * 高頻度センサーテレメトリを 1行1JSON の `telemetry.jsonl` として保存する（DATA_SCHEMA.md §6.1）。
+ */
+export async function saveSessionTelemetryJsonl(
+  sessionId: string,
+  records: readonly TelemetryRecord[],
+): Promise<string | null> {
+  if (!activeStorageAdapter.writeSessionAuxFile || records.length === 0) {
+    return null;
+  }
+  return enqueueSessionOperation(sessionId, async () => {
+    const content = records.map(r => JSON.stringify(r)).join('\n') + '\n';
+    return activeStorageAdapter.writeSessionAuxFile!(
+      sessionId,
+      'telemetry.jsonl',
+      content,
+    );
+  });
+}
+
+export async function readSessionTelemetryJsonl(
+  sessionId: string,
+): Promise<TelemetryRecord[]> {
+  if (!activeStorageAdapter.readSessionAuxFile) {
+    return [];
+  }
+  const raw = await activeStorageAdapter.readSessionAuxFile(
+    sessionId,
+    'telemetry.jsonl',
   );
-  return { session, sidecarPath };
+  if (!raw) {
+    return [];
+  }
+  const records: TelemetryRecord[] = [];
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    try {
+      records.push(JSON.parse(trimmed) as TelemetryRecord);
+    } catch (err) {
+      logDiagnostic({
+        category: 'session',
+        level: 'warn',
+        code: 'session/telemetry-line-corrupted',
+        message: `telemetry.jsonl (${sessionId}) の破損行をスキップしました: ${err instanceof Error ? err.message : 'parse error'}`,
+      });
+    }
+  }
+  return records;
+}
+
+/**
+ * オンデバイス4系統認識の生観測データ（observations.json）を非破壊保存する（DATA_SCHEMA.md §6.1）。
+ */
+export async function saveSessionObservationsJson(
+  sessionId: string,
+  bundle: SessionObservationsBundle,
+): Promise<string | null> {
+  if (!activeStorageAdapter.writeSessionAuxFile) {
+    return null;
+  }
+  return enqueueSessionOperation(sessionId, async () =>
+    activeStorageAdapter.writeSessionAuxFile!(
+      sessionId,
+      'observations.json',
+      JSON.stringify(bundle, null, 2),
+    ),
+  );
+}
+
+export async function readSessionObservationsJson(
+  sessionId: string,
+): Promise<SessionObservationsBundle | null> {
+  if (!activeStorageAdapter.readSessionAuxFile) {
+    return null;
+  }
+  const raw = await activeStorageAdapter.readSessionAuxFile(
+    sessionId,
+    'observations.json',
+  );
+  if (!raw) {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as SessionObservationsBundle;
+  } catch (err) {
+    logDiagnostic({
+      category: 'session',
+      level: 'warn',
+      code: 'session/observations-corrupted',
+      message: `observations.json (${sessionId}) の読込に失敗しました: ${err instanceof Error ? err.message : 'parse error'}`,
+    });
+    return null;
+  }
+}
+
+export interface CorruptedSessionEntry {
+  readonly index: number;
+  readonly reason: string;
+}
+
+export interface LoadSessionsReport {
+  readonly sessions: BrewSession[];
+  readonly migratedCount: number;
+  readonly corruptedEntries: readonly CorruptedSessionEntry[];
+}
+
+/**
+ * 端末ローカルに保存された全 BrewSession をマイグレーション＋破損検出レポート付きで読み込む。
+ * 空の catch {} で破損 JSON を握りつぶさず、必ず診断ログとレポートへ記録する。
+ */
+export async function loadAllLocalBrewSessionsWithReport(): Promise<LoadSessionsReport> {
+  const rawList = await activeStorageAdapter.readAllSessionsJson();
+  const rootDir = activeStorageAdapter.getSessionsRootDirectory
+    ? await activeStorageAdapter.getSessionsRootDirectory().catch(() => null)
+    : null;
+
+  const parsed: BrewSession[] = [];
+  const corruptedEntries: CorruptedSessionEntry[] = [];
+  let migratedCount = 0;
+
+  for (let i = 0; i < rawList.length; i++) {
+    const raw = rawList[i];
+    if (typeof raw !== 'string') {
+      continue;
+    }
+    try {
+      const jsonObj: unknown = JSON.parse(raw);
+      const { session, migratedFrom, warnings } = migrateBrewSession(jsonObj);
+      if (migratedFrom !== null) {
+        migratedCount += 1;
+        logDiagnostic({
+          category: 'session',
+          level: 'info',
+          code: 'session/migrated',
+          message: `セッション (${session.sessionId}) を v${migratedFrom} から v${session.schemaVersion} へ移行しました。${warnings.length > 0 ? ` (${warnings.length}件の注記)` : ''}`,
+        });
+      }
+
+      // 相対パスが存在する場合は現在コンテナの絶対パスへ再解決（アプリアップデート耐性）
+      const resolvedThumb = session.video.thumbnailRelativePath
+        ? resolveRelativeSessionPath(
+            session.video.thumbnailRelativePath,
+            rootDir,
+          )
+        : session.video.thumbnailPath;
+      const resolvedExport = session.video.exportedRelativePath
+        ? resolveRelativeSessionPath(
+            session.video.exportedRelativePath,
+            rootDir,
+          )
+        : session.video.exportedPath;
+
+      parsed.push({
+        ...session,
+        video: {
+          ...session.video,
+          thumbnailPath: resolvedThumb ?? session.video.thumbnailPath,
+          exportedPath: resolvedExport ?? session.video.exportedPath,
+        },
+      });
+    } catch (err) {
+      const reason =
+        err instanceof Error ? err.message : '破損JSONのため読み込めませんでした。';
+      corruptedEntries.push({ index: i, reason });
+      logDiagnostic({
+        category: 'session',
+        level: 'error',
+        code: 'session/corrupted-json',
+        message: `破損した session.json (#${i}) を検出しました: ${reason}`,
+      });
+    }
+  }
+
+  return {
+    sessions: sortSessionsByRecordedDesc(parsed),
+    migratedCount,
+    corruptedEntries,
+  };
 }
 
 /**
  * 端末ローカルに保存された全 BrewSession を新しい順に読み込む
  */
 export async function loadAllLocalBrewSessions(): Promise<BrewSession[]> {
-  const rawList = await activeStorageAdapter.readAllSessionsJson();
-  const parsed: BrewSession[] = [];
-  for (const raw of rawList) {
-    try {
-      const obj = JSON.parse(raw) as Partial<BrewSession>;
-      if (obj && typeof obj.sessionId === 'string' && obj.video && obj.beans) {
-        parsed.push(obj as BrewSession);
-      }
-    } catch {
-      // 破損JSONはスキップして他セッション読み込みを継続
-    }
-  }
-  return sortSessionsByRecordedDesc(parsed);
+  const report = await loadAllLocalBrewSessionsWithReport();
+  return report.sessions;
 }
 
 /**
@@ -143,13 +567,15 @@ export async function loadAllLocalBrewSessions(): Promise<BrewSession[]> {
 export async function updateBrewSession(
   updated: BrewSession,
 ): Promise<BrewSession> {
-  await saveBrewSession(updated);
-  return updated;
+  const res = await saveBrewSession(updated);
+  return res.session;
 }
 
 /**
  * セッションJSONサイドカーを削除する
  */
 export async function deleteBrewSession(sessionId: string): Promise<void> {
-  await activeStorageAdapter.deleteSessionJson(sessionId);
+  return enqueueSessionOperation(sessionId, async () => {
+    await activeStorageAdapter.deleteSessionJson(sessionId);
+  });
 }

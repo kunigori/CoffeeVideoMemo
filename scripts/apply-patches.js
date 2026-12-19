@@ -51,11 +51,11 @@ for (const fileName of patchFiles) {
   );
 
   if (canApply.status !== 0) {
-    console.warn(
-      `[apply-patches] Skipped ${fileName} (target version may differ or patch conflict):`,
+    console.error(
+      `[apply-patches] ERROR: Failed dry-run for ${fileName} (target version mismatch or patch conflict):`,
       canApply.stderr || canApply.stdout,
     );
-    continue;
+    process.exit(1);
   }
 
   const applyRes = spawnSync('patch', ['-p1', '--silent', '--fuzz=0'], {

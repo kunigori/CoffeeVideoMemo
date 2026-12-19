@@ -6,17 +6,26 @@ import { APP_THEME } from '../../../shared/theme';
 export interface BrewCurveChartProps {
   session: BrewSession;
   highlightTimeMs?: number;
+  /** 実動画のロード済み長さ（ms）。指定時は session.video.durationMs より優先して横軸を同期する */
+  durationMsOverride?: number | null;
 }
 
 /**
- * 重量・流速グラフ（設計書 §07.2 / §08.1）
- * 外部チャートライブラリに依存せず、weightSamples / flowSamples から等間隔サンプリングして描画する。
+ * 重量・流速グラフ（設計書 §07.2 / §08.1・Phase E 改修）
+ * - 外部チャートライブラリに依存せず、weightSamples / flowSamples から等間隔サンプリングして描画する。
+ * - ゼロ値（0g / 0g/s）を底上げして誇張表示しない。
  */
 export function BrewCurveChart({
   session,
   highlightTimeMs,
+  durationMsOverride,
 }: BrewCurveChartProps): React.JSX.Element {
-  const durationMs = Math.max(1000, session.video.durationMs);
+  const durationMs = Math.max(
+    1000,
+    durationMsOverride && durationMsOverride > 0
+      ? durationMsOverride
+      : session.video.durationMs,
+  );
   const weightSamples = session.weightSamples;
   const flowSamples = session.flowSamples;
 
@@ -30,16 +39,10 @@ export function BrewCurveChart({
     );
   }
 
-  const maxWeight = Math.max(
-    50,
-    ...weightSamples.map(s => s.g),
-  );
-  const maxFlow = Math.max(
-    3,
-    ...flowSamples.map(s => s.r),
-  );
+  const maxWeight = Math.max(10, ...weightSamples.map(s => s.g));
+  const maxFlow = Math.max(1, ...flowSamples.map(s => s.r));
 
-  // 最大24本のバーへ間引いて軽量描画
+  // 最大24本のバーへ間引いて軽量描画（0値は高さ0%として誇張しない）
   const bucketCount = 24;
   const buckets = Array.from({ length: bucketCount }, (_, idx) => {
     const t = Math.round(((idx + 0.5) / bucketCount) * durationMs);
@@ -65,8 +68,8 @@ export function BrewCurveChart({
 
     return {
       idx,
-      weightRatio: Math.min(1, Math.max(0.03, w / maxWeight)),
-      flowRatio: Math.min(1, Math.max(0.03, f / maxFlow)),
+      weightRatio: w <= 0 ? 0 : Math.min(1, Math.max(0.02, w / maxWeight)),
+      flowRatio: f <= 0 ? 0 : Math.min(1, Math.max(0.02, f / maxFlow)),
       isHighlighted,
     };
   });

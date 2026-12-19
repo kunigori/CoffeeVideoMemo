@@ -275,17 +275,23 @@ export function computeCoffeeJourneyStats(
   const farmSet = new Set<string>();
 
   for (const s of ownSessions) {
-    const r = s.roaster.name.trim();
-    if (r && r !== '未登録ロースター') {
-      roasterSet.add(r);
+    const rId = s.roaster.id?.trim();
+    const rName = s.roaster.name.trim();
+    if (rId) {
+      roasterSet.add(rId);
+    } else if (rName && rName !== '未登録ロースター') {
+      roasterSet.add(rName);
     }
     const c = s.beans.country.trim();
     if (c && c.toUpperCase() !== 'UNKNOWN') {
-      countrySet.add(c);
+      countrySet.add(c.toUpperCase());
     }
-    const f = s.farm.name.trim();
-    if (f && f !== '未登録農園') {
-      farmSet.add(f);
+    const fId = s.farm.id?.trim();
+    const fName = s.farm.name.trim();
+    if (fId) {
+      farmSet.add(fId);
+    } else if (fName && fName !== '未登録農園') {
+      farmSet.add(fName);
     }
   }
 

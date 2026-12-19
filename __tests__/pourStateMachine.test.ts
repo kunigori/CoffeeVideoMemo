@@ -4,6 +4,7 @@ import {
   finalizePourStateMachine,
   PourMachineSample,
   stepPourStateMachine,
+  sumBrewPourWaterGrams,
 } from '../src/domain/pourStateMachine';
 
 function feedSamples(samples: PourMachineSample[]) {
@@ -126,5 +127,260 @@ describe('pourStateMachine (抽出イベント・投数自動判定)', () => {
     expect(state.events).toHaveLength(1);
     expect(state.events[0]?.type).toBe('tare');
     expect(state.lastWeightGrams).toBe(0);
+  });
+
+function makeContinuousPourSamples(params: {
+  startMs: number;
+  endMs: number;
+  startWeight: number;
+  endWeight: number;
+  stepMs?: number;
+  weighingPurpose?: PourMachineSample['weighingPurpose'];
+  valveState?: PourMachineSample['valveState'];
+}): PourMachineSample[] {
+  const stepMs = params.stepMs ?? 1000;
+  const durationSec = Math.max(0.1, (params.endMs - params.startMs) / 1000);
+  const flow =
+    Math.round(((params.endWeight - params.startWeight) / durationSec) * 10) /
+    10;
+  const out: PourMachineSample[] = [];
+  for (let t = params.startMs; t <= params.endMs; t += stepMs) {
+    const ratio = (t - params.startMs) / Math.max(1, params.endMs - params.startMs);
+    const w =
+      Math.round(
+        (params.startWeight + (params.endWeight - params.startWeight) * ratio) *
+          10,
+      ) / 10;
+    out.push({
+      timestampMs: t,
+      weightGrams: w,
+      flowRateGramsPerSec: flow,
+      weighingPurpose: params.weighingPurpose,
+      valveState: params.valveState,
+    });
+  }
+  if (out[out.length - 1]?.timestampMs !== params.endMs) {
+    out.push({
+      timestampMs: params.endMs,
+      weightGrams: params.endWeight,
+      flowRateGramsPerSec: flow,
+      weighingPurpose: params.weighingPurpose,
+      valveState: params.valveState,
+    });
+  }
+  return out;
+}
+
+function makeHoldSamples(params: {
+  startMs: number;
+  endMs: number;
+  weight: number;
+  stepMs?: number;
+  weighingPurpose?: PourMachineSample['weighingPurpose'];
+  valveState?: PourMachineSample['valveState'];
+}): PourMachineSample[] {
+  const stepMs = params.stepMs ?? 1000;
+  const out: PourMachineSample[] = [];
+  for (let t = params.startMs; t <= params.endMs; t += stepMs) {
+    out.push({
+      timestampMs: t,
+      weightGrams: params.weight,
+      flowRateGramsPerSec: 0.0,
+      weighingPurpose: params.weighingPurpose,
+      valveState: params.valveState,
+    });
+  }
+  return out;
+}
+
+  it('[Case 1 & 8] excludes 120g paper rinse + tare and totals exactly 250g brew water', () => {
+    const state = feedSamples([
+      // リンス開始〜120g注水 (0g -> 120g)
+      { timestampMs: 1000, weightGrams: 0, flowRateGramsPerSec: 0, weighingPurpose: 'rinse_water' },
+      ...makeContinuousPourSamples({
+        startMs: 2000,
+        endMs: 10000,
+        startWeight: 0,
+        endWeight: 120,
+        weighingPurpose: 'rinse_water',
+      }),
+      ...makeHoldSamples({
+        startMs: 11000,
+        endMs: 13000,
+        weight: 120,
+        weighingPurpose: 'rinse_water',
+      }),
+      // リンス水廃棄 & Tare
+      { timestampMs: 15000, weightGrams: 0, flowRateGramsPerSec: 0.0, isTare: true, weighingPurpose: 'brew_water' },
+      ...makeHoldSamples({ startMs: 17000, endMs: 19000, weight: 0, weighingPurpose: 'brew_water' }),
+      // 本抽出 1投目: 50g
+      ...makeContinuousPourSamples({
+        startMs: 20000,
+        endMs: 32000,
+        startWeight: 0,
+        endWeight: 50,
+        weighingPurpose: 'brew_water',
+      }),
+      ...makeHoldSamples({ startMs: 33000, endMs: 49000, weight: 50, weighingPurpose: 'brew_water' }),
+      // 本抽出 2投目: +100g (累計150g)
+      ...makeContinuousPourSamples({
+        startMs: 50000,
+        endMs: 75000,
+        startWeight: 50,
+        endWeight: 150,
+        weighingPurpose: 'brew_water',
+      }),
+      ...makeHoldSamples({ startMs: 76000, endMs: 89000, weight: 150, weighingPurpose: 'brew_water' }),
+      // 本抽出 3投目: +100g (累計250g)
+      ...makeContinuousPourSamples({
+        startMs: 90000,
+        endMs: 115000,
+        startWeight: 150,
+        endWeight: 250,
+        weighingPurpose: 'brew_water',
+      }),
+      ...makeHoldSamples({ startMs: 116000, endMs: 118000, weight: 250, weighingPurpose: 'brew_water' }),
+    ]);
+
+    expect(state.rinsePours).toHaveLength(1);
+    expect(state.rinsePours[0]?.rinsedGrams).toBe(120);
+    expect(state.pours).toHaveLength(3);
+    expect(sumBrewPourWaterGrams(state.pours)).toBe(250);
+  });
+
+  it('[Case 4 & 5] supports 1-pour, 3-pour, and 5-pour (4:6 method) recipes without rinse', () => {
+    // 1投式（リンス省略）
+    const onePour = feedSamples([
+      ...makeContinuousPourSamples({
+        startMs: 2000,
+        endMs: 60000,
+        startWeight: 0,
+        endWeight: 240,
+      }),
+      ...makeHoldSamples({ startMs: 61000, endMs: 63000, weight: 240 }),
+    ]);
+    expect(onePour.rinsePours).toHaveLength(0);
+    expect(onePour.pours).toHaveLength(1);
+    expect(sumBrewPourWaterGrams(onePour.pours)).toBe(240);
+
+    // 5投式（4:6メソッド: 各60g × 5投 = 300g）
+    const samples5: PourMachineSample[] = [];
+    for (let i = 0; i < 5; i++) {
+      const baseMs = 5000 + i * 35000;
+      const startW = i * 60;
+      const endW = (i + 1) * 60;
+      samples5.push(
+        ...makeContinuousPourSamples({
+          startMs: baseMs,
+          endMs: baseMs + 15000,
+          startWeight: startW,
+          endWeight: endW,
+        }),
+        ...makeHoldSamples({
+          startMs: baseMs + 16000,
+          endMs: baseMs + 34000,
+          weight: endW,
+        }),
+      );
+    }
+    const fivePour = feedSamples(samples5);
+    expect(fivePour.pours).toHaveLength(5);
+    expect(fivePour.pours.map(p => p.pourIndex)).toEqual([1, 2, 3, 4, 5]);
+    expect(sumBrewPourWaterGrams(fivePour.pours)).toBe(300);
+  });
+
+  it('[Case 7] records immersion dripper (valve closed -> open) intervals and release_valve event', () => {
+    const state = feedSamples([
+      ...makeContinuousPourSamples({
+        startMs: 5000,
+        endMs: 20000,
+        startWeight: 0,
+        endWeight: 240,
+        valveState: 'closed',
+      }),
+      ...makeHoldSamples({
+        startMs: 21000,
+        endMs: 119000,
+        weight: 240,
+        valveState: 'closed',
+      }),
+      // 2分間浸漬ののち弁開放
+      ...makeHoldSamples({
+        startMs: 120000,
+        endMs: 154000,
+        weight: 240,
+        valveState: 'open',
+      }),
+      // ドリッパー取り外し（抽出終了確定）
+      { timestampMs: 155000, weightGrams: 210, flowRateGramsPerSec: 0.0, dripperRemoved: true },
+    ]);
+
+    expect(state.immersions).toHaveLength(1);
+    expect(state.immersions[0]?.endMs).toBe(120000);
+    expect(state.events.some(e => e.type === 'immersion-start')).toBe(true);
+    expect(state.events.some(e => e.type === 'release-valve')).toBe(true);
+    expect(state.brewEndOffsetMs).toBe(155000);
+  });
+
+  it('[Case 8] preserves pouredGrams when Tare occurs mid-pour', () => {
+    const state = feedSamples([
+      ...makeContinuousPourSamples({
+        startMs: 5000,
+        endMs: 15000,
+        startWeight: 0,
+        endWeight: 48,
+      }),
+      // 注湯途中で誤ってまたは意図的に Tare
+      { timestampMs: 15500, weightGrams: 0, flowRateGramsPerSec: 0.0, isTare: true },
+      ...makeHoldSamples({ startMs: 17000, endMs: 24000, weight: 0 }),
+      // Tare後の2投目: 100g
+      ...makeContinuousPourSamples({
+        startMs: 25000,
+        endMs: 50000,
+        startWeight: 0,
+        endWeight: 100,
+      }),
+      ...makeHoldSamples({ startMs: 51000, endMs: 53000, weight: 100 }),
+    ]);
+
+    expect(state.pours).toHaveLength(2);
+    expect(state.pours[0]?.pouredGrams).toBe(48);
+    expect(state.pours[1]?.pouredGrams).toBe(100);
+    expect(sumBrewPourWaterGrams(state.pours)).toBe(148);
+  });
+
+  it('[Case 9 & 12] records BLE packet gap in dataGaps and excludes post-drawdown footage after dripper removal', () => {
+    const state = feedSamples([
+      ...makeContinuousPourSamples({
+        startMs: 5000,
+        endMs: 20000,
+        startWeight: 0,
+        endWeight: 60,
+      }),
+      // 8秒のBLE切断ギャップ（20000ms -> 28000ms）
+      ...makeHoldSamples({ startMs: 28000, endMs: 34000, weight: 65 }),
+      ...makeContinuousPourSamples({
+        startMs: 35000,
+        endMs: 65000,
+        startWeight: 65,
+        endWeight: 240,
+      }),
+      ...makeHoldSamples({ startMs: 66000, endMs: 139000, weight: 240 }),
+      // 140秒時点でドリッパー取り外し（重量が240g -> 110gへ急減）
+      ...makeHoldSamples({ startMs: 140000, endMs: 200000, weight: 110 }),
+    ]);
+
+    expect(state.dataGaps).toHaveLength(1);
+    expect(state.dataGaps[0]).toEqual({
+      startMs: 20000,
+      endMs: 28000,
+      reason: 'packet_timeout',
+    });
+    expect(state.brewStartOffsetMs).toBe(5000);
+    expect(state.brewEndOffsetMs).toBe(140000);
+
+    const finalized = finalizePourStateMachine(state, 200000);
+    // 200秒まで撮影しても brewEndOffsetMs は 140秒のまま維持される
+    expect(finalized.brewEndOffsetMs).toBe(140000);
   });
 });

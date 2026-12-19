@@ -1,7 +1,7 @@
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
-@@ -262,6 +262,7 @@ internal suspend fun CameraSession.configureCamera(provider: ProcessCameraProvid
+@@ -262,6 +262,7 @@
  
    // Bind it all together (must be on UI Thread)
    Log.i(CameraSession.TAG, "Binding ${useCases.size} use-cases...")
@@ -9,7 +9,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    camera = provider.bindToLifecycle(this, cameraSelector, *useCases.toTypedArray())
    // Notify callback
    callback.onInitialized()
-@@ -280,6 +281,7 @@ internal suspend fun CameraSession.configureCamera(provider: ProcessCameraProvid
+@@ -280,6 +281,7 @@
        if (isStreaming) {
          callback.onStarted()
        } else {
@@ -17,7 +17,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
          callback.onStopped()
        }
        lastIsStreaming = isStreaming
-@@ -326,6 +328,7 @@ internal fun CameraSession.configureIsActive(config: CameraConfiguration) {
+@@ -326,6 +328,7 @@
      lifecycleRegistry.currentState = Lifecycle.State.STARTED
      lifecycleRegistry.currentState = Lifecycle.State.RESUMED
    } else {
@@ -70,7 +70,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    if (!camera.cameraInfo.isFocusMeteringSupported(action)) {
      throw FocusNotSupportedError()
    }
-@@ -29,3 +52,45 @@ suspend fun CameraSession.focus(meteringPoint: MeteringPoint) {
+@@ -29,3 +52,45 @@
      throw FocusCanceledError()
    }
  }
@@ -119,7 +119,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt
-@@ -60,6 +60,7 @@ class CameraSession(internal val context: Context, internal val callback: Callba
+@@ -60,6 +60,7 @@
    // Camera State
    internal val mutex = Mutex()
    internal var isDestroyed = false
@@ -127,7 +127,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    internal val lifecycleRegistry = LifecycleRegistry(this)
    internal var recording: Recording? = null
    internal var isRecordingCanceled = false
-@@ -84,6 +85,7 @@ class CameraSession(internal val context: Context, internal val callback: Callba
+@@ -84,6 +85,7 @@
    override fun close() {
      Log.i(TAG, "Closing CameraSession...")
      isDestroyed = true
@@ -138,7 +138,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
-@@ -4,6 +4,8 @@ import android.content.res.Resources
+@@ -4,6 +4,8 @@
  import com.facebook.react.bridge.ReadableMap
  import com.mrousavy.camera.core.FocusRequiresPreviewError
  import com.mrousavy.camera.core.focus
@@ -147,7 +147,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
  import com.mrousavy.camera.core.utils.runOnUiThreadAndWait
  
  suspend fun CameraView.focus(pointMap: ReadableMap) {
-@@ -17,3 +19,7 @@ suspend fun CameraView.focus(pointMap: ReadableMap) {
+@@ -17,3 +19,7 @@
    }
    cameraSession.focus(point)
  }
@@ -158,7 +158,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt
-@@ -25,6 +25,7 @@ import com.mrousavy.camera.core.types.VideoStabilizationMode
+@@ -25,6 +25,7 @@
  import com.mrousavy.camera.frameprocessors.Frame
  import com.mrousavy.camera.frameprocessors.FrameProcessor
  import com.mrousavy.camera.react.extensions.installHierarchyFitter
@@ -166,7 +166,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.launch
-@@ -46,6 +47,8 @@ class CameraView(context: Context) :
+@@ -46,6 +47,8 @@
    FpsSampleCollector.Callback {
    companion object {
      const val TAG = "CameraView"
@@ -175,7 +175,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    }
  
    // react properties
-@@ -118,6 +121,7 @@ class CameraView(context: Context) :
+@@ -118,6 +121,7 @@
  
    init {
      clipToOutline = true
@@ -183,7 +183,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
      cameraSession = CameraSession(context, this)
      this.installHierarchyFitter()
      updatePreview()
-@@ -126,6 +130,7 @@ class CameraView(context: Context) :
+@@ -126,6 +130,7 @@
    override fun onAttachedToWindow() {
      Log.i(TAG, "CameraView attached to window!")
      super.onAttachedToWindow()
@@ -191,7 +191,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
      if (!isMounted) {
        // Notifies JS view that the native view is now available
        isMounted = true
-@@ -138,11 +143,17 @@ class CameraView(context: Context) :
+@@ -138,11 +143,17 @@
    override fun onDetachedFromWindow() {
      Log.i(TAG, "CameraView detached from window!")
      super.onDetachedFromWindow()
@@ -212,17 +212,21 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
-@@ -1,9 +1,25 @@
+@@ -1,9 +1,29 @@
  package com.mrousavy.camera.react
  
  import android.Manifest
 +import android.content.ContentValues
++import android.content.pm.ActivityInfo
  import android.content.pm.PackageManager
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
++import android.graphics.Matrix
++import android.media.ExifInterface
 +import android.media.MediaExtractor
 +import android.media.MediaFormat
 +import android.media.MediaMetadataRetriever
++import android.net.Uri
 +import android.os.Build
 +import android.os.Environment
 +import android.os.StatFs
@@ -238,10 +242,25 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
  import com.facebook.react.bridge.Callback
  import com.facebook.react.bridge.Promise
  import com.facebook.react.bridge.ReactApplicationContext
-@@ -190,6 +206,562 @@ class CameraViewModule(reactContext: ReactApplicationContext) : ReactContextBase
-     }
-   }
+@@ -72,7 +92,9 @@
+       val uiManagerType = if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) UIManagerType.FABRIC else UIManagerType.DEFAULT
+       val uiManager = UIManagerHelper.getUIManager(context, uiManagerType) ?: throw Error("UIManager not found!")
  
+-      val view = uiManager.resolveView(viewId) as? CameraView ?: throw ViewNotFoundError(viewId)
++      val view = (if (viewId > 0) uiManager.resolveView(viewId) as? CameraView else null)
++        ?: CameraView.activeCameraView?.get()
++        ?: throw ViewNotFoundError(viewId)
+       Log.d(TAG, "Found view $viewId!")
+       return@runOnUiThreadAndWait view
+     }
+@@ -184,10 +206,623 @@
+       withPromise(promise) {
+         view.focus(point)
+         return@withPromise null
++      }
++    }
++  }
++
 +  @ReactMethod
 +  fun isExposureLockSupported(viewTag: Int, promise: Promise) {
 +    backgroundCoroutineScope.launch {
@@ -325,10 +344,10 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +        promise.resolve(itemUri.toString())
 +      } catch (e: Throwable) {
 +        promise.reject("storage/save-failed", e.message ?: "ギャラリーへの動画保存に失敗しました。", e)
-+      }
-+    }
-+  }
-+
+       }
+     }
+   }
+ 
 +  @ReactMethod
 +  fun recognizeTextInRegion(filePath: String, region: ReadableMap, promise: Promise) {
 +    backgroundCoroutineScope.launch {
@@ -340,7 +359,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +          return@launch
 +        }
 +
-+        val bitmap = BitmapFactory.decodeFile(cleanPath)
++        val bitmap = decodeExifNormalizedBitmap(cleanPath)
 +        if (bitmap == null) {
 +          promise.reject("ocr/invalid-image", "画像のデコードに失敗しました。")
 +          return@launch
@@ -431,6 +450,52 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +    return dir
 +  }
 +
++  private fun sanitizeAuxFileName(rawName: String): String {
++    val cleaned = rawName.replace(Regex("[^A-Za-z0-9._-]"), "")
++    if (cleaned.isEmpty() || cleaned.contains("..") || cleaned.startsWith(".")) {
++      throw IllegalArgumentException("不正なファイル名です: $rawName")
++    }
++    return cleaned
++  }
++
++  private fun writeTextAtomically(targetFile: File, content: String) {
++    val parent = targetFile.parentFile
++    if (parent != null && !parent.exists()) {
++      parent.mkdirs()
++    }
++    val tmpFile = File(parent, "${targetFile.name}.${System.nanoTime()}.tmp")
++    try {
++      FileOutputStream(tmpFile).use { fos ->
++        fos.write(content.toByteArray(Charsets.UTF_8))
++        fos.flush()
++        try {
++          fos.fd.sync()
++        } catch (_: Throwable) {}
++      }
++      if (!tmpFile.renameTo(targetFile)) {
++        if (targetFile.exists()) {
++          targetFile.delete()
++        }
++        if (!tmpFile.renameTo(targetFile)) {
++          throw IllegalStateException("原子的ファイル置換に失敗しました: ${targetFile.absolutePath}")
++        }
++      }
++    } finally {
++      if (tmpFile.exists()) {
++        tmpFile.delete()
++      }
++    }
++  }
++
++  @ReactMethod
++  fun getSessionsRootDirectory(promise: Promise) {
++    try {
++      promise.resolve(sessionsBaseDir().absolutePath)
++    } catch (e: Throwable) {
++      promise.reject("session/root-dir-failed", e.message ?: "セッション保存先パスの取得に失敗しました。", e)
++    }
++  }
++
 +  @ReactMethod
 +  fun writeSessionSidecar(sessionId: String, jsonContent: String, promise: Promise) {
 +    backgroundCoroutineScope.launch {
@@ -441,10 +506,76 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +          sessionDir.mkdirs()
 +        }
 +        val jsonFile = File(sessionDir, "session.json")
-+        jsonFile.writeText(jsonContent, Charsets.UTF_8)
++        writeTextAtomically(jsonFile, jsonContent)
 +        promise.resolve(jsonFile.absolutePath)
 +      } catch (e: Throwable) {
 +        promise.reject("session/write-failed", e.message ?: "session.jsonの保存に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun writeSessionAuxFile(sessionId: String, fileName: String, content: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val safeId = sanitizeSessionId(sessionId)
++        val safeName = sanitizeAuxFileName(fileName)
++        val sessionDir = File(sessionsBaseDir(), safeId)
++        if (!sessionDir.exists()) {
++          sessionDir.mkdirs()
++        }
++        val auxFile = File(sessionDir, safeName)
++        writeTextAtomically(auxFile, content)
++        promise.resolve("BrewSessions/$safeId/$safeName")
++      } catch (e: Throwable) {
++        promise.reject("session/aux-write-failed", e.message ?: "補助ファイルの保存に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun readSessionAuxFile(sessionId: String, fileName: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val safeId = sanitizeSessionId(sessionId)
++        val safeName = sanitizeAuxFileName(fileName)
++        val auxFile = File(File(sessionsBaseDir(), safeId), safeName)
++        if (!auxFile.exists() || !auxFile.isFile) {
++          promise.resolve(null)
++          return@launch
++        }
++        promise.resolve(auxFile.readText(Charsets.UTF_8))
++      } catch (e: Throwable) {
++        promise.reject("session/aux-read-failed", e.message ?: "補助ファイルの読み込みに失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun writeAppSettings(jsonContent: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val settingsFile = File(reactApplicationContext.filesDir, "coffee_video_memo_settings.json")
++        writeTextAtomically(settingsFile, jsonContent)
++        promise.resolve(settingsFile.absolutePath)
++      } catch (e: Throwable) {
++        promise.reject("settings/write-failed", e.message ?: "アプリ設定の保存に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun readAppSettings(promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val settingsFile = File(reactApplicationContext.filesDir, "coffee_video_memo_settings.json")
++        if (!settingsFile.exists() || !settingsFile.isFile) {
++          promise.resolve(null)
++          return@launch
++        }
++        promise.resolve(settingsFile.readText(Charsets.UTF_8))
++      } catch (e: Throwable) {
++        promise.reject("settings/read-failed", e.message ?: "アプリ設定の読み込みに失敗しました。", e)
 +      }
 +    }
 +  }
@@ -481,6 +612,56 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +      } catch (e: Throwable) {
 +        promise.reject("session/delete-failed", e.message ?: "session.jsonの削除に失敗しました。", e)
 +      }
++    }
++  }
++
++  /**
++   * 静止画ファイルの EXIF Orientation タグを読み取り、正立(.up相当)へ回転・反転補正した Bitmap を返す。
++   * iOS の normalizeImageOrientation と同一の向き契約で OCR / TFLite ROI クロップを行う（RECOGNITION.md §1.3）。
++   */
++  private fun decodeExifNormalizedBitmap(path: String): Bitmap? {
++    val raw = BitmapFactory.decodeFile(path) ?: return null
++    val orientation = try {
++      ExifInterface(path).getAttributeInt(
++        ExifInterface.TAG_ORIENTATION,
++        ExifInterface.ORIENTATION_NORMAL
++      )
++    } catch (_: Throwable) {
++      ExifInterface.ORIENTATION_NORMAL
++    }
++    if (orientation == ExifInterface.ORIENTATION_NORMAL ||
++      orientation == ExifInterface.ORIENTATION_UNDEFINED
++    ) {
++      return raw
++    }
++    val matrix = Matrix()
++    when (orientation) {
++      ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
++      ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
++      ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
++        matrix.setRotate(180f)
++        matrix.postScale(-1f, 1f)
++      }
++      ExifInterface.ORIENTATION_TRANSPOSE -> {
++        matrix.setRotate(90f)
++        matrix.postScale(-1f, 1f)
++      }
++      ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
++      ExifInterface.ORIENTATION_TRANSVERSE -> {
++        matrix.setRotate(-90f)
++        matrix.postScale(-1f, 1f)
++      }
++      ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
++      else -> return raw
++    }
++    return try {
++      val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
++      if (rotated !== raw) {
++        raw.recycle()
++      }
++      rotated
++    } catch (_: Throwable) {
++      raw
 +    }
 +  }
 +
@@ -576,7 +757,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +        }
 +
 +        val cleanPath = filePath.removePrefix("file://").trim()
-+        val bitmap = BitmapFactory.decodeFile(cleanPath)
++        val bitmap = decodeExifNormalizedBitmap(cleanPath)
 +        if (bitmap == null) {
 +          promise.reject("tflite/image-not-found", "推論対象の画像ファイルが読み込めません: $cleanPath")
 +          return@launch
@@ -634,13 +815,18 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +    backgroundCoroutineScope.launch {
 +      val retriever = MediaMetadataRetriever()
 +      try {
-+        val cleanPath = videoPath.removePrefix("file://").trim()
-+        val sourceFile = File(cleanPath)
-+        if (!sourceFile.exists()) {
-+          promise.reject("thumbnail/video-not-found", "サムネイル抽出元の動画が見つかりません: $cleanPath")
-+          return@launch
++        val trimmed = videoPath.trim()
++        if (trimmed.startsWith("content://")) {
++          retriever.setDataSource(reactApplicationContext, Uri.parse(trimmed))
++        } else {
++          val cleanPath = trimmed.removePrefix("file://").trim()
++          val sourceFile = File(cleanPath)
++          if (!sourceFile.exists()) {
++            promise.reject("thumbnail/video-not-found", "サムネイル抽出元の動画が見つかりません: $cleanPath")
++            return@launch
++          }
++          retriever.setDataSource(cleanPath)
 +        }
-+        retriever.setDataSource(cleanPath)
 +        val frameUs = (atTimeMs.coerceAtLeast(0.0) * 1000.0).toLong()
 +        val frame = retriever.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
 +        if (frame == null) {
@@ -688,20 +874,13 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +    }
 +  }
 +
-+  private fun canRequestPermission(permission: String): Boolean {
-+    val activity = currentActivity as? PermissionAwareActivity
-+    return activity?.shouldShowRequestPermissionRationale(permission) ?: false
-+  }
-+
-+  private fun getPermission(permission: String): PermissionStatus {
-+    val status = ContextCompat.checkSelfPermission(reactApplicationContext, permission)
-+    var parsed = PermissionStatus.fromPermissionStatus(status)
-+    if (parsed == PermissionStatus.DENIED && canRequestPermission(permission)) {
-+      parsed = PermissionStatus.NOT_DETERMINED
-+    }
-+    return parsed
-+  }
-+
+   private fun canRequestPermission(permission: String): Boolean {
+     val activity = currentActivity as? PermissionAwareActivity
+     return activity?.shouldShowRequestPermissionRationale(permission) ?: false
+@@ -202,6 +837,115 @@
+     return parsed
+   }
+ 
 +  @ReactMethod
 +  fun deleteTempFile(filePath: String, promise: Promise) {
 +    backgroundCoroutineScope.launch {
@@ -717,7 +896,10 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +          reactApplicationContext.externalCacheDir?.canonicalPath,
 +          File(reactApplicationContext.filesDir, "BrewSessions").canonicalPath
 +        )
-+        val isAllowed = allowedRoots.any { root -> target.path.startsWith(root) }
++        val isAllowed = allowedRoots.any { root ->
++          val prefix = if (root.endsWith(File.separator)) root else "$root${File.separator}"
++          target.path.startsWith(prefix)
++        }
 +        if (!isAllowed) {
 +          promise.resolve(false)
 +          return@launch
@@ -752,13 +934,19 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +      val retriever = MediaMetadataRetriever()
 +      val extractor = MediaExtractor()
 +      try {
-+        val normalizedPath = videoPath.removePrefix("file://").trim()
-+        val file = File(normalizedPath)
-+        if (!file.exists()) {
-+          promise.reject("video/not-found", "動画ファイルが見つかりません。")
-+          return@launch
++        val trimmed = videoPath.trim()
++        val isContentUri = trimmed.startsWith("content://")
++        if (isContentUri) {
++          retriever.setDataSource(reactApplicationContext, Uri.parse(trimmed))
++        } else {
++          val normalizedPath = trimmed.removePrefix("file://").trim()
++          val file = File(normalizedPath)
++          if (!file.exists()) {
++            promise.reject("video/not-found", "動画ファイルが見つかりません。")
++            return@launch
++          }
++          retriever.setDataSource(file.absolutePath)
 +        }
-+        retriever.setDataSource(file.absolutePath)
 +        val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDoubleOrNull() ?: 0.0
 +        val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
 +        val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
@@ -771,7 +959,11 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +          }
 +        }
 +        if (nominalFps <= 0.0) {
-+          extractor.setDataSource(file.absolutePath)
++          if (isContentUri) {
++            extractor.setDataSource(reactApplicationContext, Uri.parse(trimmed), null)
++          } else {
++            extractor.setDataSource(trimmed.removePrefix("file://").trim())
++          }
 +          for (i in 0 until extractor.trackCount) {
 +            val format = extractor.getTrackFormat(i)
 +            val mime = format.getString(MediaFormat.KEY_MIME) ?: ""
@@ -801,10 +993,43 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    @ReactMethod(isBlockingSynchronousMethod = true)
    fun getCameraPermissionStatus(): String {
      val status = getPermission(Manifest.permission.CAMERA)
+@@ -254,7 +998,32 @@
+     requestPermission(Manifest.permission.RECORD_AUDIO, promise)
+   }
+ 
++  /**
++   * 画面方向ポリシーを動的適用する（撮影画面=横固定 / 他画面=縦基本 / 動画再生=縦横両対応）
++   */
+   @ReactMethod
++  fun setOrientationPolicy(policy: String, promise: Promise) {
++    val activity = reactApplicationContext.currentActivity
++    if (activity == null) {
++      promise.resolve(false)
++      return
++    }
++    val orientation = when (policy.trim()) {
++      "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++      "all-but-upside-down" -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
++      else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++    }
++    runOnUiThread {
++      try {
++        activity.requestedOrientation = orientation
++        promise.resolve(true)
++      } catch (e: Throwable) {
++        promise.reject("orientation/apply-failed", e.message ?: "画面方向の変更に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
+   fun requestLocationPermission(promise: Promise) {
+     requestPermission(Manifest.permission.ACCESS_FINE_LOCATION, promise)
+   }
 diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift
 --- a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift
 +++ b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift
-@@ -23,6 +23,7 @@ extension CameraSession {
+@@ -23,6 +23,7 @@
        captureSession.removeInput(input)
      }
      videoDeviceInput = nil
@@ -812,7 +1037,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Conf
  
      #if targetEnvironment(simulator)
        // iOS Simulators don't have Cameras
-@@ -281,7 +282,7 @@ extension CameraSession {
+@@ -281,7 +282,7 @@
        }
        device.focusMode = .continuousAutoFocus
      }
@@ -824,7 +1049,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Conf
 diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift
 --- a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift
 +++ b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift
-@@ -35,8 +35,8 @@ extension CameraSession {
+@@ -35,8 +35,8 @@
          device.focusMode = .autoFocus
        }
  
@@ -835,7 +1060,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focu
          device.exposurePointOfInterest = point
          device.exposureMode = .autoExpose
        }
-@@ -74,8 +74,8 @@ extension CameraSession {
+@@ -74,8 +74,8 @@
        device.focusMode = .continuousAutoFocus
      }
  
@@ -846,7 +1071,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focu
        device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
        device.exposureMode = .continuousAutoExposure
      }
-@@ -87,4 +87,71 @@ extension CameraSession {
+@@ -87,4 +87,71 @@
                                                name: NSNotification.Name.AVCaptureDeviceSubjectAreaDidChange,
                                                object: nil)
    }
@@ -921,7 +1146,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focu
 diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift b/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift
 --- a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift
 +++ b/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift
-@@ -33,6 +33,7 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
+@@ -33,6 +33,7 @@
    var recordingSession: RecordingSession?
    var didCancelRecording = false
    var orientationManager = OrientationManager()
@@ -929,7 +1154,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swif
  
    // Callbacks
    weak var delegate: CameraSessionDelegate?
-@@ -252,6 +253,9 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
+@@ -252,6 +253,9 @@
     */
    private func checkIsActive(configuration: CameraConfiguration) {
      if configuration.isActive == captureSession.isRunning {
@@ -939,7 +1164,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swif
        return
      }
  
-@@ -260,6 +264,7 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
+@@ -260,6 +264,7 @@
        captureSession.startRunning()
        delegate?.onCameraStarted()
      } else {
@@ -950,7 +1175,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swif
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift b/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift
 --- a/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift
-@@ -20,4 +20,26 @@ extension CameraView {
+@@ -20,4 +20,26 @@
        return nil
      }
    }
@@ -980,7 +1205,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift b/node_modules/react-native-vision-camera/ios/React/CameraView.swift
 --- a/node_modules/react-native-vision-camera/ios/React/CameraView.swift
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraView.swift
-@@ -96,6 +96,7 @@ public final class CameraView: UIView, CameraSessionDelegate, PreviewViewDelegat
+@@ -96,6 +96,7 @@
    #endif
  
    // pragma MARK: Internal Properties
@@ -988,7 +1213,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift 
    var cameraSession = CameraSession()
    var previewView: PreviewView?
    var isMounted = false
-@@ -113,6 +114,7 @@ public final class CameraView: UIView, CameraSessionDelegate, PreviewViewDelegat
+@@ -113,6 +114,7 @@
  
    override public init(frame: CGRect) {
      super.init(frame: frame)
@@ -996,7 +1221,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift 
      cameraSession.delegate = self
      fpsSampleCollector.delegate = self
      updatePreview()
-@@ -127,12 +129,16 @@ public final class CameraView: UIView, CameraSessionDelegate, PreviewViewDelegat
+@@ -127,12 +129,16 @@
      super.willMove(toSuperview: newSuperview)
  
      if newSuperview != nil {
@@ -1016,7 +1241,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift 
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m
 --- a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m
-@@ -103,5 +103,70 @@ @interface RCT_EXTERN_REMAP_MODULE (CameraView, CameraViewManager, RCTViewManage
+@@ -103,5 +103,95 @@
                    : (NSDictionary*)point resolve
                    : (RCTPromiseResolveBlock)resolve reject
                    : (RCTPromiseRejectBlock)reject);
@@ -1044,9 +1269,30 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +RCT_EXTERN_METHOD(getEquipmentModelStatus
 +                  : (RCTPromiseResolveBlock)resolve reject
 +                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(getSessionsRootDirectory
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
 +RCT_EXTERN_METHOD(writeSessionSidecar
 +                  : (nonnull NSString*)sessionId jsonContent
 +                  : (nonnull NSString*)jsonContent resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(writeSessionAuxFile
++                  : (nonnull NSString*)sessionId fileName
++                  : (nonnull NSString*)fileName content
++                  : (nonnull NSString*)content resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(readSessionAuxFile
++                  : (nonnull NSString*)sessionId fileName
++                  : (nonnull NSString*)fileName resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(writeAppSettings
++                  : (nonnull NSString*)jsonContent resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(readAppSettings
 +                  : (RCTPromiseResolveBlock)resolve reject
 +                  : (RCTPromiseRejectBlock)reject);
 +RCT_EXTERN_METHOD(readAllSessionSidecars
@@ -1085,16 +1331,37 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +                  : (nonnull NSString*)videoPath resolve
 +                  : (RCTPromiseResolveBlock)resolve reject
 +                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(setOrientationPolicy
++                  : (nonnull NSString*)policy resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
  
  @end
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
 --- a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
-@@ -107,6 +107,859 @@ final class CameraViewManager: RCTViewManager {
-     component.focus(point: CGPoint(x: x.doubleValue, y: y.doubleValue), promise: promise)
+@@ -9,6 +9,17 @@
+ import AVFoundation
+ import CoreLocation
+ import Foundation
++import Photos
++import QuartzCore
++import UIKit
++import Vision
++#if canImport(MLKitTextRecognitionJapanese) && canImport(MLKitVision)
++  import MLKitTextRecognitionJapanese
++  import MLKitVision
++#endif
++#if canImport(TensorFlowLite)
++  import TensorFlowLite
++#endif
+ 
+ @objc(CameraViewManager)
+ final class CameraViewManager: RCTViewManager {
+@@ -97,6 +108,1024 @@
    }
  
-+  @objc
+   @objc
 +  final func isExposureLockSupported(_ node: NSNumber?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
 +    let promise = Promise(resolver: resolve, rejecter: reject)
 +    guard let component = resolveCameraView(withTag: node) else {
@@ -1301,6 +1568,71 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    return dir
 +  }
 +
++  private static func sanitizeAuxFileName(_ rawName: String) throws -> String {
++    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
++    let filtered = String(rawName.unicodeScalars.filter { allowed.contains($0) })
++    guard !filtered.isEmpty, !filtered.contains(".."), !filtered.hasPrefix(".") else {
++      throw NSError(
++        domain: "SessionStorage",
++        code: 2,
++        userInfo: [NSLocalizedDescriptionKey: "不正なファイル名です: \(rawName)"]
++      )
++    }
++    return filtered
++  }
++
++  private static func resolveAVAsset(
++    from rawPath: String,
++    completion: @escaping (AVAsset?, String?) -> Void
++  ) {
++    let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
++    guard !trimmed.isEmpty else {
++      completion(nil, "動画ファイルパスが空です。")
++      return
++    }
++    if trimmed.hasPrefix("ph://") {
++      let localId = String(trimmed.dropFirst("ph://".count))
++      let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [localId], options: nil)
++      guard let phAsset = fetched.firstObject else {
++        completion(nil, "写真ライブラリから動画アセットが見つかりません: \(trimmed)")
++        return
++      }
++      let options = PHVideoRequestOptions()
++      options.isNetworkAccessAllowed = true
++      options.deliveryMode = .highQualityFormat
++      PHImageManager.default().requestAVAsset(forVideo: phAsset, options: options) { asset, _, _ in
++        if let asset {
++          completion(asset, nil)
++        } else {
++          completion(nil, "写真ライブラリの動画アセットを読み込めませんでした。")
++        }
++      }
++      return
++    }
++
++    let fileURL: URL = trimmed.hasPrefix("file://")
++      ? (URL(string: trimmed) ?? URL(fileURLWithPath: trimmed))
++      : URL(fileURLWithPath: trimmed)
++    guard FileManager.default.fileExists(atPath: fileURL.path) else {
++      completion(nil, "動画ファイルが見つかりません: \(fileURL.path)")
++      return
++    }
++    completion(AVURLAsset(url: fileURL), nil)
++  }
++
++  @objc
++  final func getSessionsRootDirectory(
++    _ resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    do {
++      let baseDir = try Self.sessionsBaseDirectory()
++      resolve(baseDir.path)
++    } catch {
++      reject("session/root-dir-failed", error.localizedDescription, error)
++    }
++  }
++
 +  @objc
 +  final func writeSessionSidecar(
 +    _ sessionId: NSString,
@@ -1321,6 +1653,103 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +        resolve(fileURL.path)
 +      } catch {
 +        reject("session/write-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func writeSessionAuxFile(
++    _ sessionId: NSString,
++    fileName: NSString,
++    content: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        let baseDir = try Self.sessionsBaseDirectory()
++        let safeId = Self.sanitizeSessionId(sessionId as String)
++        let safeName = try Self.sanitizeAuxFileName(fileName as String)
++        let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
++        if !FileManager.default.fileExists(atPath: sessionDir.path) {
++          try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true, attributes: nil)
++        }
++        let fileURL = sessionDir.appendingPathComponent(safeName)
++        try (content as String).write(to: fileURL, atomically: true, encoding: .utf8)
++        resolve("BrewSessions/\(safeId)/\(safeName)")
++      } catch {
++        reject("session/aux-write-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func readSessionAuxFile(
++    _ sessionId: NSString,
++    fileName: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        let baseDir = try Self.sessionsBaseDirectory()
++        let safeId = Self.sanitizeSessionId(sessionId as String)
++        let safeName = try Self.sanitizeAuxFileName(fileName as String)
++        let fileURL = baseDir
++          .appendingPathComponent(safeId, isDirectory: true)
++          .appendingPathComponent(safeName)
++        guard FileManager.default.fileExists(atPath: fileURL.path) else {
++          resolve(nil)
++          return
++        }
++        let text = try String(contentsOf: fileURL, encoding: .utf8)
++        resolve(text)
++      } catch {
++        reject("session/aux-read-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func writeAppSettings(
++    _ jsonContent: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
++          throw NSError(domain: "AppSettings", code: 1, userInfo: [NSLocalizedDescriptionKey: "Documentsディレクトリを取得できませんでした。"])
++        }
++        let fileURL = docs.appendingPathComponent("coffee_video_memo_settings.json")
++        try (jsonContent as String).write(to: fileURL, atomically: true, encoding: .utf8)
++        resolve(fileURL.path)
++      } catch {
++        reject("settings/write-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func readAppSettings(
++    _ resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
++          resolve(nil)
++          return
++        }
++        let fileURL = docs.appendingPathComponent("coffee_video_memo_settings.json")
++        guard FileManager.default.fileExists(atPath: fileURL.path) else {
++          resolve(nil)
++          return
++        }
++        let text = try String(contentsOf: fileURL, encoding: .utf8)
++        resolve(text)
++      } catch {
++        reject("settings/read-failed", error.localizedDescription, error)
 +      }
 +    }
 +  }
@@ -1561,42 +1990,37 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    reject: @escaping RCTPromiseRejectBlock
 +  ) {
 +    DispatchQueue.global(qos: .utility).async {
-+      let rawPath = videoPath as String
-+      let fileURL: URL = rawPath.hasPrefix("file://")
-+        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
-+        : URL(fileURLWithPath: rawPath)
-+
-+      guard FileManager.default.fileExists(atPath: fileURL.path) else {
-+        reject("thumbnail/video-not-found", "サムネイル抽出元の動画が見つかりません: \(fileURL.path)", nil)
-+        return
-+      }
-+
-+      do {
-+        let asset = AVURLAsset(url: fileURL)
-+        let generator = AVAssetImageGenerator(asset: asset)
-+        generator.appliesPreferredTrackTransform = true
-+        generator.maximumSize = CGSize(width: 640, height: 360)
-+
-+        let seconds = max(0.0, atTimeMs.doubleValue / 1000.0)
-+        let cmTime = CMTime(seconds: seconds, preferredTimescale: 600)
-+        let cgImg = try generator.copyCGImage(at: cmTime, actualTime: nil)
-+        let uiImage = UIImage(cgImage: cgImg)
-+        guard let jpegData = uiImage.jpegData(compressionQuality: 0.82) else {
-+          reject("thumbnail/encode-failed", "JPEGサムネイルのエンコードに失敗しました。", nil)
++      Self.resolveAVAsset(from: videoPath as String) { asset, errorMsg in
++        guard let asset else {
++          reject("thumbnail/video-not-found", errorMsg ?? "サムネイル抽出元の動画が見つかりません。", nil)
 +          return
 +        }
++        do {
++          let generator = AVAssetImageGenerator(asset: asset)
++          generator.appliesPreferredTrackTransform = true
++          generator.maximumSize = CGSize(width: 640, height: 360)
 +
-+        let baseDir = try Self.sessionsBaseDirectory()
-+        let safeId = Self.sanitizeSessionId(sessionId as String)
-+        let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
-+        if !FileManager.default.fileExists(atPath: sessionDir.path) {
-+          try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true, attributes: nil)
++          let seconds = max(0.0, atTimeMs.doubleValue / 1000.0)
++          let cmTime = CMTime(seconds: seconds, preferredTimescale: 600)
++          let cgImg = try generator.copyCGImage(at: cmTime, actualTime: nil)
++          let uiImage = UIImage(cgImage: cgImg)
++          guard let jpegData = uiImage.jpegData(compressionQuality: 0.82) else {
++            reject("thumbnail/encode-failed", "JPEGサムネイルのエンコードに失敗しました。", nil)
++            return
++          }
++
++          let baseDir = try Self.sessionsBaseDirectory()
++          let safeId = Self.sanitizeSessionId(sessionId as String)
++          let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
++          if !FileManager.default.fileExists(atPath: sessionDir.path) {
++            try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true, attributes: nil)
++          }
++          let outURL = sessionDir.appendingPathComponent("thumbnail.jpg")
++          try jpegData.write(to: outURL, options: .atomic)
++          resolve("file://\(outURL.path)")
++        } catch {
++          reject("thumbnail/generation-failed", error.localizedDescription, error)
 +        }
-+        let outURL = sessionDir.appendingPathComponent("thumbnail.jpg")
-+        try jpegData.write(to: outURL, options: .atomic)
-+        resolve("file://\(outURL.path)")
-+      } catch {
-+        reject("thumbnail/generation-failed", error.localizedDescription, error)
 +      }
 +    }
 +  }
@@ -1610,28 +2034,23 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    reject: @escaping RCTPromiseRejectBlock
 +  ) {
 +    DispatchQueue.global(qos: .userInitiated).async {
-+      let rawPath = videoPath as String
-+      let fileURL: URL = rawPath.hasPrefix("file://")
-+        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
-+        : URL(fileURLWithPath: rawPath)
-+
-+      guard FileManager.default.fileExists(atPath: fileURL.path) else {
-+        reject("export/source-not-found", "書き出し元の原本動画が見つかりません: \(fileURL.path)", nil)
-+        return
-+      }
-+
 +      guard let specData = (overlaySpecJson as String).data(using: .utf8),
 +            let spec = (try? JSONSerialization.jsonObject(with: specData)) as? [String: Any] else {
 +        reject("export/invalid-spec", "オーバーレイ設計図JSONの解析に失敗しました。", nil)
 +        return
 +      }
 +
-+      do {
-+        let asset = AVURLAsset(url: fileURL)
-+        guard let videoTrack = asset.tracks(withMediaType: .video).first else {
-+          reject("export/no-video-track", "動画ファイルに映像トラックが見つかりません。", nil)
++      Self.resolveAVAsset(from: videoPath as String) { asset, errorMsg in
++        guard let asset else {
++          reject("export/source-not-found", errorMsg ?? "書き出し元の原本動画が見つかりません。", nil)
 +          return
 +        }
++
++        do {
++          guard let videoTrack = asset.tracks(withMediaType: .video).first else {
++            reject("export/no-video-track", "動画ファイルに映像トラックが見つかりません。", nil)
++            return
++          }
 +
 +        let composition = AVMutableComposition()
 +        guard let compVideoTrack = composition.addMutableTrack(
@@ -1814,8 +2233,9 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +            reject("export/unknown-status", "動画書き出しが予期せぬ状態で終了しました。", nil)
 +          }
 +        }
-+      } catch {
-+        reject("export/failed", error.localizedDescription, error)
++        } catch {
++          reject("export/failed", error.localizedDescription, error)
++        }
 +      }
 +    }
 +  }
@@ -1845,7 +2265,8 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +      ].compactMap { $0 }
 +
 +      let isAllowed = allowedRoots.contains { root in
-+        standardizedPath.hasPrefix(root)
++        let prefix = root.hasSuffix("/") ? root : "\(root)/"
++        return standardizedPath.hasPrefix(prefix)
 +      }
 +      guard isAllowed else {
 +        resolve(false)
@@ -1902,36 +2323,47 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    reject: @escaping RCTPromiseRejectBlock
 +  ) {
 +    DispatchQueue.global(qos: .utility).async {
-+      let rawPath = (videoPath as String).trimmingCharacters(in: .whitespacesAndNewlines)
-+      guard !rawPath.isEmpty else {
-+        reject("video/empty-path", "動画ファイルパスが空です。", nil)
-+        return
-+      }
-+      let fileURL = rawPath.hasPrefix("file://")
-+        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
-+        : URL(fileURLWithPath: rawPath)
-+      guard FileManager.default.fileExists(atPath: fileURL.path) else {
-+        reject("video/not-found", "動画ファイルが見つかりません。", nil)
-+        return
-+      }
-+      let asset = AVURLAsset(url: fileURL)
-+      guard let videoTrack = asset.tracks(withMediaType: .video).first else {
-+        reject("video/no-track", "映像トラックが見つかりません。", nil)
-+        return
-+      }
-+      let nominalFps = Double(videoTrack.nominalFrameRate)
-+      let naturalSize = videoTrack.naturalSize.applying(videoTrack.preferredTransform)
-+      let width = Int(abs(naturalSize.width))
-+      let height = Int(abs(naturalSize.height))
-+      let durationSec = CMTimeGetSeconds(asset.duration)
-+      let durationMs = durationSec.isFinite && durationSec > 0 ? durationSec * 1000.0 : 0.0
++      Self.resolveAVAsset(from: videoPath as String) { asset, errorMsg in
++        guard let asset else {
++          reject("video/not-found", errorMsg ?? "動画ファイルが見つかりません。", nil)
++          return
++        }
++        guard let videoTrack = asset.tracks(withMediaType: .video).first else {
++          reject("video/no-track", "映像トラックが見つかりません。", nil)
++          return
++        }
++        let nominalFps = Double(videoTrack.nominalFrameRate)
++        let naturalSize = videoTrack.naturalSize.applying(videoTrack.preferredTransform)
++        let width = Int(abs(naturalSize.width))
++        let height = Int(abs(naturalSize.height))
++        let durationSec = CMTimeGetSeconds(asset.duration)
++        let durationMs = durationSec.isFinite && durationSec > 0 ? durationSec * 1000.0 : 0.0
 +
-+      resolve([
-+        "nominalFps": nominalFps.isFinite ? nominalFps : 0.0,
-+        "width": width,
-+        "height": height,
-+        "durationMs": durationMs,
-+      ])
++        resolve([
++          "nominalFps": nominalFps.isFinite ? nominalFps : 0.0,
++          "width": width,
++          "height": height,
++          "durationMs": durationMs,
++        ])
++      }
++    }
++  }
++
++  /// 画面方向ポリシーを動的適用する（AppDelegate.orientationLockMask と Notification 連携）
++  @objc
++  final func setOrientationPolicy(
++    _ policy: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject _: @escaping RCTPromiseRejectBlock
++  ) {
++    let policyStr = (policy as String).trimmingCharacters(in: .whitespacesAndNewlines)
++    DispatchQueue.main.async {
++      NotificationCenter.default.post(
++        name: Notification.Name("CoffeeVideoMemoOrientationPolicyChanged"),
++        object: nil,
++        userInfo: ["policy": policyStr]
++      )
++      resolve(true)
 +    }
 +  }
 +
@@ -1947,10 +2379,11 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    }
 +  }
 +
-   @objc
++  @objc
    final func getCameraPermissionStatus() -> String {
      let status = AVCaptureDevice.authorizationStatus(for: .video)
-@@ -159,7 +1012,17 @@ final class CameraViewManager: RCTViewManager {
+     return status.descriptor
+@@ -148,7 +1177,17 @@
  
    // MARK: Private
  

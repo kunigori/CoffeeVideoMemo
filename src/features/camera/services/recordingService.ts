@@ -4,6 +4,7 @@ import type {
   RecordVideoOptions,
   VideoFile,
 } from 'react-native-vision-camera';
+import { deleteTempFileSafe } from '../../../platform/storageService';
 import { TARGET_FPS } from '../constants';
 import type { RecordedVideoInfo, VideoStorageStatus } from '../types';
 import type { ExposureLockState } from './exposureLockService';
@@ -99,6 +100,9 @@ export interface CreateRecordedVideoInfoParams {
   measuredDurationMs: number;
   aeLockStateAtStart: ExposureLockState;
   autoPourDetectionEnabled: boolean;
+  recordingMode?: 'auto-vision-ae-locked' | 'standard-manual';
+  audioRecorded?: boolean;
+  audioUnavailableReason?: string | null;
   storageStatus?: VideoStorageStatus;
 }
 
@@ -116,6 +120,9 @@ export function buildRecordedVideoInfo(
     measuredDurationMs,
     aeLockStateAtStart,
     autoPourDetectionEnabled,
+    recordingMode,
+    audioRecorded = true,
+    audioUnavailableReason = null,
     storageStatus = 'temporary',
   } = params;
 
@@ -128,9 +135,12 @@ export function buildRecordedVideoInfo(
     );
   }
 
-  // 自動注湯検出はAEロック成立時のみ有効化可能（AGENTS.md §3）
+  // 自動注湯検出はAEロック成立時のみ有効化可能（AGENTS.md §4 / UIUX.md §6）
   const safeAutoPourEnabled =
     aeLockStateAtStart === 'locked' && autoPourDetectionEnabled;
+  const resolvedMode =
+    recordingMode ??
+    (safeAutoPourEnabled ? 'auto-vision-ae-locked' : 'standard-manual');
 
   return {
     path: trimmedPath,
@@ -144,7 +154,10 @@ export function buildRecordedVideoInfo(
     height: typeof videoFile.height === 'number' ? videoFile.height : 0,
     requestedFps: TARGET_FPS,
     aeLockStateAtStart,
+    recordingMode: resolvedMode,
     autoPourDetectionEnabled: safeAutoPourEnabled,
+    audioRecorded,
+    audioUnavailableReason,
     startedAtEpochMs,
     finishedAtEpochMs: Math.max(startedAtEpochMs, finishedAtEpochMs),
   };
@@ -214,8 +227,8 @@ export function createNativePhotoLibraryPersistenceAdapter(
         throw new RecordingServiceError('storage/save-failed', message);
       }
     },
-    async deleteTemporaryVideo(_tempPath: string): Promise<void> {
-      // 一時ファイル削除が不要な場合はno-op
+    async deleteTemporaryVideo(tempPath: string): Promise<void> {
+      await deleteTempFileSafe(tempPath);
     },
   };
 }
@@ -226,6 +239,26 @@ export function setVideoPersistenceAdapter(
   adapter: VideoPersistenceAdapter | null,
 ): void {
   persistenceAdapter = adapter;
+}
+
+/**
+ * 永続保存・サムネイル抽出・FPS検証のすべてが完了した後に、一時録画ファイルを安全削除する（DATA_SCHEMA.md §6.3）。
+ */
+export async function cleanupTemporaryVideoAfterPersist(
+  tempPath: string,
+): Promise<boolean> {
+  if (!tempPath || !tempPath.trim()) {
+    return false;
+  }
+  if (persistenceAdapter) {
+    try {
+      await persistenceAdapter.deleteTemporaryVideo(tempPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return deleteTempFileSafe(tempPath);
 }
 
 /**
@@ -269,21 +302,31 @@ export interface StartRecordingSessionParams {
   recorder: CameraRecorderHandle | null;
   aeLockState: ExposureLockState;
   requireAeLockForAutoDetection?: boolean;
+  recordingMode?: 'auto-vision-ae-locked' | 'standard-manual';
+  audioRecorded?: boolean;
+  audioUnavailableReason?: string | null;
   callbacks: StartRecordingSessionCallbacks;
 }
 
 /**
  * 30fps録画セッションを開始する。
- * 自動注湯検出が要求されている場合、AEロックが `'locked'` でなければ開始を拒否する。
+ * - 自動注湯検出付きモード (`auto-vision-ae-locked` または `requireAeLockForAutoDetection: true`) は
+ *   AEロックが `'locked'` でなければ開始を拒否する（AGENTS.md §4 / UIUX.md §6）。
+ * - 通常録画モード (`standard-manual`) は AE未ロックでも開始可能とし、映像自動検知は無効化する。
+ * - マイク権限がない場合は `audioRecorded: false` を明示記録し、映像のみの録画を継続できる。
  */
 export function startRecordingSession({
   recorder,
   aeLockState,
   requireAeLockForAutoDetection = false,
+  recordingMode,
+  audioRecorded = true,
+  audioUnavailableReason = null,
   callbacks,
 }: StartRecordingSessionParams): {
   startedAtEpochMs: number;
   startedAtMonotonicMs: number;
+  resolvedRecordingMode: 'auto-vision-ae-locked' | 'standard-manual';
 } {
   if (!recorder) {
     throw new RecordingServiceError(
@@ -292,12 +335,21 @@ export function startRecordingSession({
     );
   }
 
-  if (requireAeLockForAutoDetection && aeLockState !== 'locked') {
+  const requiresAeLock =
+    requireAeLockForAutoDetection ||
+    recordingMode === 'auto-vision-ae-locked';
+
+  if (requiresAeLock && aeLockState !== 'locked') {
     throw new RecordingServiceError(
       'ae-lock/not-locked',
       `自動注湯検出付き録画にはAEロックの成立が必要ですが、現在の状態は "${aeLockState}" です。`,
     );
   }
+
+  const resolvedRecordingMode: 'auto-vision-ae-locked' | 'standard-manual' =
+    requiresAeLock && aeLockState === 'locked'
+      ? 'auto-vision-ae-locked'
+      : 'standard-manual';
 
   const startedAtEpochMs = Date.now();
   const startedAtMonotonicMs = getMonotonicTimeMs();
@@ -318,8 +370,11 @@ export function startRecordingSession({
             finishedAtEpochMs,
             measuredDurationMs,
             aeLockStateAtStart: aeLockState,
+            recordingMode: resolvedRecordingMode,
             autoPourDetectionEnabled:
-              requireAeLockForAutoDetection && aeLockState === 'locked',
+              resolvedRecordingMode === 'auto-vision-ae-locked',
+            audioRecorded,
+            audioUnavailableReason,
             storageStatus: 'temporary',
           });
           callbacks.onFinished(info);
@@ -352,6 +407,7 @@ export function startRecordingSession({
   return {
     startedAtEpochMs,
     startedAtMonotonicMs,
+    resolvedRecordingMode,
   };
 }
 

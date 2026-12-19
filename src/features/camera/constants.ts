@@ -1,6 +1,8 @@
+import { APP_THEME } from '../../shared/theme';
+
 /**
  * カメラおよびフレーム解析に関する共通定数
- * AGENTS.md §2 / ARCHITECTURE.md §5.1 に従い、録画FPSは30fps固定とする。
+ * AGENTS.md §3 / ARCHITECTURE.md §5.1 に従い、録画FPSは30fps固定とする。
  */
 
 /** 録画フレームレート（30fps固定・フォールバック禁止） */
@@ -16,10 +18,8 @@ export const PREFERRED_VIDEO_HEIGHT = 2160 as const;
 /** 録画中タイムコード表示の更新間隔（ミリ秒・30fpsフレーム表示連動用） */
 export const RECORDING_TIMER_INTERVAL_MS = 33 as const;
 
-import { APP_THEME } from '../../shared/theme';
-
 /**
- * Earth-Tone Palette + Functional Primary Colors (設計書 §13 準拠)
+ * Earth-Tone Palette + Functional Primary Colors (UIUX.md §2 準拠)
  */
 export const BREW_THEME = {
   ink: APP_THEME.black,
@@ -43,117 +43,19 @@ export const BREW_THEME = {
   acid: APP_THEME.acidLime,
 } as const;
 
-/** 露出補正（EV）の選択候補（-2.0 〜 +2.0） */
+/** 露出補正（EV）の実動作選択候補（-2.0 〜 +2.0、VisionCamera exposure へ直結） */
 export const EXPOSURE_COMPENSATION_OPTIONS = [
   -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0,
 ] as const;
 
-/** フリッカー対策シャッタースピード表記の選択候補 */
-export const SHUTTER_SPEED_OPTIONS = [
-  '1/60',
-  '1/120',
-  '1/50',
-  '1/100',
-] as const;
-export type ShutterSpeedLabel = (typeof SHUTTER_SPEED_OPTIONS)[number];
-
-/** ちらつき防止（フリッカー対策）プリセット定義 */
-export interface FlickerPresetSpec {
-  readonly shutter: ShutterSpeedLabel;
-  readonly areaGroup: 'area-a-60hz' | 'area-b-50hz';
-  readonly radioLabel: string;
-  readonly shortHzLabel: '60Hz' | '50Hz';
-  readonly hudBadgeLabel: string;
-}
-
-export const FLICKER_PRESET_OPTIONS: readonly FlickerPresetSpec[] = [
-  {
-    shutter: '1/60',
-    areaGroup: 'area-a-60hz',
-    radioLabel: '60Hz - 標準 (1/60)',
-    shortHzLabel: '60Hz',
-    hudBadgeLabel: '60Hz',
-  },
-  {
-    shutter: '1/120',
-    areaGroup: 'area-a-60hz',
-    radioLabel: '60Hz - 明るい部屋 (1/120)',
-    shortHzLabel: '60Hz',
-    hudBadgeLabel: '60Hz (1/120)',
-  },
-  {
-    shutter: '1/50',
-    areaGroup: 'area-b-50hz',
-    radioLabel: '50Hz - 標準 (1/50)',
-    shortHzLabel: '50Hz',
-    hudBadgeLabel: '50Hz',
-  },
-  {
-    shutter: '1/100',
-    areaGroup: 'area-b-50hz',
-    radioLabel: '50Hz - 明るい部屋 (1/100)',
-    shortHzLabel: '50Hz',
-    hudBadgeLabel: '50Hz (1/100)',
-  },
-] as const;
+/** デジタル/光学ズーム倍率プリセット（device.minZoom〜maxZoomにクランプ適用） */
+export const ZOOM_PRESET_OPTIONS = [1, 1.5, 2] as const;
 
 /** 撮影モード（フル工程 / ドリップのみ） */
 export type CaptureWorkflowMode = 'full-process' | 'drip-only';
 
-/** 右インスペクターの BREW SEQUENCE 3ステージ定義 */
-export interface BrewSequenceStageSpec {
-  readonly index: 0 | 1 | 2;
-  readonly stepNum: '01' | '02' | '03';
-  readonly title: string;
-  readonly sub: string;
-  readonly phaseLabel: string;
-  readonly recPhaseLabel: string;
-  readonly waterWeight: string;
-  readonly timestampSummary: string;
-  readonly progressPercent: number;
-}
-
-export const BREW_SEQUENCE_STAGES: readonly BrewSequenceStageSpec[] = [
-  {
-    index: 0,
-    stepNum: '01',
-    title: 'BLOOM (1投目)',
-    sub: 'Initial saturation\n00:00 — 00:30',
-    phaseLabel: '● 抽出 : 1投目',
-    recPhaseLabel: '● REC : 1投目',
-    waterWeight: '046.2 g',
-    timestampSummary: '1st: 00:04 / 2nd: --:-- / 3rd: --:--',
-    progressPercent: 33,
-  },
-  {
-    index: 1,
-    stepNum: '02',
-    title: 'MAIN POUR (2投目)',
-    sub: 'Controlled flow\n00:30 — 01:40',
-    phaseLabel: '● 抽出 : 2投目',
-    recPhaseLabel: '● REC : 2投目',
-    waterWeight: '157.8 g',
-    timestampSummary: '1st: 00:04 / 2nd: 00:36 / 3rd: --:--',
-    progressPercent: 66.5,
-  },
-  {
-    index: 2,
-    stepNum: '03',
-    title: 'DRAW DOWN (3投目)',
-    sub: 'Final drainage\n01:40 — 02:40',
-    phaseLabel: '● 抽出 : 3投目',
-    recPhaseLabel: '● REC : 3投目',
-    waterWeight: '238.4 g',
-    timestampSummary: '1st: 00:04 / 2nd: 00:36 / 3rd: 01:18',
-    progressPercent: 100,
-  },
-] as const;
-
-/** AUDIO MONITOR の周波数バー高さ配列（HTML準拠） */
-export const AUDIO_MONITOR_BAR_HEIGHTS: readonly number[] = [
-  10, 18, 25, 12, 32, 24, 20, 35, 16, 28, 15, 27, 33, 15, 20, 29, 10, 18, 26,
-  19, 12, 30, 17, 23, 11, 21, 15, 29, 9, 16, 20, 11,
-] as const;
+/** 撮影画面フライアウトの種類（実動作する設定のみ表示） */
+export type CameraFlyoutType = 'settings' | 'exposure' | null;
 
 /** 16:9 カメラフレームに対する正規化矩形座標（0.0 〜 1.0） */
 export interface NormalizedRect {
@@ -170,25 +72,27 @@ export interface PlacementZoneSpec {
   readonly id: PlacementZoneId;
   readonly zoneNumber: '01 /' | '02 /' | '03 /';
   readonly title: string;
+  readonly shortLabel: string;
   readonly badgeLabel: string;
   readonly description: string;
   readonly accentColor: string;
-  /** OCRクロップやTFLite推論の切り出しと共通利用する正規化座標 */
+  /** UI コーナーガイド描画・静止画右領域OCRクロップ・TFLite左/中央領域推論の単一正本座標 */
   readonly normalizedRect: NormalizedRect;
 }
 
 /**
- * 3分割配置ガイド枠の定義（01 / MILL, 02 / DRIPPER & SCALE, 03 / BEANS）
- * UI描画・静止画右領域OCRクロップ・TFLite左/中央領域推論で同一座標を参照する。
+ * 3分割配置ガイド枠の定義（01 / MILL, 02 / DRIPPER, 03 / BEANS）
+ * UIUX.md §8.1 に従い、UI 描画と OCR / TFLite クロップがこの単一定義を共有する。
  */
 export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
   {
     id: 'left-mill',
     zoneNumber: '01 /',
     title: 'MILL',
-    badgeLabel: 'TFLite',
-    description: 'ミル有無判定領域',
-    accentColor: '#e8dfd1',
+    shortLabel: 'MILL',
+    badgeLabel: 'MILL',
+    description: 'ミル配置領域',
+    accentColor: '#A89E91',
     normalizedRect: {
       x: 0.03,
       y: 0.14,
@@ -199,10 +103,11 @@ export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
   {
     id: 'center-dripper',
     zoneNumber: '02 /',
-    title: 'DRIPPER & SCALE',
-    badgeLabel: 'ROI LOCKED',
-    description: 'ペーパーのみ / 粉あり・注湯検知',
-    accentColor: '#dbfb50',
+    title: 'DRIPPER',
+    shortLabel: 'DRIPPER',
+    badgeLabel: 'DRIPPER',
+    description: 'ドリッパー・サーバー・スケール配置領域',
+    accentColor: '#6F92FF',
     normalizedRect: {
       x: 0.33,
       y: 0.14,
@@ -214,9 +119,10 @@ export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
     id: 'right-beans',
     zoneNumber: '03 /',
     title: 'BEANS',
-    badgeLabel: 'BEAN OCR',
-    description: 'REC開始時に静止画OCR抽出',
-    accentColor: '#e8dfd1',
+    shortLabel: 'BEANS',
+    badgeLabel: 'BEANS',
+    description: '豆袋配置領域',
+    accentColor: '#A89E91',
     normalizedRect: {
       x: 0.69,
       y: 0.14,
@@ -225,3 +131,21 @@ export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
     },
   },
 ] as const;
+
+/**
+ * 実選択された解像度と固定30fpsから正直なフォーマット表記を生成する（4K非対応時に"4K"と偽表示しない）。
+ */
+export function formatActualCameraFormatBadge(
+  videoWidth?: number,
+  videoHeight?: number,
+): string {
+  if (!videoWidth || !videoHeight) {
+    return `${TARGET_FPS}fps`;
+  }
+  const longEdge = Math.max(videoWidth, videoHeight);
+  const shortEdge = Math.min(videoWidth, videoHeight);
+  if (longEdge >= 3840) {
+    return `4K ${TARGET_FPS}`;
+  }
+  return `${shortEdge}p ${TARGET_FPS}`;
+}

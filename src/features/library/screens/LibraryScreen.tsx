@@ -3,6 +3,7 @@ import {
   Alert,
   GestureResponderEvent,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -10,6 +11,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Video, {
@@ -20,10 +22,18 @@ import Video, {
 } from 'react-native-video';
 import {
   BrewSession,
+  formatNullableMetric,
   resolvePlaybackTimelineState,
   summarizeFlowStats,
   updateSessionPublication,
 } from '../../../domain/brewSession';
+import {
+  buildHighlightClipSegments,
+  buildProcessChapters,
+  generateRecipeSummaryText,
+  isVideoExportSupportedOnPlatform,
+  resolveNextHighlightSeekMs,
+} from '../../../domain/brewVideoEdits';
 import {
   checkAvailableStorage,
   MIN_FREE_STORAGE_BYTES_FOR_EXPORT,
@@ -51,6 +61,7 @@ export interface LibraryScreenProps {
   sessions: readonly BrewSession[];
   initialSelectedSessionId?: string | null;
   initialSubMode?: LibrarySubMode;
+  onSubModeChange?: (subMode: LibrarySubMode) => void;
   onUpdateSession: (updated: BrewSession) => Promise<void>;
   onDeleteSession?: (sessionId: string) => Promise<void>;
 }
@@ -108,15 +119,26 @@ export function LibraryScreen({
   sessions,
   initialSelectedSessionId,
   initialSubMode = 'media',
+  onSubModeChange,
   onUpdateSession,
   onDeleteSession,
 }: LibraryScreenProps): React.JSX.Element {
+  const { width, height } = useWindowDimensions();
+  const isPortrait = height > width;
   const videoRef = useRef<VideoRef>(null);
-  const [subMode, setSubMode] = useState<LibrarySubMode>(initialSubMode);
+  const [subMode, setSubModeState] = useState<LibrarySubMode>(initialSubMode);
+  const setSubMode = useCallback(
+    (next: LibrarySubMode) => {
+      setSubModeState(next);
+      onSubModeChange?.(next);
+    },
+    [onSubModeChange],
+  );
   const [selectedId, setSelectedId] = useState<string | null>(
     initialSelectedSessionId ?? sessions[0]?.sessionId ?? null,
   );
   const [showOverlay, setShowOverlay] = useState<boolean>(true);
+  const [highlightOnlyMode, setHighlightOnlyMode] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackMs, setPlaybackMs] = useState<number>(0);
   const [loadedDurationMs, setLoadedDurationMs] = useState<number | null>(null);
@@ -124,11 +146,17 @@ export function LibraryScreen({
   const [videoError, setVideoError] = useState<string | null>(null);
   const [exportState, setExportState] = useState<VideoExportState>('idle');
   const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const initialSeekAppliedForSessionRef = useRef<string | null>(null);
 
-  // 非破壊メモ編集用ローカルステート
+  // 非破壊メモ・レーティング編集用ローカルステート
   const [tastingDraft, setTastingDraft] = useState<string>('');
   const [brewNotesDraft, setBrewNotesDraft] = useState<string>('');
+  const [ratingDraft, setRatingDraft] = useState<number | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+
+  const exportSupportedOnPlatform = isVideoExportSupportedOnPlatform(
+    Platform.OS,
+  );
 
   useEffect(() => {
     if (initialSelectedSessionId) {
@@ -151,22 +179,48 @@ export function LibraryScreen({
   );
   const canRenderNativeVideo = playableUri !== null && videoError === null;
 
+  const initialBrewOffsetRef = useRef<number>(0);
+  initialBrewOffsetRef.current = selectedSession?.timing.brewStartOffsetMs ?? 0;
+
+  // 再生状態・シーク位置はセッション切替時のみ初期化（メモ・レシピ保存で再生位置がリセットされないよう分離）
   useEffect(() => {
     setIsPlaying(false);
     setVideoError(null);
     setLoadedDurationMs(null);
     setExportState('idle');
     setExportMessage(null);
-    setPlaybackMs(selectedSession?.timing.brewStartOffsetMs ?? 0);
+    setHighlightOnlyMode(false);
+    setPlaybackMs(initialBrewOffsetRef.current);
+    initialSeekAppliedForSessionRef.current = null;
+    setSaveNotice(null);
+  }, [selectedSession?.sessionId]);
+
+  // メモ・レーティング入力の下書き同期（再生位置には一切干渉しない）
+  useEffect(() => {
     setTastingDraft(selectedSession?.memo.tastingNotes ?? '');
     setBrewNotesDraft(selectedSession?.memo.brewNotes ?? '');
-    setSaveNotice(null);
+    setRatingDraft(selectedSession?.memo.rating ?? null);
   }, [
     selectedSession?.sessionId,
-    selectedSession?.timing.brewStartOffsetMs,
     selectedSession?.memo.tastingNotes,
     selectedSession?.memo.brewNotes,
+    selectedSession?.memo.rating,
   ]);
+
+  const processChapters = useMemo(
+    () => (selectedSession ? buildProcessChapters(selectedSession) : []),
+    [selectedSession],
+  );
+
+  const highlightSegments = useMemo(
+    () => (selectedSession ? buildHighlightClipSegments(selectedSession) : []),
+    [selectedSession],
+  );
+
+  const autoRecipeSummary = useMemo(
+    () => (selectedSession ? generateRecipeSummaryText(selectedSession) : ''),
+    [selectedSession],
+  );
 
   // 原本動画ファイルが無い（または読み込み失敗時の）フォールバック用タイムライン進行
   useEffect(() => {
@@ -180,6 +234,12 @@ export function LibraryScreen({
     const id = setInterval(() => {
       setPlaybackMs(prev => {
         const next = prev + 250;
+        if (highlightOnlyMode) {
+          const skipTo = resolveNextHighlightSeekMs(next, highlightSegments);
+          if (skipTo !== null && skipTo < maxMs) {
+            return skipTo;
+          }
+        }
         if (next >= maxMs) {
           setIsPlaying(false);
           return maxMs;
@@ -188,20 +248,56 @@ export function LibraryScreen({
       });
     }, 250);
     return () => clearInterval(id);
-  }, [isPlaying, selectedSession, canRenderNativeVideo, loadedDurationMs]);
+  }, [
+    isPlaying,
+    selectedSession,
+    canRenderNativeVideo,
+    loadedDurationMs,
+    highlightOnlyMode,
+    highlightSegments,
+  ]);
 
-  const handleVideoLoad = useCallback((data: OnLoadData) => {
-    if (Number.isFinite(data.duration) && data.duration > 0) {
-      setLoadedDurationMs(Math.round(data.duration * 1000));
-    }
-    setVideoError(null);
-  }, []);
+  const handleVideoLoad = useCallback(
+    (data: OnLoadData) => {
+      if (Number.isFinite(data.duration) && data.duration > 0) {
+        setLoadedDurationMs(Math.round(data.duration * 1000));
+      }
+      setVideoError(null);
+      if (
+        selectedSession &&
+        initialSeekAppliedForSessionRef.current !== selectedSession.sessionId
+      ) {
+        initialSeekAppliedForSessionRef.current = selectedSession.sessionId;
+        const targetMs = selectedSession.timing.brewStartOffsetMs;
+        if (targetMs > 0 && videoRef.current) {
+          videoRef.current.seek(targetMs / 1000);
+          setPlaybackMs(targetMs);
+        }
+      }
+    },
+    [selectedSession],
+  );
 
-  const handleVideoProgress = useCallback((data: OnProgressData) => {
-    if (Number.isFinite(data.currentTime) && data.currentTime >= 0) {
-      setPlaybackMs(Math.round(data.currentTime * 1000));
-    }
-  }, []);
+  const handleVideoProgress = useCallback(
+    (data: OnProgressData) => {
+      if (Number.isFinite(data.currentTime) && data.currentTime >= 0) {
+        const currentMs = Math.round(data.currentTime * 1000);
+        if (highlightOnlyMode) {
+          const skipTo = resolveNextHighlightSeekMs(
+            currentMs,
+            highlightSegments,
+          );
+          if (skipTo !== null && videoRef.current) {
+            videoRef.current.seek(skipTo / 1000);
+            setPlaybackMs(skipTo);
+            return;
+          }
+        }
+        setPlaybackMs(currentMs);
+      }
+    },
+    [highlightOnlyMode, highlightSegments],
+  );
 
   const handleVideoError = useCallback((err: OnVideoErrorData) => {
     const detail =
@@ -319,7 +415,7 @@ export function LibraryScreen({
       await Share.share({
         title: selectedSession.beans.displaySummary,
         url: selectedSession.video.exportedPath,
-        message: `${selectedSession.beans.displaySummary} (${selectedSession.recipe.doseGrams}g / ${selectedSession.recipe.totalWaterGrams.toFixed(0)}g) — COFFEE VIDEO MEMO`,
+        message: `${selectedSession.beans.displaySummary} (${formatNullableMetric(selectedSession.recipe.doseGrams, 'g', 0)} / ${formatNullableMetric(selectedSession.recipe.totalWaterGrams, 'g', 0)}) — COFFEE VIDEO MEMO`,
       });
     } catch (err) {
       const msg =
@@ -385,6 +481,7 @@ export function LibraryScreen({
         ...selectedSession.memo,
         tastingNotes: tastingDraft,
         brewNotes: brewNotesDraft,
+        rating: ratingDraft,
       },
     };
     await onUpdateSession(updated);
@@ -462,14 +559,25 @@ export function LibraryScreen({
         </View>
       </View>
 
-      <View style={styles.workspace}>
-        <GlobalNavRail
-          activeTab={activeNavTab}
-          onSelectTab={onSelectNavTab}
-        />
+      <View
+        style={[
+          styles.workspace,
+          isPortrait && styles.workspacePortrait,
+        ]}>
+        {!isPortrait ? (
+          <GlobalNavRail
+            activeTab={activeNavTab}
+            onSelectTab={onSelectNavTab}
+            layout="rail"
+          />
+        ) : null}
 
-        {/* Left Session List */}
-        <View style={styles.listPane}>
+        {/* Left / Top Session List */}
+        <View
+          style={[
+            styles.listPane,
+            isPortrait && styles.listPanePortrait,
+          ]}>
           <Text style={styles.paneLabel}>BREW SESSIONS (LOCAL JSON)</Text>
           {sessions.length === 0 ? (
             <View style={styles.emptyListBox}>
@@ -528,8 +636,12 @@ export function LibraryScreen({
                     </Text>
                     <Text style={styles.sessionMeta} numberOfLines={1}>
                       {formatSec(session.timing.brewDurationMs)} /{' '}
-                      {session.recipe.totalWaterGrams.toFixed(0)}g /{' '}
-                      {session.pourEvents.length}投
+                      {formatNullableMetric(
+                        session.recipe.totalWaterGrams,
+                        'g',
+                        0,
+                      )}{' '}
+                      / {session.pourEvents.length}投
                     </Text>
                   </TouchableOpacity>
                 );
@@ -639,18 +751,44 @@ export function LibraryScreen({
 
                   <TouchableOpacity
                     accessibilityRole="button"
-                    disabled={exportState === 'rendering'}
+                    accessibilityLabel="ハイライト再生切替"
                     style={[
-                      styles.exportBtn,
-                      exportState === 'rendering' && styles.exportBtnDisabled,
+                      styles.toggleOverlayBtn,
+                      highlightOnlyMode && styles.toggleOverlayBtnOn,
                     ]}
-                    onPress={handleExportComposedVideo}>
-                    <Text style={styles.exportBtnText}>
-                      {exportState === 'rendering'
-                        ? '書き出し中...'
-                        : 'EXPORT MP4'}
+                    onPress={() => setHighlightOnlyMode(prev => !prev)}>
+                    <Text
+                      style={[
+                        styles.toggleOverlayText,
+                        highlightOnlyMode && styles.toggleOverlayTextOn,
+                      ]}>
+                      ハイライト {highlightOnlyMode ? 'ON' : 'OFF'}
                     </Text>
                   </TouchableOpacity>
+
+                  {exportSupportedOnPlatform ? (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="オーバーレイ付き動画を書き出す"
+                      disabled={exportState === 'rendering'}
+                      style={[
+                        styles.exportBtn,
+                        exportState === 'rendering' && styles.exportBtnDisabled,
+                      ]}
+                      onPress={handleExportComposedVideo}>
+                      <Text style={styles.exportBtnText}>
+                        {exportState === 'rendering'
+                          ? '書き出し中...'
+                          : 'EXPORT MP4'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={styles.exportUnsupportedBadge}>
+                      <Text style={styles.exportUnsupportedText}>
+                        書き出し未対応 (Android)
+                      </Text>
+                    </View>
+                  )}
 
                   {selectedSession.video.exportedPath ? (
                     <>
@@ -727,30 +865,35 @@ export function LibraryScreen({
                   </Text>
                 ) : null}
 
-                {/* Pour Phase Seek Chips */}
+                {/* 24種工程チャプタージャンプ（グラインド・リンス・蒸らし・N投・浸漬・落ち切り） */}
                 <View style={styles.pourSeekRow}>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="動画先頭へ移動"
                     style={styles.seekChip}
                     onPress={() => handleSeekToMs(0)}>
                     <Text style={styles.seekChipText}>t=0 開始</Text>
                   </TouchableOpacity>
-                  {selectedSession.pourEvents.map(ev => {
+                  {processChapters.map(ch => {
                     const active =
-                      timelineState.activePourIndex === ev.pourIndex;
+                      playbackMs >= ch.startMs &&
+                      playbackMs <= (ch.endMs ?? ch.startMs + 3000);
                     return (
                       <TouchableOpacity
-                        key={ev.pourIndex}
+                        key={ch.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ch.label} へジャンプ`}
                         style={[
                           styles.seekChip,
                           active && styles.seekChipActive,
                         ]}
-                        onPress={() => handleSeekToMs(ev.startMs)}>
+                        onPress={() => handleSeekToMs(ch.startMs)}>
                         <Text
                           style={[
                             styles.seekChipText,
                             active && styles.seekChipTextActive,
                           ]}>
-                          {ev.label} ({formatSec(ev.startMs)})
+                          {ch.label} ({formatSec(ch.startMs)})
                         </Text>
                       </TouchableOpacity>
                     );
@@ -760,6 +903,7 @@ export function LibraryScreen({
                 <BrewCurveChart
                   session={selectedSession}
                   highlightTimeMs={playbackMs}
+                  durationMsOverride={loadedDurationMs}
                 />
               </View>
             </View>
@@ -813,13 +957,27 @@ export function LibraryScreen({
                 <View style={styles.statBox}>
                   <Text style={styles.statKey}>RECIPE</Text>
                   <Text style={styles.statVal}>
-                    {selectedSession.recipe.doseGrams}g /{' '}
-                    {selectedSession.recipe.totalWaterGrams.toFixed(0)}g (
-                    {selectedSession.recipe.ratioLabel})
+                    {formatNullableMetric(
+                      selectedSession.recipe.doseGrams,
+                      'g',
+                      0,
+                    )}{' '}
+                    /{' '}
+                    {formatNullableMetric(
+                      selectedSession.recipe.totalWaterGrams,
+                      'g',
+                      0,
+                    )}{' '}
+                    ({selectedSession.recipe.ratioLabel})
                   </Text>
                   <Text style={styles.statSub}>
-                    湯温 {selectedSession.recipe.waterTempC}℃ • 抽出時間{' '}
-                    {formatSec(selectedSession.timing.brewDurationMs)}
+                    湯温{' '}
+                    {formatNullableMetric(
+                      selectedSession.recipe.waterTempC,
+                      '℃',
+                      0,
+                    )}{' '}
+                    • 抽出時間 {formatSec(selectedSession.timing.brewDurationMs)}
                   </Text>
                 </View>
 
@@ -870,7 +1028,17 @@ export function LibraryScreen({
                 )}
               </View>
 
-              {/* Non-destructive Memo Editor & Publication */}
+              {/* 自動生成レシピ要約（実測・確定値のみ使用、未取得値は -- 表記） */}
+              <View style={styles.sectionBox}>
+                <Text style={styles.sectionTitle}>
+                  RECIPE SUMMARY（自動要約・非破壊）
+                </Text>
+                <Text style={styles.recipeSummaryText}>
+                  {autoRecipeSummary}
+                </Text>
+              </View>
+
+              {/* Non-destructive Memo Editor, 1-5 Rating & Publication */}
               <View style={styles.sectionBox}>
                 <View style={styles.sectionHeaderRow}>
                   <Text style={styles.sectionTitle}>
@@ -889,6 +1057,37 @@ export function LibraryScreen({
                         : '公開設定: PRIVATE (ローカルのみ)'}
                     </Text>
                   </TouchableOpacity>
+                </View>
+
+                <View style={styles.ratingRow}>
+                  <Text style={styles.ratingLabel}>評価:</Text>
+                  {[1, 2, 3, 4, 5].map(star => {
+                    const active = (ratingDraft ?? 0) >= star;
+                    return (
+                      <TouchableOpacity
+                        key={star}
+                        accessibilityRole="button"
+                        accessibilityLabel={`評価 ${star} 星`}
+                        style={[
+                          styles.starBtn,
+                          active && styles.starBtnActive,
+                        ]}
+                        onPress={() =>
+                          setRatingDraft(prev => (prev === star ? null : star))
+                        }>
+                        <Text
+                          style={[
+                            styles.starText,
+                            active && styles.starTextActive,
+                          ]}>
+                          ★
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <Text style={styles.ratingValue}>
+                    {ratingDraft !== null ? `${ratingDraft} / 5` : '未評価'}
+                  </Text>
                 </View>
 
                 <TextInput
@@ -920,6 +1119,14 @@ export function LibraryScreen({
             </ScrollView>
           )}
         </View>
+
+        {isPortrait ? (
+          <GlobalNavRail
+            activeTab={activeNavTab}
+            onSelectTab={onSelectNavTab}
+            layout="bottom-bar"
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -995,12 +1202,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     minHeight: 0,
   },
+  workspacePortrait: {
+    flexDirection: 'column',
+  },
   listPane: {
     width: 224,
     backgroundColor: APP_THEME.surface1,
     borderRightWidth: 1,
     borderRightColor: APP_THEME.edge,
     padding: 10,
+  },
+  listPanePortrait: {
+    width: '100%',
+    maxHeight: 160,
+    borderRightWidth: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: APP_THEME.edge,
   },
   paneLabel: {
     color: APP_THEME.textMuted,
@@ -1493,5 +1710,66 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 8.5,
     fontWeight: '800',
+  },
+  exportUnsupportedBadge: {
+    backgroundColor: APP_THEME.surface0,
+    borderWidth: 1,
+    borderColor: APP_THEME.edge,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 4,
+  },
+  exportUnsupportedText: {
+    color: APP_THEME.textMuted,
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  recipeSummaryText: {
+    color: APP_THEME.ivory,
+    fontSize: 10.5,
+    lineHeight: 16,
+    fontFamily: 'Courier',
+    backgroundColor: APP_THEME.surface0,
+    borderWidth: 1,
+    borderColor: APP_THEME.edge,
+    borderRadius: 4,
+    padding: 8,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  ratingLabel: {
+    color: APP_THEME.textMuted,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  starBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: APP_THEME.edge,
+    backgroundColor: APP_THEME.surface0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starBtnActive: {
+    borderColor: APP_THEME.acidLime,
+    backgroundColor: 'rgba(198, 243, 74, 0.16)',
+  },
+  starText: {
+    color: APP_THEME.textMuted,
+    fontSize: 13,
+  },
+  starTextActive: {
+    color: APP_THEME.acidLime,
+  },
+  ratingValue: {
+    color: APP_THEME.beige,
+    fontSize: 10,
+    fontWeight: '700',
+    marginLeft: 4,
   },
 });

@@ -7,15 +7,35 @@
  * - ReactやBLEライブラリに一切依存しない純粋関数として実装し、単体テストで全境界を検証する。
  */
 
-export type PourPhase = 'idle' | 'bloom' | 'pouring' | 'paused' | 'finished';
+import type {
+  VideoSyncedDataGap,
+  WeighingPurpose,
+} from './timemoreScaleProtocol';
+
+export type PourPhase =
+  | 'idle'
+  | 'rinse'
+  | 'bloom'
+  | 'pouring'
+  | 'immersion'
+  | 'paused'
+  | 'drawdown'
+  | 'finished';
 
 export type PourEventType =
+  | 'rinse-start'
+  | 'rinse-end'
+  | 'rinse-discard'
   | 'brew-start'
   | 'bloom-start'
   | 'pour-start'
   | 'pour-end'
   | 'pause-start'
   | 'pause-end'
+  | 'immersion-start'
+  | 'release-valve'
+  | 'drawdown-end'
+  | 'remove-dripper'
   | 'brew-end'
   | 'tare';
 
@@ -28,26 +48,53 @@ export interface PourMachineSample {
   readonly flowRateGramsPerSec: number;
   /** 風袋引き完了フレームか */
   readonly isTare?: boolean;
+  /** スケール報告の重量安定フラグ */
+  readonly isStable?: boolean | null;
+  /** 計量用途（指定時はリンス水・豆計量などを抽出注湯から分離） */
+  readonly weighingPurpose?: WeighingPurpose;
+  /** リンス工程コンテキスト中か */
+  readonly isRinseContext?: boolean;
+  /** 浸漬型ドリッパーの弁状態（closed=浸漬中, open=開放） */
+  readonly valveState?: 'open' | 'closed' | null;
+  /** ドリッパーが取り外されたか（抽出終了の確定シグナル） */
+  readonly dripperRemoved?: boolean;
 }
 
 export interface PourEventRecord {
   readonly type: PourEventType;
   /** 録画開始基準の相対時刻 (ms) */
   readonly elapsedMs: number;
-  /** 対象投数 (1始まり。tareなど投数非依存イベントは null) */
+  /** 対象投数 (1始まり。tare・rinseなど抽出投数非依存イベントは null) */
   readonly pourIndex: number | null;
   /** イベント時点の重量 (g) */
   readonly weightGrams: number;
+  /** 必要に応じた補足重量差分（例: Tare直前重量・リンス量） */
+  readonly deltaWeightGrams?: number | null;
 }
 
 export interface PourIntervalRecord {
-  /** 投数 (1 = 1投目/蒸らし, 2 = 2投目, 3 = 3投目...) */
+  /** 投数 (1 = 1投目/蒸らし, 2 = 2投目, 3 = 3投目... 上限なし) */
   readonly pourIndex: number;
   readonly startMs: number;
   readonly endMs: number | null;
   readonly startWeightGrams: number;
   readonly endWeightGrams: number | null;
   readonly pouredGrams: number;
+}
+
+export interface RinseIntervalRecord {
+  readonly startMs: number;
+  readonly endMs: number | null;
+  readonly startWeightGrams: number;
+  readonly endWeightGrams: number | null;
+  readonly rinsedGrams: number;
+}
+
+export interface ImmersionIntervalRecord {
+  readonly startMs: number;
+  readonly endMs: number | null;
+  readonly weightAtStartGrams: number;
+  readonly weightAtReleaseGrams: number | null;
 }
 
 export interface PourStateMachineConfig {
@@ -61,6 +108,8 @@ export interface PourStateMachineConfig {
   readonly minPauseConfirmMs: number;
   /** 欠落サンプルとみなす最大許容ギャップ (ms) */
   readonly maxSampleGapMs: number;
+  /** ドリッパー取り外し検知の急激な重量減少 (g) */
+  readonly dripperRemovalDropGrams?: number;
 }
 
 export const DEFAULT_POUR_STATE_MACHINE_CONFIG: PourStateMachineConfig = {
@@ -69,20 +118,27 @@ export const DEFAULT_POUR_STATE_MACHINE_CONFIG: PourStateMachineConfig = {
   minPourConfirmMs: 300,
   minPauseConfirmMs: 600,
   maxSampleGapMs: 4000,
+  dripperRemovalDropGrams: 40,
 };
 
 export interface PourStateMachineState {
   readonly phase: PourPhase;
   readonly currentPourIndex: number;
   readonly brewStartOffsetMs: number | null;
+  /** 抽出終了確定時刻（ドリッパー取外し・落ち切り完了）。未確定なら null */
+  readonly brewEndOffsetMs: number | null;
   readonly lastTimestampMs: number | null;
   readonly lastWeightGrams: number;
   readonly pendingPourStartMs: number | null;
   readonly pendingPourStartWeight: number | null;
   readonly pendingPauseStartMs: number | null;
   readonly pendingPauseStartWeight: number | null;
+  readonly lastValveState: 'open' | 'closed' | null;
   readonly events: readonly PourEventRecord[];
   readonly pours: readonly PourIntervalRecord[];
+  readonly rinsePours: readonly RinseIntervalRecord[];
+  readonly immersions: readonly ImmersionIntervalRecord[];
+  readonly dataGaps: readonly VideoSyncedDataGap[];
   readonly ignoredOutOfOrderCount: number;
   readonly gapDetectedCount: number;
 }
@@ -92,14 +148,19 @@ export function createInitialPourStateMachineState(): PourStateMachineState {
     phase: 'idle',
     currentPourIndex: 0,
     brewStartOffsetMs: null,
+    brewEndOffsetMs: null,
     lastTimestampMs: null,
     lastWeightGrams: 0,
     pendingPourStartMs: null,
     pendingPourStartWeight: null,
     pendingPauseStartMs: null,
     pendingPauseStartWeight: null,
+    lastValveState: null,
     events: [],
     pours: [],
+    rinsePours: [],
+    immersions: [],
+    dataGaps: [],
     ignoredOutOfOrderCount: 0,
     gapDetectedCount: 0,
   };
@@ -157,6 +218,87 @@ function updateOpenPourProgress(
   return updated;
 }
 
+function closeOpenRinse(
+  rinsePours: readonly RinseIntervalRecord[],
+  endMs: number,
+  endWeightGrams: number,
+): readonly RinseIntervalRecord[] {
+  if (rinsePours.length === 0) {
+    return rinsePours;
+  }
+  const lastIdx = rinsePours.length - 1;
+  const last = rinsePours[lastIdx];
+  if (!last || last.endMs !== null) {
+    return rinsePours;
+  }
+  const rinsed = Math.max(0, round1(endWeightGrams - last.startWeightGrams));
+  const updated = [...rinsePours];
+  updated[lastIdx] = {
+    ...last,
+    endMs,
+    endWeightGrams: round1(endWeightGrams),
+    rinsedGrams: rinsed,
+  };
+  return updated;
+}
+
+function updateOpenRinseProgress(
+  rinsePours: readonly RinseIntervalRecord[],
+  currentWeightGrams: number,
+): readonly RinseIntervalRecord[] {
+  if (rinsePours.length === 0) {
+    return rinsePours;
+  }
+  const lastIdx = rinsePours.length - 1;
+  const last = rinsePours[lastIdx];
+  if (!last || last.endMs !== null) {
+    return rinsePours;
+  }
+  const rinsed = Math.max(0, round1(currentWeightGrams - last.startWeightGrams));
+  if (rinsed === last.rinsedGrams) {
+    return rinsePours;
+  }
+  const updated = [...rinsePours];
+  updated[lastIdx] = {
+    ...last,
+    rinsedGrams: rinsed,
+  };
+  return updated;
+}
+
+function closeOpenImmersion(
+  immersions: readonly ImmersionIntervalRecord[],
+  endMs: number,
+  weightAtReleaseGrams: number,
+): readonly ImmersionIntervalRecord[] {
+  if (immersions.length === 0) {
+    return immersions;
+  }
+  const lastIdx = immersions.length - 1;
+  const last = immersions[lastIdx];
+  if (!last || last.endMs !== null) {
+    return immersions;
+  }
+  const updated = [...immersions];
+  updated[lastIdx] = {
+    ...last,
+    endMs,
+    weightAtReleaseGrams: round1(weightAtReleaseGrams),
+  };
+  return updated;
+}
+
+/**
+ * 確定した抽出用注湯区間のみから総抽出湯量 (g) を算出する。
+ * リンス水・Tare前重量・器具重量は一切含めない。
+ */
+export function sumBrewPourWaterGrams(
+  pours: readonly PourIntervalRecord[],
+): number {
+  const sum = pours.reduce((acc, p) => acc + Math.max(0, p.pouredGrams), 0);
+  return round1(sum);
+}
+
 /**
  * 1サンプルを投入して次の状態とイベント履歴を返す純粋関数
  */
@@ -199,28 +341,58 @@ export function stepPourStateMachine(
 
   let state: PourStateMachineState = prev;
 
-  // 風袋引きイベント処理
+  // 風袋引きイベント処理（開いている注湯・リンス区間を Tare 直前重量で安全に閉じてから 0g へリセット）
   if (sample.isTare) {
-    const events = [
-      ...state.events,
-      {
-        type: 'tare' as const,
+    const preTareWeight = state.lastWeightGrams;
+    let nextPours = state.pours;
+    let nextRinsePours = state.rinsePours;
+    let nextPhase = state.phase;
+    const nextEvents: PourEventRecord[] = [...state.events];
+
+    if (state.phase === 'bloom' || state.phase === 'pouring') {
+      nextPours = closeOpenPour(nextPours, ts, preTareWeight);
+      nextEvents.push({
+        type: 'pour-end',
+        elapsedMs: ts,
+        pourIndex: state.currentPourIndex,
+        weightGrams: preTareWeight,
+      });
+      nextPhase = 'paused';
+    } else if (state.phase === 'rinse') {
+      nextRinsePours = closeOpenRinse(nextRinsePours, ts, preTareWeight);
+      nextEvents.push({
+        type: 'rinse-end',
         elapsedMs: ts,
         pourIndex: null,
-        weightGrams: 0,
-      },
-    ];
+        weightGrams: preTareWeight,
+      });
+      nextPhase = state.currentPourIndex > 0 ? 'paused' : 'idle';
+    }
+
+    nextEvents.push({
+      type: 'tare',
+      elapsedMs: ts,
+      pourIndex: null,
+      weightGrams: 0,
+      deltaWeightGrams: preTareWeight,
+    });
+
     return {
       ...state,
+      phase: nextPhase,
       lastTimestampMs: ts,
       lastWeightGrams: 0,
       pendingPourStartMs: null,
       pendingPourStartWeight: null,
-      events,
+      pendingPauseStartMs: null,
+      pendingPauseStartWeight: null,
+      pours: nextPours,
+      rinsePours: nextRinsePours,
+      events: nextEvents,
     };
   }
 
-  // 長時間のサンプル欠落を検出した場合、開いていた注湯は直前の最終正常時刻で安全に閉じる
+  // 長時間のサンプル欠落を検出した場合、開いていた注湯を直前正常時刻で閉じ、欠損区間を記録する
   if (
     state.lastTimestampMs !== null &&
     ts - state.lastTimestampMs > config.maxSampleGapMs
@@ -228,7 +400,8 @@ export function stepPourStateMachine(
     const gapTime = state.lastTimestampMs;
     const gapWeight = state.lastWeightGrams;
     let nextPours = state.pours;
-    let nextEvents = [...state.events];
+    let nextRinsePours = state.rinsePours;
+    const nextEvents = [...state.events];
     let nextPhase = state.phase;
 
     if (state.phase === 'bloom' || state.phase === 'pouring') {
@@ -248,13 +421,31 @@ export function stepPourStateMachine(
         },
       );
       nextPhase = 'paused';
+    } else if (state.phase === 'rinse') {
+      nextRinsePours = closeOpenRinse(nextRinsePours, gapTime, gapWeight);
+      nextEvents.push({
+        type: 'rinse-end',
+        elapsedMs: gapTime,
+        pourIndex: null,
+        weightGrams: gapWeight,
+      });
+      nextPhase = state.currentPourIndex > 0 ? 'paused' : 'idle';
     }
 
     state = {
       ...state,
       phase: nextPhase,
       pours: nextPours,
+      rinsePours: nextRinsePours,
       events: nextEvents,
+      dataGaps: [
+        ...state.dataGaps,
+        {
+          startMs: gapTime,
+          endMs: ts,
+          reason: 'packet_timeout',
+        },
+      ],
       pendingPourStartMs: null,
       pendingPourStartWeight: null,
       pendingPauseStartMs: null,
@@ -263,8 +454,300 @@ export function stepPourStateMachine(
     };
   }
 
-  // IDLE または PAUSED からの注湯開始判定
-  if (state.phase === 'idle' || state.phase === 'paused') {
+  // ドリッパー取り外し検知（明示フラグまたは抽出後の大きな重量減少）→ 抽出終了時刻を確定し、以降の映像を抽出時間へ含めない
+  const removalDrop = config.dripperRemovalDropGrams ?? 40;
+  const inferredRemoval =
+    state.currentPourIndex > 0 &&
+    state.phase !== 'bloom' &&
+    state.phase !== 'pouring' &&
+    state.lastWeightGrams - weight >= removalDrop &&
+    sample.weighingPurpose !== 'rinse_water';
+
+  if (
+    state.currentPourIndex > 0 &&
+    state.brewEndOffsetMs === null &&
+    (sample.dripperRemoved === true || inferredRemoval)
+  ) {
+    const closedPours = closeOpenPour(state.pours, ts, state.lastWeightGrams);
+    const closedImmersions = closeOpenImmersion(
+      state.immersions,
+      ts,
+      state.lastWeightGrams,
+    );
+    const nextEvents: PourEventRecord[] = [
+      ...state.events,
+      {
+        type: 'remove-dripper',
+        elapsedMs: ts,
+        pourIndex: state.currentPourIndex,
+        weightGrams: weight,
+        deltaWeightGrams: round1(weight - state.lastWeightGrams),
+      },
+      {
+        type: 'brew-end',
+        elapsedMs: ts,
+        pourIndex: state.currentPourIndex,
+        weightGrams: state.lastWeightGrams,
+      },
+    ];
+    return {
+      ...state,
+      phase: 'drawdown',
+      brewEndOffsetMs: ts,
+      lastTimestampMs: ts,
+      lastWeightGrams: weight,
+      pours: closedPours,
+      immersions: closedImmersions,
+      events: nextEvents,
+      pendingPourStartMs: null,
+      pendingPourStartWeight: null,
+      pendingPauseStartMs: null,
+      pendingPauseStartWeight: null,
+    };
+  }
+
+  // 浸漬型ドリッパーの弁状態変化（closed -> immersion 開始、closed -> open で release-valve）
+  if (sample.valveState === 'closed' && state.lastValveState !== 'closed') {
+    const nextImmersions: ImmersionIntervalRecord[] = [
+      ...state.immersions,
+      {
+        startMs: ts,
+        endMs: null,
+        weightAtStartGrams: weight,
+        weightAtReleaseGrams: null,
+      },
+    ];
+    state = {
+      ...state,
+      lastValveState: 'closed',
+      immersions: nextImmersions,
+      events: [
+        ...state.events,
+        {
+          type: 'immersion-start',
+          elapsedMs: ts,
+          pourIndex: state.currentPourIndex > 0 ? state.currentPourIndex : null,
+          weightGrams: weight,
+        },
+      ],
+    };
+  } else if (sample.valveState === 'open' && state.lastValveState === 'closed') {
+    const closedImmersions = closeOpenImmersion(state.immersions, ts, weight);
+    state = {
+      ...state,
+      lastValveState: 'open',
+      phase: state.phase === 'immersion' ? 'paused' : state.phase,
+      immersions: closedImmersions,
+      events: [
+        ...state.events,
+        {
+          type: 'release-valve',
+          elapsedMs: ts,
+          pourIndex: state.currentPourIndex > 0 ? state.currentPourIndex : null,
+          weightGrams: weight,
+        },
+      ],
+    };
+  }
+
+  // 抽出終了確定後のサンプル（落ち切り後の映像）は重量のみ追跡し、新規注湯として扱わない
+  if (state.brewEndOffsetMs !== null) {
+    return {
+      ...state,
+      lastTimestampMs: ts,
+      lastWeightGrams: weight,
+    };
+  }
+
+  // 豆・粉・器具・抽出液の計量用途では抽出注湯として誤判定しない
+  if (
+    sample.weighingPurpose === 'beans' ||
+    sample.weighingPurpose === 'grounds' ||
+    sample.weighingPurpose === 'equipment' ||
+    sample.weighingPurpose === 'beverage'
+  ) {
+    return {
+      ...state,
+      lastTimestampMs: ts,
+      lastWeightGrams: weight,
+      pendingPourStartMs: null,
+      pendingPourStartWeight: null,
+    };
+  }
+
+  // リンス水コンテキスト処理（総抽出湯量・投数カウントから完全に分離）
+  const isRinse =
+    sample.isRinseContext === true || sample.weighingPurpose === 'rinse_water';
+
+  if (isRinse) {
+    // リンス水の廃棄検知（急な重量減少）
+    if (state.lastWeightGrams - weight >= 15) {
+      const closedRinse = closeOpenRinse(
+        state.rinsePours,
+        ts,
+        state.lastWeightGrams,
+      );
+      const nextEvents: PourEventRecord[] = [...state.events];
+      if (state.phase === 'rinse') {
+        nextEvents.push({
+          type: 'rinse-end',
+          elapsedMs: ts,
+          pourIndex: null,
+          weightGrams: state.lastWeightGrams,
+        });
+      }
+      nextEvents.push({
+        type: 'rinse-discard',
+        elapsedMs: ts,
+        pourIndex: null,
+        weightGrams: weight,
+        deltaWeightGrams: round1(weight - state.lastWeightGrams),
+      });
+      return {
+        ...state,
+        phase: state.currentPourIndex > 0 ? 'paused' : 'idle',
+        lastTimestampMs: ts,
+        lastWeightGrams: weight,
+        rinsePours: closedRinse,
+        events: nextEvents,
+        pendingPourStartMs: null,
+        pendingPourStartWeight: null,
+        pendingPauseStartMs: null,
+        pendingPauseStartWeight: null,
+      };
+    }
+
+    if (state.phase === 'rinse') {
+      const progressedRinse = updateOpenRinseProgress(state.rinsePours, weight);
+      if (flow <= config.pourStopFlowRate) {
+        const pauseCandidateMs = state.pendingPauseStartMs ?? ts;
+        const pauseCandidateWeight = state.pendingPauseStartWeight ?? weight;
+        if (ts - pauseCandidateMs >= config.minPauseConfirmMs) {
+          const closedRinse = closeOpenRinse(
+            progressedRinse,
+            pauseCandidateMs,
+            pauseCandidateWeight,
+          );
+          return {
+            ...state,
+            phase: state.currentPourIndex > 0 ? 'paused' : 'idle',
+            lastTimestampMs: ts,
+            lastWeightGrams: weight,
+            rinsePours: closedRinse,
+            events: [
+              ...state.events,
+              {
+                type: 'rinse-end',
+                elapsedMs: pauseCandidateMs,
+                pourIndex: null,
+                weightGrams: pauseCandidateWeight,
+              },
+            ],
+            pendingPauseStartMs: null,
+            pendingPauseStartWeight: null,
+          };
+        }
+        return {
+          ...state,
+          lastTimestampMs: ts,
+          lastWeightGrams: weight,
+          rinsePours: progressedRinse,
+          pendingPauseStartMs: pauseCandidateMs,
+          pendingPauseStartWeight: pauseCandidateWeight,
+        };
+      }
+      return {
+        ...state,
+        lastTimestampMs: ts,
+        lastWeightGrams: weight,
+        rinsePours: progressedRinse,
+        pendingPauseStartMs: null,
+        pendingPauseStartWeight: null,
+      };
+    }
+
+    // リンス注湯開始判定
+    if (flow >= config.pourStartFlowRate) {
+      const startCandidateMs = state.pendingPourStartMs ?? ts;
+      const startCandidateWeight = state.pendingPourStartWeight ?? weight;
+      if (ts - startCandidateMs >= config.minPourConfirmMs) {
+        return {
+          ...state,
+          phase: 'rinse',
+          lastTimestampMs: ts,
+          lastWeightGrams: weight,
+          rinsePours: [
+            ...state.rinsePours,
+            {
+              startMs: startCandidateMs,
+              endMs: null,
+              startWeightGrams: startCandidateWeight,
+              endWeightGrams: null,
+              rinsedGrams: Math.max(0, round1(weight - startCandidateWeight)),
+            },
+          ],
+          events: [
+            ...state.events,
+            {
+              type: 'rinse-start',
+              elapsedMs: startCandidateMs,
+              pourIndex: null,
+              weightGrams: startCandidateWeight,
+            },
+          ],
+          pendingPourStartMs: null,
+          pendingPourStartWeight: null,
+          pendingPauseStartMs: null,
+          pendingPauseStartWeight: null,
+        };
+      }
+      return {
+        ...state,
+        lastTimestampMs: ts,
+        lastWeightGrams: weight,
+        pendingPourStartMs: startCandidateMs,
+        pendingPourStartWeight: startCandidateWeight,
+      };
+    }
+
+    return {
+      ...state,
+      lastTimestampMs: ts,
+      lastWeightGrams: weight,
+      pendingPourStartMs: null,
+      pendingPourStartWeight: null,
+    };
+  }
+
+  // リンス状態から抽出コンテキストへ切り替わった場合は開いたリンスを閉じる
+  if (state.phase === 'rinse') {
+    const closedRinse = closeOpenRinse(
+      state.rinsePours,
+      state.lastTimestampMs ?? ts,
+      state.lastWeightGrams,
+    );
+    state = {
+      ...state,
+      phase: state.currentPourIndex > 0 ? 'paused' : 'idle',
+      rinsePours: closedRinse,
+      events: [
+        ...state.events,
+        {
+          type: 'rinse-end',
+          elapsedMs: state.lastTimestampMs ?? ts,
+          pourIndex: null,
+          weightGrams: state.lastWeightGrams,
+        },
+      ],
+    };
+  }
+
+  // IDLE / PAUSED / IMMERSION からの抽出注湯開始判定（投数上限なし: 1投〜5投以上）
+  if (
+    state.phase === 'idle' ||
+    state.phase === 'paused' ||
+    state.phase === 'immersion'
+  ) {
     if (flow >= config.pourStartFlowRate) {
       const startCandidateMs = state.pendingPourStartMs ?? ts;
       const startCandidateWeight = state.pendingPourStartWeight ?? weight;
@@ -385,7 +868,7 @@ export function stepPourStateMachine(
 
       return {
         ...state,
-        phase: 'paused',
+        phase: state.lastValveState === 'closed' ? 'immersion' : 'paused',
         lastTimestampMs: ts,
         lastWeightGrams: weight,
         pendingPauseStartMs: null,
@@ -419,7 +902,9 @@ export function stepPourStateMachine(
 }
 
 /**
- * 録画終了時に開いている注湯と抽出セッションを確定する
+ * 録画終了時に開いている注湯・リンス・浸漬と抽出セッションを確定する。
+ * 既にドリッパー取り外し等で brewEndOffsetMs が確定済みの場合は、
+ * 抽出終了後の映像時間を抽出時間へ含めない。
  */
 export function finalizePourStateMachine(
   prev: PourStateMachineState,
@@ -435,6 +920,8 @@ export function finalizePourStateMachine(
   );
   const finalWeight = prev.lastWeightGrams;
   let nextPours = prev.pours;
+  let nextRinsePours = prev.rinsePours;
+  let nextImmersions = prev.immersions;
   const nextEvents = [...prev.events];
 
   if (prev.phase === 'bloom' || prev.phase === 'pouring') {
@@ -445,12 +932,26 @@ export function finalizePourStateMachine(
       pourIndex: prev.currentPourIndex,
       weightGrams: finalWeight,
     });
+  } else if (prev.phase === 'rinse') {
+    nextRinsePours = closeOpenRinse(nextRinsePours, safeEndMs, finalWeight);
+    nextEvents.push({
+      type: 'rinse-end',
+      elapsedMs: safeEndMs,
+      pourIndex: null,
+      weightGrams: finalWeight,
+    });
   }
 
-  if (prev.currentPourIndex > 0) {
+  nextImmersions = closeOpenImmersion(nextImmersions, safeEndMs, finalWeight);
+
+  let resolvedBrewEndMs = prev.brewEndOffsetMs;
+  if (prev.currentPourIndex > 0 && resolvedBrewEndMs === null) {
+    // ドリッパー取り外しが未観測でも、録画停止時刻を無条件に抽出終了とするのではなく
+    // 開いていた最終注湯があればそこ、閉じていれば最終注湯終了または停止時刻を暫定終了として記録
+    resolvedBrewEndMs = safeEndMs;
     nextEvents.push({
       type: 'brew-end',
-      elapsedMs: safeEndMs,
+      elapsedMs: resolvedBrewEndMs,
       pourIndex: prev.currentPourIndex,
       weightGrams: finalWeight,
     });
@@ -459,12 +960,15 @@ export function finalizePourStateMachine(
   return {
     ...prev,
     phase: 'finished',
+    brewEndOffsetMs: resolvedBrewEndMs,
     lastTimestampMs: safeEndMs,
     pendingPourStartMs: null,
     pendingPourStartWeight: null,
     pendingPauseStartMs: null,
     pendingPauseStartWeight: null,
     pours: nextPours,
+    rinsePours: nextRinsePours,
+    immersions: nextImmersions,
     events: nextEvents,
   };
 }

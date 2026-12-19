@@ -6,40 +6,39 @@ import {
 } from '../../../shared/components/GlobalNavRail';
 import {
   BREW_THEME,
+  CameraFlyoutType,
   CaptureWorkflowMode,
-  FLICKER_PRESET_OPTIONS,
-  ShutterSpeedLabel,
 } from '../constants';
 import type { ExposureLockState } from '../services/exposureLockService';
-import type { FlyoutType } from './CameraToolColumn';
 
 export type MainNavTab = GlobalNavTab;
 
 export interface MainNavRailProps {
   activeTab: MainNavTab;
   captureMode: CaptureWorkflowMode;
-  activeFlyout: FlyoutType;
+  activeFlyout: CameraFlyoutType;
   aeLockState: ExposureLockState;
-  shutterSpeed: ShutterSpeedLabel;
+  exposureEv?: number;
   isRecording: boolean;
   isStopping: boolean;
   canRecord: boolean;
   onSelectTab: (tab: MainNavTab) => void;
-  onToggleFlyout: (flyout: Exclude<FlyoutType, null>) => void;
+  onToggleFlyout: (flyout: Exclude<CameraFlyoutType, null>) => void;
   onToggleRecording: () => void;
 }
 
 /**
- * 撮影画面の左端シングルレール（設計書 §03.4 準拠）
- * 共通 GlobalNavRail (CAMERA / MEDIA・REC / MAP / SETTINGS) の下部に
- * 撮影固有操作 (MODE / BRIGHT / FLICKER / REC) を統合する。
+ * 撮影画面の左端シングルレール（UIUX.md §3〜§4 準拠）
+ * - 共通ナビゲーション（CAMERA / MEDIA・REC / MAP / SETTINGS）
+ * - 実動作する撮影操作のみを集約（露出・AE / 撮影設定 / REC）
+ * - 未実装のダミーボタン（FLICKER 等）は表示しない。
  */
 export function MainNavRail({
   activeTab,
   captureMode,
   activeFlyout,
   aeLockState,
-  shutterSpeed,
+  exposureEv = 0,
   isRecording,
   isStopping,
   canRecord,
@@ -50,94 +49,68 @@ export function MainNavRail({
   const isAeLocked = aeLockState === 'locked';
   const recDisabled = isStopping || (!isRecording && !canRecord);
 
-  const isModeSelected = activeFlyout === 'mode';
-  const isBrightSelected = activeFlyout === 'bright';
-  const isFlickerSelected = activeFlyout === 'flicker';
-
-  const flickerPreset =
-    FLICKER_PRESET_OPTIONS.find(item => item.shutter === shutterSpeed) ??
-    FLICKER_PRESET_OPTIONS[0];
+  const isSettingsSelected = activeFlyout === 'settings';
+  const isExposureSelected = activeFlyout === 'exposure';
+  const exposureLabel = isAeLocked
+    ? 'LOCK'
+    : Math.abs(exposureEv) >= 0.05
+      ? `${exposureEv > 0 ? '+' : ''}${exposureEv.toFixed(1)}`
+      : 'AUTO';
 
   const cameraControlsSlot = (
     <View style={styles.cameraControlsRoot}>
       <View style={styles.ctrlBoxesGroup}>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="MODE切替"
+          accessibilityLabel="撮影設定パネルを開く"
           activeOpacity={0.8}
           style={[
             styles.ctrlBoxDarkBrown,
-            isModeSelected && styles.ctrlBoxSelectedOatmeal,
+            isSettingsSelected && styles.ctrlBoxSelectedOatmeal,
           ]}
-          onPress={() => onToggleFlyout('mode')}>
+          onPress={() => onToggleFlyout('settings')}>
           <Text
             style={[
               styles.ctrlKey,
-              isModeSelected && styles.ctrlKeySelectedOatmeal,
+              isSettingsSelected && styles.ctrlKeySelectedOatmeal,
             ]}>
-            MODE
+            設定
           </Text>
           <Text
             style={[
               styles.ctrlVal,
-              isModeSelected && styles.ctrlValSelectedOatmeal,
+              isSettingsSelected && styles.ctrlValSelectedOatmeal,
             ]}
             numberOfLines={1}>
-            {captureMode === 'full-process' ? 'フル工程' : 'ドリップのみ'}
+            {captureMode === 'full-process' ? 'フル工程' : '抽出'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="明るさ・AEロック切替"
+          accessibilityLabel="露出・AEロック・ズーム設定を開く"
           activeOpacity={0.8}
           style={[
             styles.ctrlBoxDarkBrown,
-            isAeLocked && !isBrightSelected && styles.ctrlBoxAcidBorder,
-            isBrightSelected && styles.ctrlBoxSelectedOatmeal,
+            isAeLocked && !isExposureSelected && styles.ctrlBoxAcidBorder,
+            isExposureSelected && styles.ctrlBoxSelectedOatmeal,
           ]}
-          onPress={() => onToggleFlyout('bright')}>
+          onPress={() => onToggleFlyout('exposure')}>
           <Text
             style={[
               styles.ctrlKey,
-              isBrightSelected && styles.ctrlKeySelectedOatmeal,
+              isExposureSelected && styles.ctrlKeySelectedOatmeal,
             ]}>
-            BRIGHT
+            露出/AE
           </Text>
           <Text
             style={[
               styles.ctrlVal,
-              isAeLocked && !isBrightSelected && styles.ctrlValAcid,
-              isBrightSelected && styles.ctrlValSelectedOatmeal,
+              isAeLocked && !isExposureSelected && styles.ctrlValAcid,
+              isExposureSelected && styles.ctrlValSelectedOatmeal,
             ]}
             numberOfLines={1}>
-            {isAeLocked ? 'AE LOCK' : 'AUTO'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="ちらつき防止切替"
-          activeOpacity={0.8}
-          style={[
-            styles.ctrlBoxDarkBrown,
-            isFlickerSelected && styles.ctrlBoxSelectedOatmeal,
-          ]}
-          onPress={() => onToggleFlyout('flicker')}>
-          <Text
-            style={[
-              styles.ctrlKey,
-              isFlickerSelected && styles.ctrlKeySelectedOatmeal,
-            ]}>
-            FLICKER
-          </Text>
-          <Text
-            style={[
-              styles.ctrlVal,
-              isFlickerSelected && styles.ctrlValSelectedOatmeal,
-            ]}
-            numberOfLines={1}>
-            {flickerPreset.shortHzLabel}
+            {exposureLabel}
           </Text>
         </TouchableOpacity>
       </View>
@@ -164,7 +137,7 @@ export function MainNavRail({
           />
         </TouchableOpacity>
         <Text style={styles.railRecLabel}>
-          {isRecording ? '■ STOP' : '● REC'}
+          {isRecording ? 'STOP' : 'REC'}
         </Text>
       </View>
     </View>
@@ -187,17 +160,17 @@ const styles = StyleSheet.create({
   },
   ctrlBoxesGroup: {
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   ctrlBoxDarkBrown: {
-    width: 66,
-    minHeight: 33,
+    width: 68,
+    minHeight: 38,
     backgroundColor: '#3A2A1E',
     borderWidth: 1,
     borderColor: '#5E4633',
-    borderRadius: 5,
-    paddingVertical: 3,
-    paddingHorizontal: 3,
+    borderRadius: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -206,20 +179,19 @@ const styles = StyleSheet.create({
     borderColor: BREW_THEME.oatmealEdge,
   },
   ctrlBoxAcidBorder: {
-    borderColor: 'rgba(198, 243, 74, 0.7)',
+    borderColor: 'rgba(198, 243, 74, 0.75)',
   },
   ctrlKey: {
     color: '#C4AF9A',
-    fontSize: 6.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 9,
+    fontWeight: '700',
   },
   ctrlKeySelectedOatmeal: {
     color: '#5E4633',
   },
   ctrlVal: {
     color: BREW_THEME.ivory,
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     marginTop: 1,
   },
@@ -231,22 +203,22 @@ const styles = StyleSheet.create({
   },
   railSpacer: {
     flex: 1,
-    minHeight: 2,
+    minHeight: 4,
   },
   railRule: {
     width: 38,
     height: 1,
     backgroundColor: BREW_THEME.edge,
-    marginVertical: 4,
+    marginVertical: 5,
   },
   shutterSection: {
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
   },
   shutterOuter: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     borderWidth: 2.5,
     borderColor: BREW_THEME.oatmeal,
     backgroundColor: '#14100D',
@@ -254,14 +226,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: BREW_THEME.verm,
   },
   shutterInnerRecording: {
-    width: 18,
-    height: 18,
+    width: 19,
+    height: 19,
     borderRadius: 4,
     backgroundColor: BREW_THEME.verm,
   },
@@ -270,7 +242,7 @@ const styles = StyleSheet.create({
   },
   railRecLabel: {
     color: BREW_THEME.oatmeal,
-    fontSize: 8,
+    fontSize: 9.5,
     fontWeight: '800',
     letterSpacing: 1,
     fontFamily: 'Courier',

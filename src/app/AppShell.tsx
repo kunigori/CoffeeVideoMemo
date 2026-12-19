@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { BrewSession } from '../domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../domain/communityBrewSamples';
+import { useTimemoreScale } from '../features/camera/hooks/useTimemoreScale';
 import {
   CameraDiagnosticsSummary,
   CameraScreen,
@@ -12,22 +13,32 @@ import {
 import { MapScreen } from '../features/map/screens/MapScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import {
+  applyScreenOrientationPolicy,
+  resolveOrientationPolicyForTab,
+} from '../platform/orientationService';
+import {
+  DEFAULT_APP_SETTINGS,
+  loadAppSettings,
+  PersistedAppSettings,
+  saveAppSettings,
+} from '../repositories/appSettingsRepository';
+import {
   deleteBrewSession,
   getBrewSessionStorageBackend,
-  loadAllLocalBrewSessions,
+  loadAllLocalBrewSessionsWithReport,
   updateBrewSession,
 } from '../repositories/brewSessionRepository';
 import type { GlobalNavTab } from '../shared/components/GlobalNavRail';
 import { logDiagnostic } from '../shared/diagnostics/diagnosticLogger';
 
 const INITIAL_CAMERA_DIAGNOSTICS: CameraDiagnosticsSummary = {
-  formatLabel: '4K (3840x2160) @ 30fps固定',
-  shutterSpeed: '1/60',
+  formatLabel: '未選択 / 初期化中',
   aeLockState: 'unlocked',
+  exposureEv: 0,
+  audioRecordingEnabled: true,
   scaleConnectionState: 'disconnected',
-  scaleDiagnosticMessage:
-    'TES017 未接続（CAMERA画面の03カードをタップして接続）',
-  equipmentModelReadiness: 'TFLite学習モデル待機中',
+  scaleDiagnosticMessage: 'TES017 未接続',
+  equipmentModelReadiness: 'TFLiteモデル状態未確認',
 };
 
 export interface AppShellProps {
@@ -35,9 +46,13 @@ export interface AppShellProps {
 }
 
 /**
- * アプリケーション統合シェル（設計書 §02 / §16 準拠）
- * - 4主要画面 (CAMERA / MEDIA・RECORD / MAP / SETTINGS) の切替を調停する。
- * - Feature間の直接依存を禁止し、共通の BrewSession ストアとナビゲーション遷移のみを管理する。
+ * アプリケーション統合シェル（UIUX.md §5〜§6 / ARCHITECTURE.md 準拠）
+ *
+ * - 4主要画面 (CAMERA / MEDIA・RECORD / MAP / SETTINGS) の切替と画面方向ポリシーを調停する。
+ * - 通常起動時は直接 CAMERA を起動する（Camera First）。
+ * - BLE スケール接続（useTimemoreScale）と永続設定（appSettingsRepository）を上位管理し、
+ *   タブ切替時にスケール接続が途切れたり設定が消失するのを防ぐ。
+ * - CAMERA 以外のタブでは CameraScreen をアンマウントしてカメラセッションを完全停止する。
  */
 export function AppShell({
   googleMapsApiKeyConfigured,
@@ -49,23 +64,57 @@ export function AppShell({
   >(null);
   const [librarySubMode, setLibrarySubMode] =
     useState<LibrarySubMode>('media');
-  const [wifiOnlyAutoUpload, setWifiOnlyAutoUpload] = useState<boolean>(true);
+  const [appSettings, setAppSettings] =
+    useState<PersistedAppSettings>(DEFAULT_APP_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
   const [cameraDiagnostics, setCameraDiagnostics] =
     useState<CameraDiagnosticsSummary>(INITIAL_CAMERA_DIAGNOSTICS);
 
+  // タブ切替しても BLE スケール接続を維持する（UIUX.md §5.2）
+  const sharedScale = useTimemoreScale();
   const storageBackend = getBrewSessionStorageBackend();
 
   useEffect(() => {
     let isMounted = true;
-    if (storageBackend === 'native-documents-json') {
-      loadAllLocalBrewSessions()
-        .then(loaded => {
+    loadAppSettings()
+      .then(loadedSettings => {
+        if (isMounted) {
+          setAppSettings(loadedSettings);
+          setSettingsLoaded(true);
+        }
+      })
+      .catch(err => {
+        logDiagnostic({
+          category: 'storage',
+          level: 'warn',
+          code: 'settings/bootstrap-failed',
+          message:
+            err instanceof Error
+              ? err.message
+              : '設定の初期読み込みに失敗しました。',
+        });
+        if (isMounted) {
+          setSettingsLoaded(true);
+        }
+      });
+
+    if (storageBackend !== 'unavailable') {
+      loadAllLocalBrewSessionsWithReport()
+        .then(report => {
           if (isMounted) {
-            setOwnSessions(loaded);
+            setOwnSessions(report.sessions);
           }
         })
-        .catch(() => {
-          // 読込失敗時は空配列のまま起動を継続
+        .catch(err => {
+          logDiagnostic({
+            category: 'session',
+            level: 'error',
+            code: 'session/bootstrap-load-failed',
+            message:
+              err instanceof Error
+                ? err.message
+                : '保存済みセッションの読み込みに失敗しました。',
+          });
         });
     }
     return () => {
@@ -73,13 +122,50 @@ export function AppShell({
     };
   }, [storageBackend]);
 
+  // 画面に応じた画面方向ポリシーを適用（CAMERA=横固定 / MEDIA=縦横 / RECORD・MAP・SETTINGS=縦基本）
+  useEffect(() => {
+    const policy = resolveOrientationPolicyForTab(activeTab, {
+      allowMediaLandscape: activeTab === 'library' && librarySubMode === 'media',
+    });
+    applyScreenOrientationPolicy(policy).catch(() => {});
+  }, [activeTab, librarySubMode]);
+
+  const handleUpdateSettings = useCallback(
+    (
+      patch: Partial<
+        Omit<PersistedAppSettings, 'schemaVersion' | 'updatedAtIso'>
+      >,
+    ) => {
+      setAppSettings(prev => {
+        const optimistic: PersistedAppSettings = {
+          ...prev,
+          ...patch,
+        };
+        saveAppSettings(patch, prev).catch(err => {
+          logDiagnostic({
+            category: 'storage',
+            level: 'warn',
+            code: 'settings/save-failed',
+            message:
+              err instanceof Error
+                ? err.message
+                : '設定の永続保存に失敗しました。',
+          });
+        });
+        return optimistic;
+      });
+    },
+    [],
+  );
+
   const handleDiagnosticsChange = useCallback(
     (next: CameraDiagnosticsSummary) => {
       setCameraDiagnostics(prev => {
         if (
           prev.formatLabel === next.formatLabel &&
-          prev.shutterSpeed === next.shutterSpeed &&
           prev.aeLockState === next.aeLockState &&
+          prev.exposureEv === next.exposureEv &&
+          prev.audioRecordingEnabled === next.audioRecordingEnabled &&
           prev.scaleConnectionState === next.scaleConnectionState &&
           prev.scaleDiagnosticMessage === next.scaleDiagnosticMessage &&
           prev.equipmentModelReadiness === next.equipmentModelReadiness
@@ -129,6 +215,12 @@ export function AppShell({
     setActiveTab('library');
   }, []);
 
+  const mergedCameraDiagnostics: CameraDiagnosticsSummary = {
+    ...cameraDiagnostics,
+    scaleConnectionState: sharedScale.connectionState,
+    scaleDiagnosticMessage: sharedScale.diagnosticMessage,
+  };
+
   if (activeTab === 'library') {
     return (
       <LibraryScreen
@@ -137,6 +229,7 @@ export function AppShell({
         sessions={ownSessions}
         initialSelectedSessionId={selectedLibrarySessionId}
         initialSubMode={librarySubMode}
+        onSubModeChange={setLibrarySubMode}
         onUpdateSession={handleUpdateSession}
         onDeleteSession={handleDeleteSession}
       />
@@ -161,11 +254,23 @@ export function AppShell({
       <SettingsScreen
         activeNavTab={activeTab}
         onSelectNavTab={setActiveTab}
-        cameraStatus={cameraDiagnostics}
+        cameraStatus={mergedCameraDiagnostics}
         storageBackend={storageBackend}
         ownSessions={ownSessions}
-        wifiOnlyAutoUpload={wifiOnlyAutoUpload}
-        onToggleWifiOnlyAutoUpload={() => setWifiOnlyAutoUpload(prev => !prev)}
+        appSettings={appSettings}
+        onUpdateSettings={handleUpdateSettings}
+        wifiOnlyAutoUpload={appSettings.wifiOnlyAutoUpload}
+        onToggleWifiOnlyAutoUpload={() =>
+          handleUpdateSettings({
+            wifiOnlyAutoUpload: !appSettings.wifiOnlyAutoUpload,
+          })
+        }
+        onPressScaleAction={() => {
+          sharedScale.handleExtractionCardPress().catch(() => {});
+        }}
+        onDisconnectScale={() => {
+          sharedScale.disconnect().catch(() => {});
+        }}
         onOpenSessionDetail={handleOpenSessionDetail}
       />
     );
@@ -177,7 +282,10 @@ export function AppShell({
       onNavigateTab={setActiveTab}
       onSessionSaved={handleSessionSaved}
       onDiagnosticsChange={handleDiagnosticsChange}
-      shotNumber={ownSessions.length + 1}
+      externalScale={sharedScale}
+      appSettings={appSettings}
+      settingsLoaded={settingsLoaded}
+      onUpdateSettings={handleUpdateSettings}
     />
   );
 }

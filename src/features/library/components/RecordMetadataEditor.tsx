@@ -16,11 +16,14 @@ import {
   applyMasterRoasterAndOriginToSession,
   BrewSession,
   BrewSessionPourEvent,
+  deleteProcessEventByUser,
+  updateSessionBeanSnapshotDetails,
   updateSessionEquipment,
   updateSessionPourEvents,
   updateSessionRecipe,
   updateSessionRoasterLocation,
 } from '../../../domain/brewSession';
+import { getProcessEventJapaneseLabel } from '../../../domain/brewVideoEdits';
 import {
   getRoasterLocationsByRoasterId,
   OriginRecord,
@@ -42,12 +45,17 @@ interface EditablePourRow {
   gramsText: string;
 }
 
+function formatMsToSecText(ms: number): string {
+  const sec = ms / 1000;
+  return Number.isInteger(sec) ? String(sec) : sec.toFixed(1);
+}
+
 function toEditablePours(
   pourEvents: readonly BrewSessionPourEvent[],
 ): EditablePourRow[] {
   return pourEvents.map(ev => ({
-    startSecText: String(Math.round(ev.startMs / 1000)),
-    endSecText: ev.endMs !== null ? String(Math.round(ev.endMs / 1000)) : '',
+    startSecText: formatMsToSecText(ev.startMs),
+    endSecText: ev.endMs !== null ? formatMsToSecText(ev.endMs) : '',
     gramsText: String(ev.pouredGrams),
   }));
 }
@@ -109,14 +117,25 @@ export function RecordMetadataEditor({
   const [customProcessText, setCustomProcessText] = useState<string>(
     session.beans.process ?? '',
   );
+  const [roastDateText, setRoastDateText] = useState<string>(
+    session.beanSnapshot?.roastDate.value ?? '',
+  );
+  const [purchaseDateText, setPurchaseDateText] = useState<string>(
+    session.beanSnapshot?.purchaseDate.value ?? '',
+  );
+  const [lotNumberText, setLotNumberText] = useState<string>(
+    session.beanSnapshot?.lotNumber.value ?? '',
+  );
   const [doseText, setDoseText] = useState<string>(
-    String(session.recipe.doseGrams),
+    session.recipe.doseGrams !== null ? String(session.recipe.doseGrams) : '',
   );
   const [waterText, setWaterText] = useState<string>(
-    String(session.recipe.totalWaterGrams),
+    session.recipe.totalWaterGrams !== null
+      ? String(session.recipe.totalWaterGrams)
+      : '',
   );
   const [tempText, setTempText] = useState<string>(
-    String(session.recipe.waterTempC),
+    session.recipe.waterTempC !== null ? String(session.recipe.waterTempC) : '',
   );
   const [millText, setMillText] = useState<string>(session.equipment.mill.name);
   const [dripperText, setDripperText] = useState<string>(
@@ -127,9 +146,19 @@ export function RecordMetadataEditor({
   );
 
   useEffect(() => {
-    setDoseText(String(session.recipe.doseGrams));
-    setWaterText(String(session.recipe.totalWaterGrams));
-    setTempText(String(session.recipe.waterTempC));
+    setDoseText(
+      session.recipe.doseGrams !== null ? String(session.recipe.doseGrams) : '',
+    );
+    setWaterText(
+      session.recipe.totalWaterGrams !== null
+        ? String(session.recipe.totalWaterGrams)
+        : '',
+    );
+    setTempText(
+      session.recipe.waterTempC !== null
+        ? String(session.recipe.waterTempC)
+        : '',
+    );
     setMillText(session.equipment.mill.name);
     setDripperText(session.equipment.dripper.name);
     setPourRows(toEditablePours(session.pourEvents));
@@ -146,6 +175,9 @@ export function RecordMetadataEditor({
       session.farm.name === '未登録農園' ? '' : session.farm.name,
     );
     setCustomProcessText(session.beans.process ?? '');
+    setRoastDateText(session.beanSnapshot?.roastDate.value ?? '');
+    setPurchaseDateText(session.beanSnapshot?.purchaseDate.value ?? '');
+    setLotNumberText(session.beanSnapshot?.lotNumber.value ?? '');
     setPickedRoasterId(session.roaster.id);
     setPickedOriginId(session.farm.id);
   }, [
@@ -161,6 +193,9 @@ export function RecordMetadataEditor({
     session.beans.name,
     session.beans.country,
     session.beans.process,
+    session.beanSnapshot?.roastDate.value,
+    session.beanSnapshot?.purchaseDate.value,
+    session.beanSnapshot?.lotNumber.value,
     session.farm.id,
     session.farm.name,
   ]);
@@ -224,16 +259,32 @@ export function RecordMetadataEditor({
   };
 
   const handleSaveRecipeAndEquipment = async () => {
-    const dose = Number.parseFloat(doseText);
-    const water = Number.parseFloat(waterText);
-    const temp = Number.parseFloat(tempText);
+    const trimmedDose = doseText.trim();
+    const trimmedWater = waterText.trim();
+    const trimmedTemp = tempText.trim();
+    const dose = trimmedDose ? Number.parseFloat(trimmedDose) : NaN;
+    const water = trimmedWater ? Number.parseFloat(trimmedWater) : NaN;
+    const temp = trimmedTemp ? Number.parseFloat(trimmedTemp) : NaN;
 
     let updated = updateSessionRecipe(session, {
-      doseGrams: Number.isFinite(dose) ? dose : session.recipe.doseGrams,
-      totalWaterGrams: Number.isFinite(water)
-        ? water
-        : session.recipe.totalWaterGrams,
-      waterTempC: Number.isFinite(temp) ? temp : session.recipe.waterTempC,
+      doseGrams:
+        trimmedDose === ''
+          ? null
+          : Number.isFinite(dose)
+            ? dose
+            : session.recipe.doseGrams,
+      totalWaterGrams:
+        trimmedWater === ''
+          ? null
+          : Number.isFinite(water)
+            ? water
+            : session.recipe.totalWaterGrams,
+      waterTempC:
+        trimmedTemp === ''
+          ? null
+          : Number.isFinite(temp)
+            ? temp
+            : session.recipe.waterTempC,
     });
     updated = updateSessionEquipment(updated, {
       millName: millText,
@@ -297,6 +348,32 @@ export function RecordMetadataEditor({
       `投数タイムスタンプ（全${updated.pourEvents.length}投）を session.json へ更新しました`,
     );
   };
+
+  const handleSaveBeanSnapshotDetails = async () => {
+    const updated = updateSessionBeanSnapshotDetails(session, {
+      roastDate: roastDateText,
+      purchaseDate: purchaseDateText,
+      lotNumber: lotNumberText,
+    });
+    await onCommitUpdate(
+      updated,
+      '焙煎日・購入日・ロット情報を session.json へ保存しました',
+    );
+  };
+
+  const handleDeleteProcessEvent = async (eventId: string, label: string) => {
+    const updated = deleteProcessEventByUser(session, eventId);
+    await onCommitUpdate(
+      updated,
+      `工程イベント「${label}」を削除しました（再解析でも復活しません）`,
+    );
+  };
+
+  const activeProcessEvents = useMemo(
+    () => (session.processEvents ?? []).filter(ev => !ev.deletedByUser),
+    [session.processEvents],
+  );
+  const editHistoryCount = session.editHistory?.length ?? 0;
 
   return (
     <View style={styles.root}>
@@ -726,6 +803,90 @@ export function RecordMetadataEditor({
           onPress={handleSavePourEvents}>
           <Text style={styles.saveMiniBtnText}>投数タイムスタンプを保存</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* 4. 購入豆スナップショット詳細（焙煎日・購入日・ロット） */}
+      <View style={styles.sectionBox}>
+        <Text style={styles.sectionTitle}>
+          BEAN SNAPSHOT DETAILS（焙煎日・購入日・ロット）
+        </Text>
+        <View style={styles.inlineInputsRow}>
+          <View style={styles.inputCol}>
+            <Text style={styles.inputLabel}>焙煎日</Text>
+            <TextInput
+              style={styles.textInput}
+              value={roastDateText}
+              onChangeText={setRoastDateText}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={APP_THEME.textMuted}
+            />
+          </View>
+          <View style={styles.inputCol}>
+            <Text style={styles.inputLabel}>購入日</Text>
+            <TextInput
+              style={styles.textInput}
+              value={purchaseDateText}
+              onChangeText={setPurchaseDateText}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={APP_THEME.textMuted}
+            />
+          </View>
+          <View style={styles.inputCol}>
+            <Text style={styles.inputLabel}>ロット</Text>
+            <TextInput
+              style={styles.textInput}
+              value={lotNumberText}
+              onChangeText={setLotNumberText}
+              placeholder="例: LOT-04"
+              placeholderTextColor={APP_THEME.textMuted}
+            />
+          </View>
+        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="焙煎日・購入日・ロットを保存"
+          style={styles.saveMiniBtn}
+          onPress={handleSaveBeanSnapshotDetails}>
+          <Text style={styles.saveMiniBtnText}>焙煎日・購入日・ロットを保存</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 5. 24種工程タイムライン & 修正履歴（再解析保護） */}
+      <View style={styles.sectionBox}>
+        <View style={styles.headerRow}>
+          <Text style={styles.sectionTitle}>
+            PROCESS TIMELINE（24種工程・論理削除保護）
+          </Text>
+          <Text style={styles.subLabel}>修正履歴 {editHistoryCount}件</Text>
+        </View>
+        {activeProcessEvents.length === 0 ? (
+          <Text style={styles.emptyHint}>
+            記録された工程イベントはありません
+          </Text>
+        ) : (
+          activeProcessEvents.map(ev => {
+            const label = getProcessEventJapaneseLabel(
+              ev.eventType,
+              ev.pourIndex,
+            );
+            return (
+              <View key={ev.eventId} style={styles.pourEditRow}>
+                <Text style={styles.pourIdxLabel}>
+                  {formatMsToSecText(ev.startMs)}s
+                </Text>
+                <Text style={styles.subLabel}>{label}</Text>
+                <Text style={styles.emptyHint}>[{ev.source}]</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label} を削除`}
+                  style={styles.delPourBtn}
+                  onPress={() => handleDeleteProcessEvent(ev.eventId, label)}>
+                  <Text style={styles.delPourBtnText}>×</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })
+        )}
       </View>
     </View>
   );

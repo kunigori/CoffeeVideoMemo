@@ -27,8 +27,14 @@ export interface RecordedVideoInfo {
   requestedFps: number;
   /** 録画開始時点のAEロック状態 */
   aeLockStateAtStart: ExposureLockState;
+  /** 録画モード（映像自動検知=AEロック必須 / 通常録画=AE未ロック許容） */
+  recordingMode?: 'auto-vision-ae-locked' | 'standard-manual';
   /** 自動注湯検出が有効だったか（AEロック成立時のみtrueになり得る） */
   autoPourDetectionEnabled: boolean;
+  /** 音声トラックを録音したか（マイク権限なし時はfalse） */
+  audioRecorded?: boolean;
+  /** 音声未録音時の理由（権限拒否・ユーザーOFF等） */
+  audioUnavailableReason?: string | null;
   /** 録画開始基準時刻（epoch ms） */
   startedAtEpochMs: number;
   /** 録画完了時刻（epoch ms） */

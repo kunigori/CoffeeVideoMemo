@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import MapView, {
@@ -16,6 +17,7 @@ import MapView, {
 } from 'react-native-maps';
 import {
   BrewSession,
+  formatNullableMetric,
   summarizeFlowStats,
 } from '../../../domain/brewSession';
 import {
@@ -111,6 +113,8 @@ export function MapScreen({
   onOpenSessionDetail,
   googleMapsApiKeyConfigured = false,
 }: MapScreenProps): React.JSX.Element {
+  const { width, height } = useWindowDimensions();
+  const isPortrait = height > width;
   const useGoogleMapsProvider =
     Platform.OS === 'android' || googleMapsApiKeyConfigured === true;
   const mapRef = useRef<MapView>(null);
@@ -317,11 +321,18 @@ export function MapScreen({
         </TouchableOpacity>
       </View>
 
-      <View style={styles.workspace}>
-        <GlobalNavRail
-          activeTab={activeNavTab}
-          onSelectTab={onSelectNavTab}
-        />
+      <View
+        style={[
+          styles.workspace,
+          isPortrait && styles.workspacePortrait,
+        ]}>
+        {!isPortrait ? (
+          <GlobalNavRail
+            activeTab={activeNavTab}
+            onSelectTab={onSelectNavTab}
+            layout="rail"
+          />
+        ) : null}
 
         {/* Native Google Maps Viewport + Floating Controls + Bottom Sheet */}
         <View style={styles.mapViewport}>
@@ -404,7 +415,7 @@ export function MapScreen({
             <View style={styles.legendRow}>
               <View style={styles.legendDotCommunity} />
               <Text style={styles.legendText}>
-                他人の公開記録 (Zoom {zoomLevel}x
+                サンプル公開記録・デモ (Zoom {zoomLevel}x
                 {showCommunityLayer &&
                 zoomLevel < COMMUNITY_INDIVIDUAL_ZOOM_THRESHOLD
                   ? '・クラスター集約中'
@@ -518,7 +529,7 @@ export function MapScreen({
                       <Text style={styles.ownerBadgeText}>
                         {selectedPin.kind === 'self'
                           ? '自分の記録'
-                          : '他ユーザーの公開記録'}
+                          : 'サンプル公開記録 (デモ)'}
                       </Text>
                     </View>
                     <Text style={styles.precisionBadge}>
@@ -602,9 +613,15 @@ export function MapScreen({
                           </Text>
                         </View>
                         <Text style={styles.sheetStats}>
-                          粉 {session.recipe.doseGrams}g / 湯{' '}
-                          {session.recipe.totalWaterGrams.toFixed(0)}g • 平均流速{' '}
-                          {flow.avgFlowRate.toFixed(1)} g/s
+                          粉{' '}
+                          {formatNullableMetric(session.recipe.doseGrams, 'g', 0)}{' '}
+                          / 湯{' '}
+                          {formatNullableMetric(
+                            session.recipe.totalWaterGrams,
+                            'g',
+                            0,
+                          )}{' '}
+                          • 平均流速 {flow.avgFlowRate.toFixed(1)} g/s
                         </Text>
                         <Text style={styles.sheetMemo} numberOfLines={1}>
                           {session.owner === 'community'
@@ -631,6 +648,14 @@ export function MapScreen({
             </View>
           ) : null}
         </View>
+
+        {isPortrait ? (
+          <GlobalNavRail
+            activeTab={activeNavTab}
+            onSelectTab={onSelectNavTab}
+            layout="bottom-bar"
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -713,6 +738,9 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     minHeight: 0,
+  },
+  workspacePortrait: {
+    flexDirection: 'column',
   },
   mapViewport: {
     flex: 1,

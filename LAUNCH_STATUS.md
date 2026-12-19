@@ -1,91 +1,94 @@
-# COFFEE VIDEO MEMO — 開発進捗・引き継ぎ・ローンチ整理表
+# CoffeeVideoMemo — 実装・実機検証状況＆残課題（LAUNCH_STATUS.md）
 
-> 最終更新: 2026-12-09  
-> 本書は、全体構想（Phase 1〜5）における現在の到達点、**次チャットへ必ず引き継ぐ未実施・残課題**、人間が実施すべき作業、およびローンチに向けて詰めるべき論点を整理したものです。
-
----
-
-## 1. 未実施・残課題（次チャット引き継ぎ必須事項）
-
-### 未実施
-- **実機カメラ映像での実機ビルド・推論精度検証**（実機準備後に次フェーズで実施）
-
-### 残課題
-1. **透明樹脂ドリッパーの追加チューニング**:
-   - Web商品画像ベースの初版モデル（`dripper_classifier.tflite`）では、透明形状が近い `cafec_flower`（検証精度 4/9）と `april_plastic_brewer`（検証精度 2/4）の精度がやや低め。
-   - 実機テスト後に、ご自身のサイドビュー実写画像を各10〜20枚追加して `ml/CoffeeVideoMemo_Equipment_TFLite_Colab.ipynb` で再学習すると精度が向上する。
-   - **商用配布時は著作権保護のため、Web収集画像を自前撮影または利用許諾済み画像へ差し替えること。**
-2. **実機ビルド・実機試験**:
-   - iOS / Android 実機で以下を通し検証する必要がある（ユニットテスト合格だけでは完了としない）：
-     - 実AEロック（iOS `AVCaptureDevice.exposureMode = .locked` / Android Camera2 `CONTROL_AE_LOCK`）
-     - 4K・30fps固定録画の実測FPS（フレームドロップ有無）と発熱・バッテリー消費
-     - TIMEMORE BLACK MIRROR DOT（TES017）の BLE 接続・自動再接続・10Hz受信・Tare送信
-     - 右枠豆袋の複数フレームOCR & マスター照合
-     - TFLite 器具認識（`mill_classifier.tflite` / `dripper_classifier.tflite`）
-     - MEDIA 画面での原本MP4実再生・非破壊オーバーレイ同期・オフライン動画書き出し
-     - MAP 画面での Google Maps 実タイル描画・ピン集約・クラスタリング
-3. **Android オフライン動画書き出し合成**:
-   - iOS は `AVVideoCompositionCoreAnimationTool` で合成実装済み。Android 側は現在明示エラー返却となっており、Media3 Transformer による焼き込み合成が未実装。
+> 最終更新: 2026-12-19（基準コミット: `87e0ddb22250a0fc63287c3baf76c698e815ad76`）  
+> 原則: **根拠のない進捗率（% 表記）を使用しない。** すべての機能を実コード・実行経路・成果物・テスト結果に基づき **6 分類**し、**実装状況**と **iOS / Android 実機検証状況**を厳格に分離して記録する。
 
 ---
 
-## 2. これまで完了したことが全体のどこに当たるか（Phase 1〜5 マップ）
+## 1. 分類定義
 
-設計書 §14 の開発ロードマップ全体に対する現在の進捗は以下のとおりです。
+| 分類 | 定義 |
+| --- | --- |
+| **実装・実機検証済み** | コード実装が完了し、実機（iOS / Android）で期待動作を検証済み |
+| **実装済み・実機未検証** | 本番想定の実装およびユニットテストはあるが、実機での通し検証が未完了 |
+| **部分実装** | 一部のみ動作・重大な欠陥・片 OS のみ・仕様未達がある状態 |
+| **ダミー・モック** | UI やサンプルデータのみで実処理がない、または固定値・ハードコードで動作している状態 |
+| **未実装** | 実装コードが存在しない |
+| **確認不能** | 証跡（ログ・データセット・実機等）が存在せず客観的に検証できない状態 |
 
-| Phase | テーマ | コード実装進捗 | 実機検証・外部連携 | 現在の状態 |
+---
+
+## 2. 機能別の実装状況・実機検証状況一覧
+
+### 2.1 カメラ・撮影・ネイティブ制御
+
+| 機能 | 分類 | iOS 実機検証 | Android 実機検証 | コード検証済みの実態・根拠 |
 | --- | --- | --- | --- | --- |
-| **PHASE 1** | **CAPTURE & RECORD**（個人用の抽出記録アプリ） | **約 95% 完了** | 実機未実施 | 4K・30fps固定、サイドビューガイド、7状態AEロック、TES017 BLE（自動再接続/電池/Tare警告）、抽出状態マシン、JSONサイドカー、原本MP4再生、基本オーバーレイ、削除/容量チェック/実測FPS検証まで実装済み |
-| **PHASE 2** | **RECOGNITION & MAP**（自動認識・地理的な蓄積） | **約 90% 完了** | 実機・APIキー未実施 | 複数フレーム豆OCR＋名寄せ、カスタム豆登録、TFLite 2モデル（ミル4クラス93.8% / ドリッパー7クラス73.2%）生成＆配置済み、Google Maps SDK統合、ロースター/農園タブ、HALF/FULLボトムシート、遍歴サマリー＆国/精製フィルター実装済み |
-| **PHASE 3** | **VISUAL EXPERIENCE**（映像表現・動画書き出し） | **約 75% 完了** | 実機・Android合成未実施 | Stagger Animation 非破壊オーバーレイ、重量・流速グラフ、シークバー/±5s、サムネイルJPG自動生成、iOSオフライン書き出し合成＋写真保存/共有まで実装済み（地図ズーム演出・Android動画合成は残） |
-| **PHASE 4** | **SHARE & COMMUNITY**（公開・コミュニティ） | **約 25% 完了** | バックエンド未構築 | UI側の公開設定（PRIVATE/PUBLIC）、Wi-Fi限定トグル、アップロードキュー状態、MAP他ユーザー公開レイヤー（サンプルデータ）は先行実装済み。認証・サーバーAPI・実アップロード・YouTube連携は未着手 |
-| **PHASE 5** | **AUTOMATION & SCALE**（自動動画生成・運用効率化） | **0%（未着手）** | — | Cloud Run/VM動画生成ワーカー、ジョブキュー、YouTube自動投稿パイプライン、レート制御、高度な検索はローンチ後拡張フェーズ |
+| カメラプレビュー・権限要求 | **実装済み・実機未検証** | 未検証（起動確認のみ、網羅試験未実施） | 未検証 | `useCameraConfig.ts`, `CameraScreen.tsx`。権限拒否・30fps 非対応時の UI 分岐あり |
+| 4K・30fps 固定フォーマット選択・録画 | **実装済み・実機未検証** | 未検証 | 未検証 | `select30FpsFormat` は 30fps 厳格固定。Phase B で一時 MP4 実削除・マイク権限なし時の映像のみ録画記録・実測 `videoMetrics` 反映を実装、Phase C で `formatActualCameraFormatBadge` による実解像度表記（1080p時に `"4K"` と偽表示しない）を実装済 |
+| 実 AE ロック（iOS / Android 同一セッション） | **実装済み・実機未検証** | 未検証 | 未検証 | ネイティブ実装＋7状態管理＋パッチ欠落ハンク修復（`--fuzz=0`）＆2モード録画（`auto-vision-ae-locked` / `standard-manual`）＋録画前自動AEロック設定の永続化を実装済。実機検証は Phase F |
+| フリッカー対策 / シャッター速度（`1/50`〜`1/120`） | **未実装（ダミーUI撤去済）** | — | — | Phase C で未接続のダミー UI を完全撤去（ネイティブ露出時間・アンチバンディング制御を実装するまで UI に出さない方針を遵守） |
+| 露出補正（EV） | **実装済み・実機未検証** | 未検証 | 未検証 | Phase C で `-2.0〜+2.0 EV` 選択 UI を `<Camera exposure={clampedExposure} />` へ実接続し、`appSettingsRepository` へ永続化済 |
+| タップ AF / フォーカス・ズーム | **実装済み・実機未検証** | 未検証 | 未検証 | Phase C でビューファインダータップによる `camera.focus({ x, y })`＋フォーカスリングおよびズーム倍率 (`1x/1.5x/2x`) を `<Camera zoom={clampedZoom} />` へ実接続済 |
+| 音声録音 & オーディオモニター | **実装済み・実機未検証** | 未検証 | 未検証 | Phase C で偽 `AUDIO MONITOR`（`−18 dB`）を完全撤去し、実動作する音声録音 ON/OFF トグル（永続化）とマイク未許可時の映像のみ録画・`MIC OFF` 明示表示を実装済 |
+| 配置ガイド（3領域） | **実装済み・実機未検証** | 未検証 | 未検証 | Phase C で `PlacementGuideOverlay` と OCR/TFLite を単一座標 `PLACEMENT_GUIDE_ZONES` へ統一。細い L 字コーナーガイド・5状態表現（成功後 2.5s で減光）・録画中自動非表示を実装済 |
+| 画面方向制御（撮影横固定 / 他画面縦基本） | **実装済み・実機未検証** | 未検証 | 未検証 | Phase C で `orientationService.ts`・iOS `Info.plist` / `AppDelegate.swift`・Android `AndroidManifest.xml`・ネイティブ `setOrientationPolicy`・縦向き下部ナビバー対応を実装済（実機回転検証は Phase F） |
+| 設定値の永続化 | **実装済み・実機未検証** | 未検証 | 未検証 | Phase B/C で全カメラ設定・初回オンボーディング完了・Wi-Fi設定を `appSettingsRepository.ts` へ永続化し、`AppShell` 上位管理でタブ切替・再起動後も保持（BLE スケール接続も `AppShell` へ昇格しタブ切替で切断されない） |
 
-> **現在地の要約**: **「個人用コーヒー動画記録アプリ（Phase 1〜3）」のソフトウェア実装はほぼ完成**しており、次の最大マイルストーンは **「実機ビルド＆実機通し検証 → v1.0 個人版クローズドベータ / ローンチ準備」** です。
+### 2.2 BLE スケール・データ記録・永続化
+
+| 機能 | 分類 | iOS 実機検証 | Android 実機検証 | コード検証済みの実態・根拠 |
+| --- | --- | --- | --- | --- |
+| TIMEMORE TES017 BLE 接続・デコード・Tare | **部分実装** | 未検証 | 未検証 | GATT 0xFFF0 実装済。Phase B で `isStable`・電池残量・`tare_request/tare_ack`・BLE 切断 `data_gap` の `telemetry.jsonl` 記録および疑似 `t=0` 1投生成の撤去を完了。タブ切替時の BLE 保持は Phase C、実機パケット検証は Phase F |
+| 注湯状態マシン・工程タイムライン | **実装済み・実機未検証** | 未検証 | 未検証 | Phase B で固定3ステージ上限を撤廃し、1投〜5投以上・リンス分離（120g除外）・リンス省略・浸漬（`immersion` + `release_valve`）・注湯中 Tare 保護・ドリッパー取外しによる抽出終了確定・`data_gap` 記録を実装＆単体テスト合格 |
+| `BrewSession` レシピ・集計精度 | **実装済み・実機未検証** | 未検証 | 未検証 | Phase B で `schemaVersion: "2.0.0"` へ刷新。15g/92℃既定値捏造・`maxWeight` 流用・録画終了=抽出終了を撤廃し、`TrackedValue<T>`・24種 `ProcessEvent`・`targetRecipe` vs `actualSummary`・`SessionBeanSnapshot`・`editHistory`・再解析保護（`mergeReanalysisIntoSession`）を実装＆15必須テストケース合格 |
+| 時刻同期（映像 PTS・音声・BLE） | **部分実装** | 未検証 | 未検証 | Phase B で `recordingSync`（`recButtonPressedMonotonicMs` / `nativeRecordingStartedMonotonicMs` / `syncPrecision`）と実測 `videoMetrics.durationMs` 反映を実装。実映像先頭 PTS の精密補正は Phase D/F |
+| ローカル JSON サイドカー永続化・復旧 | **実装済み・実機未検証** | 未検証 | 未検証 | Phase B で本番 `memory-fallback` 禁止（`unavailable` エラー送出）・Android 原子的書込・破損 JSON 診断レポート・`migrateBrewSession`（v1→v2 ロスレス移行）・相対パス解決・同一 `sessionId` 直列書込・iOS `ph://` / Android `content://` 読み出し対応を実装＆単体テスト合格 |
+| `coffee-master/` 正規化マスタ＆検証スクリプト | **実装済み・実機未検証** | — | — | 193ロースター・227拠点（全件 OSM 座標付与済）・83産地・8商品・30国。`npm run validate:master` PASS。ただし商品数は 8 件のみ |
+
+### 2.3 AI 認識・学習基盤（完全オンデバイス・外部 API 不使用）
+
+| 機能 | 分類 | iOS 実機検証 | Android 実機検証 | コード検証済みの実態・根拠 |
+| --- | --- | --- | --- | --- |
+| 豆袋 OCR & `coffee-master/` 照合 | **実装済み・実機未検証** | 未検証 | 未検証 | TS 側の多フレーム集約・合成推論テスト済。Phase C で録画開始直後の 3 連写競合を撤廃、Phase D で Android `build.gradle` に `com.google.mlkit:text-recognition-japanese:16.0.1` と EXIF 回転補正を追加済 |
+| 器具識別 TFLite（`mill` / `dripper`） | **実装済み・実機未検証** | 未検証 | 未検証 | Phase D で iOS `project.pbxproj` へ 2 本の `.tflite` を Copy Bundle Resources 登録＋アプリ本体ターゲット側 `EquipmentTFLiteBridge.swift/.m`（`TensorFlowLiteSwift` 実リンク）を新設、Android に EXIF 回転補正を追加、`verify_tflite_models.py` で両 OS の SHA-256・Xcode 登録を自動検証済 |
+| 初版 TFLite モデルの学習精度・再現性 | **確認不能** | 未検証 | 未検証 | `ml/output/*.tflite` は存在するが初版の学習ログ・混同行列・データセット一覧がディスクに未保存。Phase D で `ml/runs/README.md` と `verify_tflite_models.py` 契約検証を整備。再学習時は `ml/runs/` へ全成果物保存必須（Web 収集画像は商用許諾なし） |
+| 器具・内容物の状態認識（ペーパー/粉/注湯等） | **部分実装（契約・統合層のみ）** | 未検証 | 未検証 | Phase D で 9 状態契約（`DRIPPER_VISUAL_STATES` / `observations.json`）と工程統合接続を実装。専用オンデバイス学習モデル（`.tflite`）本体は実機撮影データ収集後に学習予定 |
+| 音響イベント認識（グラインダー/注湯等） | **部分実装（契約・統合層のみ）** | 未検証 | 未検証 | Phase D で 8 クラス契約（`AUDIO_EVENT_CLASSES` / マイク未許可時 `unavailable` 扱い）と工程統合接続を実装。専用オンデバイス音響分類モデル本体は実機音声データ収集後に学習予定 |
+| マルチモーダル工程統合・撮影後再解析 | **実装済み・実機未検証** | 未検証 | 未検証 | Phase D で完全オフラインの純粋 TS 統合エンジン（`multimodalTimelineEngine.ts`）と `observations.json` 永続化・ユーザー修正保護再解析（`applyPostCaptureReanalysis`）を実装＆単体テスト合格 |
+
+### 2.4 MEDIA / RECORD / MAP / SETTINGS
+
+| 機能 | 分類 | iOS 実機検証 | Android 実機検証 | コード検証済みの実態・根拠 |
+| --- | --- | --- | --- | --- |
+| MEDIA 原本 MP4 実再生・非破壊オーバーレイ | **実装済み・実機未検証** | 未検証 | 未検証 | Phase E でメモ保存時の再生位置リセットバグ修正、`<Video onLoad>` 初期シーク整合、24 種工程チャプタージャンプ、ハイライト再生（不要区間スキップ）、自動レシピ要約生成、グラフ実動画長同期・ゼロ値誇張修正を実装＆テスト合格 |
+| RECORD 事後修正・拠点ピン切替 | **実装済み・実機未検証** | 未検証 | 未検証 | Phase E で焙煎日・購入日・ロット編集（`beanSnapshot`・`editHistory`）、小数秒対応の投数編集、24 種工程タイムライン表示＆再解析保護付き論理削除、1〜5★評価 UI を実装＆テスト合格 |
+| オフライン動画書き出し合成 | **部分実装（iOS 実装済・実機未検証 / Android 未実装）** | 未検証 | 未実装 | iOS は `AVVideoCompositionCoreAnimationTool`＋`ph://` 解決修復済（実機未検証）。Phase E で Android UI は未対応バッジ表示へ変更し、未実装機能を動作するように誤表示しない仕様へ修正済 |
+| MAP（ロースター / 農園・拠点ピン切替） | **部分実装** | 部分確認（Apple Maps フォールバック導入済、Google Maps 未検証） | 未検証 | iOS は API キー未設定時 Apple Maps へ安全フォールバック。Phase E で ID 基準の遍歴統計集計と `COMMUNITY_PUBLIC_SESSIONS` のデモ明示表示を実装。Android Google Maps API キー実機確認は Phase F |
+| 公開設定・Wi-Fi 自動アップロードキュー | **ダミー・モック** | — | — | ローカル JSON の状態切替のみ。バックエンド・実アップロード処理なし（Phase F 完了後まで凍結） |
+| SETTINGS & 開発者診断ログ | **実装済み・実機未検証** | 未検証 | 未検証 | Phase C で「ユーザー設定（永続化）」と「開発者モード（折りたたみ配下の診断ログ・ストレージ・モデル詳細）」を分離し、縦画面レスポンシブ対応と TES017 接続操作を追加済 |
 
 ---
 
-## 3. 人間がやるべき作業（AIだけでは完結できない項目）
+## 3. 未実施・引き継ぎ残課題（次チャット必読）
 
-### A. 実機ビルド・実機テスト（最優先）
-1. **Xcode での iOS バンドル登録と `pod install`**:
-   - Xcode で `ios/CoffeeVideoMemo.xcworkspace` を開き、`ios/CoffeeVideoMemo/Models/` 配下の `mill_classifier.tflite` / `dripper_classifier.tflite` を Target `CoffeeVideoMemo` → `Copy Bundle Resources` へ追加。
-   - `cd ios && pod install && cd ..`（`react-native-maps/Google` / `TensorFlowLiteSwift` / `react-native-ble-plx` 等をリンク）。
-   - Apple Developer アカウントの署名設定（Team / Bundle ID）をして実機 iPhone へビルド。
-2. **Google Maps API キーの取得・設定**:
-   - Google Cloud Console で Maps SDK for iOS / Maps SDK for Android を有効化し、API キーを取得。
-   - iOS `Info.plist` の `GOOGLE_MAPS_API_KEY`、Android `gradle.properties` の `GOOGLE_MAPS_API_KEY` に設定（キー制限・課金アラート設定も必須）。
-3. **実機ハードウェアでの通し試験（iPhone / Android ＋ TES017 ＋ 実器具）**:
-   - 実際にドリップしながら 4K・30fps 録画（3〜5分連続）を実施し、発熱・フレームドロップ・AEロック挙動・50Hz/60Hzフリッカーを確認。
-   - TIMEMORE BLACK MIRROR DOT（TES017）を底面3秒長押しペアリングし、実パケットのバイト列（重量・流速・電池・Tare ACK）が `timemoreScaleProtocol.ts` と一致するか確認（差異があれば実パケットログを共有して即修正可能）。
-4. **自前撮影データによる ML モデルの仕上げ**:
-   - 実機で撮影した各器具（特に透明ドリッパー：`cafec_flower` / `april_plastic_brewer` / `hario_v60` / `timemore_b75`）のサイドビュー画像を各20〜30枚追加し、商用利用可能なデータセットで再学習。
-
-### B. ストア公開・運用・法務（ローンチ前）
-5. **ストア開発者アカウント登録**:
-   - Apple Developer Program（年額 $99）、Google Play Console（初回 $25）。
-6. **ブランドアセット作成**:
-   - アプリアイコン、スプラッシュ画面、App Store / Google Play 用スクリーンショット（横向き撮影UI・MEDIAオーバーレイ・MAP画面）。
-7. **プライバシーポリシー・利用規約・権限説明文の確定**:
-   - カメラ・マイク・写真ライブラリ・Bluetooth の利用目的（iOS `Info.plist` 文言の最終確認）と、公開用プライバシーポリシーURLの用意。
-8. **豆・ロースター・農園マスタデータの拡充**:
-   - 正規化マスタ `coffee-master/`（193ロースター・227拠点すべてOpenStreetMap座標付与済・83農園/産地・8初期商品）へ移行・アプリ接続済み。今後、他地域のロースター・商品マスタ（`coffees.json`）を順次拡充する。
+1. **Phase B〜E の段階的再設計・改修（[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) 参照）:**
+   - パッチ同期欠落修復、iOS TFLite バンドル/Pod 参照修復、Android ML Kit 依存/EXIF 補正追加
+   - 既定値捏造（15g / 92℃ / maxWeight / 録画終了=抽出終了）撤廃と `BrewSession` v2（24種工程イベント・来歴・原子的永続化・相対パス・旧 JSON 移行）
+   - Camera First / Video First / Silent AI / Neon Minimal UI 改善（ダミー AUDIO MONITOR・ダミーフリッカー・偽デフォルト表示の撤去）と画面方向制御
+   - 4系統 AI 認識（器具・状態・音響・マルチモーダル）と撮影後解析
+2. **iOS / Android 実機ビルド・実機通し検証（未実施 — Phase F）:**
+   - 実 AE ロック、4K・30fps 固定録画の実測 FPS・発熱・バッテリー、TES017 BLE 実パケット、音声・動画 PTS・BLE 同期、豆 OCR、TFLite 器具/状態/音響認識、MEDIA 再生・書き出し、Google Maps 実タイル描画。
+3. **透明樹脂ドリッパーの再チューニング＆商用データセット移行:**
+   - 初版 `dripper_classifier.tflite`（Web 画像ベース・学習証跡未保存）について、実機サイドビュー実写を各クラス追加して `ml/runs/` 成果物保存付きで再学習し、商用配布時は自前撮影・利用許諾済み画像へ差し替えること。
+4. **Android オフライン動画書き出し合成（Media3 Transformer 等）:**
+   - 未実装。実装完了まで Android UI 上で実行可能のように表示しない。
 
 ---
 
-## 4. ローンチに向けて詰めていく重要ポイント
+## 4. 人間が実施すべき作業（AI だけでは完結できない項目）
 
-1. **v1.0 のリリース範囲を「ローカルファースト個人版（Phase 1〜3）」に絞る判断**:
-   - Phase 4〜5（サーバー・アカウント・YouTube自動投稿）まで一度に作るとインフラ運用・審査・開発期間が数倍に膨らむ。
-   - 設計書 §01.2 / §10.1 の思想どおり、**v1.0 はアカウント不要・完全ローカル完結（撮影＋スケール記録＋認識＋MEDIA再生/書き出し＋自分のコーヒーMAP）で最速ローンチ**し、実ユーザーのフィードバックを得てから Phase 4（コミュニティ）へ進むのが最も低リスクで高品質。
-2. **「未実装・準備中機能」のストア審査対策**:
-   - Apple App Store 審査では「動作しないダミーボタン」や「サンプルデータの紛れ込み」がリジェクト理由（Guideline 2.1）になりやすい。
-   - v1.0 ローンチ前には、Phase 4 用の `COMMUNITY_PUBLIC_SESSIONS`（サンプル公開記録）や未接続の Wi-Fi アップロードキュー表示を **フィーチャーフラグで隠すか、明確に「Phase 4 予定」と分離** する必要がある。
-3. **4K 30fps 録画時の端末負荷・ストレージ・熱暴走対策**:
-   - 4K 30fps は 3分の抽出で約 600MB〜1.2GB 消費する。実機で長回し試験を行い、必要に応じて「1080p 30fps 省容量モード（30fps固定維持）」を設定オプションにするか判断する。
-4. **データバックアップ／エクスポート導線**:
-   - ローカルファーストでは機種変更・アプリ削除で `Documents/BrewSessions/` の `session.json` が消えるリスクがある。v1.0〜v1.1 で JSON バックアップ書き出し／復元機能があるとユーザー信頼性が大きく上がる。
-5. **Android 側の動画書き出し合成（Media3 Transformer）の扱い**:
-   - iOS 単独先行ローンチにするか、Android も同時ローンチして Media3 Transformer を実装するか、対象OS戦略を決める。
-6. **クラッシュレポート・計測の導入**:
-   - ローンチ直前の仕上げとして、個人情報やフレーム画像を送らない軽量クラッシュ収集（例: Sentry / Firebase Crashlytics）を入れておくと、端末固有のカメラ/BLE不具合を即座に検知できる。
+1. **Google Maps API キー発行・設定:** Google Cloud Console で Maps SDK for iOS / Android を有効化し、iOS `Info.plist` / Android `gradle.properties` へ設定（キー制限・課金アラート込み）。
+2. **Apple / Google 署名・ストア準備:** Xcode Signing（Team / Bundle ID）、Apple Developer Program / Google Play Console、アプリアイコン、プライバシーポリシー・利用規約。
+3. **実機ハードウェア試験:** 実 iPhone / Android ＋ TIMEMORE TES017 ＋ 実ドリッパー/ミル/豆袋での連続録画・BLE 実パケット・認識精度確認。
+4. **商用利用可能な自前データセット撮影:** 横向き撮影環境・暗所・遮蔽物込みでの器具・状態・音声データの収集。

@@ -1,113 +1,179 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import type { PourPhase } from '../../../domain/pourStateMachine';
 import {
   BREW_THEME,
-  FLICKER_PRESET_OPTIONS,
-  ShutterSpeedLabel,
-  TARGET_FPS,
+  formatActualCameraFormatBadge,
 } from '../constants';
+import type { ThrottledScaleUiSnapshot } from '../hooks/useTimemoreScale';
 import type { ExposureLockState } from '../services/exposureLockService';
 import { formatTimecode30Fps } from '../services/recordingService';
+import type { TimemoreScaleConnectionState } from '../services/timemoreScaleService';
 
 export interface TopStatusHudProps {
   elapsedMs: number;
   isRecording: boolean;
-  activeStageIndex: 0 | 1 | 2;
-  shutterSpeed: ShutterSpeedLabel;
   aeLockState: ExposureLockState;
+  exposureEv?: number;
+  audioEnabled?: boolean;
+  hasMicrophonePermission?: boolean;
   videoWidth?: number;
   videoHeight?: number;
-  onCycleBrewPhase?: () => void;
-  onPressBrightnessBadge?: () => void;
-  onPressFlickerBadge?: () => void;
+  scaleConnectionState?: TimemoreScaleConnectionState;
+  scaleSnapshot?: ThrottledScaleUiSnapshot;
+  onPressScaleBadge?: () => void;
+  onPressExposureBadge?: () => void;
+}
+
+function getMinimalBrewStateText(
+  isRecording: boolean,
+  phase?: PourPhase,
+  pourIndex?: number,
+): string | null {
+  if (phase === 'rinse') {
+    return 'リンス';
+  }
+  if (phase === 'immersion') {
+    return '浸漬中';
+  }
+  if ((phase === 'bloom' || phase === 'pouring') && pourIndex && pourIndex >= 1) {
+    return pourIndex === 1 ? '蒸らし' : `注湯 #${pourIndex}`;
+  }
+  if (phase === 'paused' && pourIndex && pourIndex >= 1) {
+    return `待機 #${pourIndex}`;
+  }
+  if (phase === 'drawdown') {
+    return '落ち切り';
+  }
+  if (isRecording) {
+    return '録画中';
+  }
+  return null;
 }
 
 /**
- * TOP HEADER: TopStatusHud
- * pour_frame_side_view_edition (2).html の <header class="top"> を忠実に再現：
- * - 左: Brand (Oatmeal Mark + COFFEE VIDEO MEMO / BREW MOTION SYSTEM • 01)
- * - 中央: State Pill (● 抽出 : 1投目 / ● REC : 1投目) + Timecode (00:00:00:00)
- * - 右: Synchronized Camera Specs (BRIGHT / FLICKER / FRAME RATE: 30 FPS / FORMAT: 4K / 16:9)
+ * ミニマル撮影上部 HUD（UIUX.md §3〜§4 準拠: Video First / Neon Minimal）
+ *
+ * - 優先情報のみを表示: 録画状態・経過時間・リアルタイム重量/流速（接続時のみ）・実選択解像度/30fps・AEロック状態
+ * - 装飾英語見出し・偽のフリッカー設定・4K固定表記・SHOT番号・ダミー重量を一切表示しない。
  */
 export function TopStatusHud({
   elapsedMs,
-  shutterSpeed,
+  isRecording,
   aeLockState,
-  onPressBrightnessBadge,
-  onPressFlickerBadge,
+  exposureEv = 0,
+  audioEnabled = true,
+  hasMicrophonePermission = true,
+  videoWidth,
+  videoHeight,
+  scaleConnectionState = 'disconnected',
+  scaleSnapshot,
+  onPressScaleBadge,
+  onPressExposureBadge,
 }: TopStatusHudProps): React.JSX.Element {
   const fullTimecode = formatTimecode30Fps(elapsedMs);
   const mainTime = fullTimecode.slice(0, 8);
-  const subFrames = fullTimecode.slice(8);
-
   const isLocked = aeLockState === 'locked';
+  const isScaleConnected = scaleConnectionState === 'connected';
+  const isScaleBusy =
+    scaleConnectionState === 'scanning' ||
+    scaleConnectionState === 'connecting' ||
+    scaleConnectionState === 'handshaking' ||
+    scaleConnectionState === 'reconnecting';
 
-  const flickerPreset =
-    FLICKER_PRESET_OPTIONS.find(item => item.shutter === shutterSpeed) ??
-    FLICKER_PRESET_OPTIONS[0];
+  const formatBadge = formatActualCameraFormatBadge(videoWidth, videoHeight);
+  const brewStateText = getMinimalBrewStateText(
+    isRecording,
+    scaleSnapshot?.autoPourPhase,
+    scaleSnapshot?.autoPourIndex,
+  );
+  const isAudioMuted = !audioEnabled || !hasMicrophonePermission;
+  const evText =
+    Math.abs(exposureEv) >= 0.05
+      ? `${exposureEv > 0 ? '+' : ''}${exposureEv.toFixed(1)}EV`
+      : null;
 
   return (
     <View style={styles.topHeader}>
-      {/* Left: Brand Title (アイコンなし) */}
-      <View style={styles.brand}>
-        <View>
-          <Text style={styles.brandName} numberOfLines={1}>
-            COFFEE VIDEO MEMO
-          </Text>
-          <Text style={styles.brandSub} numberOfLines={1}>
-            BREW MOTION SYSTEM  •  01
-          </Text>
-        </View>
-      </View>
-
-      {/* Center: Timer Only (何投目かのピルは右インスペクターで確認できるため非表示) */}
-      <View style={styles.timerBar}>
-        <View style={styles.timeWrapper}>
+      {/* Left: Recording Status & Monospaced Timer */}
+      <View style={styles.leftGroup}>
+        <View
+          style={[
+            styles.timerPill,
+            isRecording && styles.timerPillRecording,
+          ]}>
+          <View
+            style={[
+              styles.recDot,
+              isRecording ? styles.recDotActive : styles.recDotIdle,
+            ]}
+          />
           <Text style={styles.timeMain}>{mainTime}</Text>
-          <Text style={styles.timeSmall}>{subFrames}</Text>
         </View>
+        {brewStateText ? (
+          <View style={styles.phasePill}>
+            <Text style={styles.phasePillText}>{brewStateText}</Text>
+          </View>
+        ) : null}
       </View>
 
-      {/* Right: Synchronized Camera Specs */}
-      <View style={styles.specs}>
+      {/* Center: Live Scale Telemetry (実測値のみ表示。未接続時はダミー数値を出さない) */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={
+          isScaleConnected
+            ? 'スケールゼロリセット (Tare)'
+            : 'スケール接続 (TES017)'
+        }
+        activeOpacity={0.78}
+        style={[
+          styles.scalePill,
+          isScaleConnected && styles.scalePillConnected,
+        ]}
+        onPress={onPressScaleBadge}>
+        {isScaleConnected && scaleSnapshot ? (
+          <View style={styles.scaleMetricsRow}>
+            <Text style={styles.scaleWeightText}>
+              {scaleSnapshot.weightGrams.toFixed(1)} g
+            </Text>
+            <View style={styles.scaleDivider} />
+            <Text style={styles.scaleFlowText}>
+              {scaleSnapshot.flowRateGramsPerSec.toFixed(1)} g/s
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.scaleDisconnectedText}>
+            {isScaleBusy ? 'スケール接続中...' : 'スケール未接続'}
+          </Text>
+        )}
+      </TouchableOpacity>
+
+      {/* Right: Honest Camera Specs (実動作・実選択値のみ) */}
+      <View style={styles.rightGroup}>
+        {isAudioMuted ? (
+          <View style={styles.warnBadge}>
+            <Text style={styles.warnBadgeText}>MIC OFF</Text>
+          </View>
+        ) : null}
+
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="BRIGHT 切替"
-          activeOpacity={0.75}
-          style={styles.specPill}
-          onPress={onPressBrightnessBadge}>
-          <Text style={styles.specKey}>BRIGHT</Text>
+          accessibilityLabel="露出・AEロック設定を開く"
+          activeOpacity={0.78}
+          style={[styles.specPill, isLocked && styles.specPillLocked]}
+          onPress={onPressExposureBadge}>
           <Text
             style={[
-              styles.specVal,
-              isLocked && styles.specValSpecial,
+              styles.specPillText,
+              isLocked && styles.specPillTextLocked,
             ]}>
-            {isLocked ? '☀ AE LOCK' : '☀ AUTO'}
+            {isLocked ? 'AE LOCK' : 'AE AUTO'}
+            {evText ? `  ${evText}` : ''}
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="FLICKER 切替"
-          activeOpacity={0.75}
-          style={styles.specPill}
-          onPress={onPressFlickerBadge}>
-          <Text style={styles.specKey}>FLICKER</Text>
-          <Text style={styles.specVal}>💡 {flickerPreset.shortHzLabel}</Text>
-        </TouchableOpacity>
-
-        <View style={styles.separator} />
-
-        <View style={styles.specPlain}>
-          <Text style={styles.specKey}>FRAME RATE</Text>
-          <Text style={styles.specVal}>{TARGET_FPS} FPS</Text>
-        </View>
-
-        <View style={styles.separator} />
-
-        <View style={styles.specPlain}>
-          <Text style={styles.specKey}>FORMAT</Text>
-          <Text style={[styles.specVal, styles.specValSpecial]}>4K / 16:9</Text>
+        <View style={styles.formatPill}>
+          <Text style={styles.formatPillText}>{formatBadge}</Text>
         </View>
       </View>
     </View>
@@ -116,92 +182,162 @@ export function TopStatusHud({
 
 const styles = StyleSheet.create({
   topHeader: {
-    height: 52,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: BREW_THEME.topBarBg,
     borderBottomWidth: 1,
     borderBottomColor: BREW_THEME.edge,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
+    gap: 8,
   },
-  brand: {
+  leftGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  brandName: {
-    color: BREW_THEME.ivory,
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-  },
-  brandSub: {
-    color: BREW_THEME.soft,
-    fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    marginTop: 2,
-  },
-  timerBar: {
+  timerPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: BREW_THEME.panel,
+    borderWidth: 1,
+    borderColor: BREW_THEME.edge,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  timeWrapper: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+  timerPillRecording: {
+    borderColor: BREW_THEME.verm,
+    backgroundColor: 'rgba(229, 75, 53, 0.16)',
+  },
+  recDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  recDotIdle: {
+    backgroundColor: BREW_THEME.soft,
+  },
+  recDotActive: {
+    backgroundColor: BREW_THEME.verm,
   },
   timeMain: {
     color: BREW_THEME.ivory,
-    fontSize: 24,
+    fontSize: 16,
     fontWeight: '800',
     fontFamily: 'Courier',
     fontVariant: ['tabular-nums'],
-    letterSpacing: 1.5,
+    letterSpacing: 1,
   },
-  timeSmall: {
-    color: BREW_THEME.soft,
-    fontSize: 10,
-    fontWeight: '700',
-    fontFamily: 'Courier',
-    fontVariant: ['tabular-nums'],
-    marginLeft: 4,
+  phasePill: {
+    backgroundColor: 'rgba(198, 243, 74, 0.14)',
+    borderWidth: 1,
+    borderColor: BREW_THEME.acid,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
-  specs: {
+  phasePillText: {
+    color: BREW_THEME.acid,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  scalePill: {
+    backgroundColor: BREW_THEME.panel,
+    borderWidth: 1,
+    borderColor: BREW_THEME.edge,
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  scalePillConnected: {
+    borderColor: 'rgba(198, 243, 74, 0.55)',
+    backgroundColor: 'rgba(198, 243, 74, 0.08)',
+  },
+  scaleMetricsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  scaleWeightText: {
+    color: BREW_THEME.ivory,
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: 'Courier',
+    fontVariant: ['tabular-nums'],
+  },
+  scaleDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: BREW_THEME.edge,
+  },
+  scaleFlowText: {
+    color: BREW_THEME.acid,
+    fontSize: 13,
+    fontWeight: '800',
+    fontFamily: 'Courier',
+    fontVariant: ['tabular-nums'],
+  },
+  scaleDisconnectedText: {
+    color: BREW_THEME.soft,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  rightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  warnBadge: {
+    backgroundColor: 'rgba(229, 75, 53, 0.18)',
+    borderWidth: 1,
+    borderColor: BREW_THEME.verm,
+    borderRadius: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  warnBadgeText: {
+    color: BREW_THEME.verm,
+    fontSize: 10,
+    fontWeight: '800',
   },
   specPill: {
     backgroundColor: BREW_THEME.panel2,
     borderWidth: 1,
     borderColor: BREW_THEME.edge,
-    borderRadius: 4,
+    borderRadius: 5,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
-  specPlain: {
-    justifyContent: 'center',
+  specPillLocked: {
+    borderColor: BREW_THEME.acid,
+    backgroundColor: 'rgba(198, 243, 74, 0.12)',
   },
-  specKey: {
-    color: BREW_THEME.soft,
-    fontSize: 7.5,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 1,
-  },
-  specVal: {
-    color: BREW_THEME.ivory,
-    fontSize: 10.5,
+  specPillText: {
+    color: BREW_THEME.oatmeal,
+    fontSize: 11,
     fontWeight: '800',
+    fontFamily: 'Courier',
     fontVariant: ['tabular-nums'],
   },
-  specValSpecial: {
+  specPillTextLocked: {
     color: BREW_THEME.acid,
   },
-  separator: {
-    width: 1,
-    height: 20,
-    backgroundColor: BREW_THEME.edge,
+  formatPill: {
+    backgroundColor: BREW_THEME.panel,
+    borderWidth: 1,
+    borderColor: BREW_THEME.edge,
+    borderRadius: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  formatPillText: {
+    color: BREW_THEME.ivory,
+    fontSize: 11,
+    fontWeight: '800',
+    fontFamily: 'Courier',
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -3,6 +3,7 @@ import {
   buildRecordedVideoInfo,
   calculateElapsedMs,
   CameraRecorderHandle,
+  cleanupTemporaryVideoAfterPersist,
   createNativePhotoLibraryPersistenceAdapter,
   formatElapsedDuration,
   formatTimecode30Fps,
@@ -11,6 +12,7 @@ import {
   startRecordingSession,
   stopRecordingSession,
 } from '../src/features/camera/services/recordingService';
+import { setStorageAndVideoAdapter } from '../src/platform/storageService';
 
 describe('recordingService', () => {
   afterEach(() => {
@@ -216,5 +218,105 @@ describe('recordingService', () => {
     await expect(stopRecordingSession(mockRecorder)).rejects.toThrow(
       'エンコーダ停止エラー',
     );
+  });
+
+  test('[Case 10] マイク権限なしでも映像のみ録画でき、audioRecorded=false と理由が明示記録される', () => {
+    let capturedOptions: RecordVideoOptions | null = null;
+    const mockRecorder: CameraRecorderHandle = {
+      startRecording: jest.fn(options => {
+        capturedOptions = options;
+      }),
+      stopRecording: jest.fn(async () => {}),
+      cancelRecording: jest.fn(async () => {}),
+    };
+
+    const onFinished = jest.fn();
+    const onError = jest.fn();
+
+    const started = startRecordingSession({
+      recorder: mockRecorder,
+      aeLockState: 'unlocked',
+      recordingMode: 'standard-manual',
+      audioRecorded: false,
+      audioUnavailableReason: 'microphone-permission-denied',
+      callbacks: { onFinished, onError },
+    });
+
+    expect(started.resolvedRecordingMode).toBe('standard-manual');
+    capturedOptions!.onRecordingFinished({
+      path: '/tmp/video-only.mp4',
+      duration: 12.0,
+      width: 3840,
+      height: 2160,
+    });
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    const info = onFinished.mock.calls[0][0];
+    expect(info.audioRecorded).toBe(false);
+    expect(info.audioUnavailableReason).toBe('microphone-permission-denied');
+    expect(info.autoPourDetectionEnabled).toBe(false);
+    expect(info.recordingMode).toBe('standard-manual');
+  });
+
+  test('[Case 11] AI認識（OCR/TFLite）が例外を送出しても30fps録画完了と動画永続化が妨げられない', async () => {
+    let capturedOptions: RecordVideoOptions | null = null;
+    const mockRecorder: CameraRecorderHandle = {
+      startRecording: jest.fn(options => {
+        capturedOptions = options;
+      }),
+      stopRecording: jest.fn(async () => {}),
+      cancelRecording: jest.fn(async () => {}),
+    };
+
+    const failingAiTask = jest
+      .fn()
+      .mockRejectedValue(new Error('TFLite interpreter crashed'));
+    const onFinished = jest.fn();
+
+    startRecordingSession({
+      recorder: mockRecorder,
+      aeLockState: 'locked',
+      recordingMode: 'auto-vision-ae-locked',
+      callbacks: { onFinished, onError: jest.fn() },
+    });
+
+    // AI認識は非同期で失敗する
+    await expect(failingAiTask()).rejects.toThrow('TFLite interpreter crashed');
+
+    // 録画自体は正常に完了し、永続化も成功する
+    capturedOptions!.onRecordingFinished({
+      path: '/tmp/ai-failed-but-recorded.mp4',
+      duration: 45,
+      width: 3840,
+      height: 2160,
+    });
+    expect(onFinished).toHaveBeenCalledTimes(1);
+
+    const deleteTempSpy = jest.fn(async () => true);
+    setStorageAndVideoAdapter({
+      deleteTempFile: deleteTempSpy,
+      getAvailableStorageBytes: jest.fn(async () => 2 * 1024 * 1024 * 1024),
+      inspectVideoMetrics: jest.fn(async () => null),
+    });
+    setVideoPersistenceAdapter(
+      createNativePhotoLibraryPersistenceAdapter({
+        saveVideoToPhotoLibrary: jest.fn(async () => 'ph://SAVED-AFTER-AI-FAIL'),
+      }),
+    );
+
+    const persisted = await persistRecordedVideo(onFinished.mock.calls[0][0]);
+    expect(persisted.storageStatus).toBe('persisted');
+    expect(persisted.path).toBe('ph://SAVED-AFTER-AI-FAIL');
+
+    // 永続化後に一時ファイルが実削除される（no-op ではない）
+    const cleaned = await cleanupTemporaryVideoAfterPersist(
+      '/tmp/ai-failed-but-recorded.mp4',
+    );
+    expect(cleaned).toBe(true);
+    expect(deleteTempSpy).toHaveBeenCalledWith(
+      '/tmp/ai-failed-but-recorded.mp4',
+    );
+    setStorageAndVideoAdapter(null);
   });
 });

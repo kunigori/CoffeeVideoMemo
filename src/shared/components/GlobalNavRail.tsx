@@ -14,7 +14,9 @@ export type GlobalNavTab = 'camera' | 'library' | 'map' | 'settings';
 export interface GlobalNavRailProps {
   activeTab: GlobalNavTab;
   onSelectTab: (tab: GlobalNavTab) => void;
-  /** CAMERA 画面時のみ差し込む下部コントロール群（MODE / BRIGHT / FLICKER / REC） */
+  /** 横向き左レール (`rail`) または 縦向き最下部バー (`bottom-bar`) */
+  layout?: 'rail' | 'bottom-bar';
+  /** CAMERA 画面時のみ差し込む下部コントロール群（設定 / 露出 / REC） */
   bottomSlot?: React.ReactNode;
 }
 
@@ -106,8 +108,41 @@ function NavTabIcon({
 export function GlobalNavRail({
   activeTab,
   onSelectTab,
+  layout = 'rail',
   bottomSlot,
 }: GlobalNavRailProps): React.JSX.Element {
+  if (layout === 'bottom-bar') {
+    return (
+      <View style={styles.bottomBar}>
+        {GLOBAL_TABS.map(tab => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              accessibilityRole="button"
+              accessibilityLabel={tab.label}
+              activeOpacity={0.78}
+              style={[
+                styles.bottomBarTab,
+                isSelected && styles.railTabActive,
+              ]}
+              onPress={() => onSelectTab(tab.id)}>
+              <NavTabIcon id={tab.id} active={isSelected} />
+              <Text
+                style={[
+                  styles.railTabLabel,
+                  isSelected && styles.railTabLabelActive,
+                ]}
+                numberOfLines={1}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.rail}>
       <View style={styles.navTabsGroup}>
@@ -293,5 +328,24 @@ const styles = StyleSheet.create({
   },
   emptySpacer: {
     flex: 1,
+  },
+  bottomBar: {
+    height: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: APP_THEME.surface0,
+    borderTopWidth: 1,
+    borderTopColor: APP_THEME.edge,
+    paddingHorizontal: 10,
+  },
+  bottomBarTab: {
+    flex: 1,
+    height: 44,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    marginHorizontal: 4,
   },
 });

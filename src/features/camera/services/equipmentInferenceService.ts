@@ -155,7 +155,10 @@ interface NativeEquipmentModelModule {
 
 function getNativeEquipmentModule(): NativeEquipmentModelModule | null {
   const modules = NativeModules as Record<string, unknown>;
+  // iOS アプリ本体ターゲット側の EquipmentTFLiteBridge（TensorFlowLiteSwift 実リンク済み）を最優先し、
+  // Android 側は CameraView / CameraViewModule へフォールバックする（RECOGNITION.md §1.3 / Phase D-1）
   const candidate =
+    modules.EquipmentTFLiteBridge ??
     modules.CameraView ??
     modules.CameraViewModule ??
     modules.CameraViewManager ??

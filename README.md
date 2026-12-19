@@ -8,8 +8,13 @@
 
 | ファイル | 内容 |
 | --- | --- |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | アプリ構造、ディレクトリ設計、30fps、AEロック、Frame Processorの技術仕様 |
-| [AGENTS.md](./AGENTS.md) | Codex等のAIが変更するときのルールと検証・報告条件 |
+| [AGENTS.md](./AGENTS.md) | AI 開発の最上位ルール、禁止事項、検証義務 |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | システム全体構造、Feature-based Architecture、30fps 固定・AE ロック・ネイティブ連携 |
+| [UIUX.md](./UIUX.md) | 6 原則、デザイン維持、情報量削減、画面方向、カメラ設定、認識表示 |
+| [DATA_SCHEMA.md](./DATA_SCHEMA.md) | `BrewSession` v2 スキーマ、24種工程イベント、テレメトリ、永続化・障害対策 |
+| [RECOGNITION.md](./RECOGNITION.md) | 4系統 AI 認識、リアルタイム vs 撮影後解析、学習・評価ルール |
+| [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Phase A〜F の段階的改修計画と 15 必須テストケース |
+| [LAUNCH_STATUS.md](./LAUNCH_STATUS.md) | 実装状況（6分類）と実機検証状況の分離管理 |
 | `README.md`（本書） | 開発環境、起動方法、確認手順 |
 
 ## 主要技術と機能
