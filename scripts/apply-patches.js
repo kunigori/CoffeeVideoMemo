@@ -51,9 +51,18 @@ for (const fileName of patchFiles) {
   );
 
   if (canApply.status !== 0) {
+    const verboseDryRun = spawnSync(
+      'patch',
+      ['-p1', '--dry-run', '--fuzz=0'],
+      {
+        cwd: rootDir,
+        input: patchContent,
+        encoding: 'utf8',
+      },
+    );
     console.error(
       `[apply-patches] ERROR: Failed dry-run for ${fileName} (target version mismatch or patch conflict):`,
-      canApply.stderr || canApply.stdout,
+      verboseDryRun.stdout || verboseDryRun.stderr || canApply.stderr || canApply.stdout,
     );
     process.exit(1);
   }

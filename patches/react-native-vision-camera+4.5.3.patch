@@ -221,14 +221,14 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewManager.kt
-@@ -41,6 +41,7 @@
-       .put("averageFpsChanged", MapBuilder.of("registrationName", "onAverageFpsChanged"))
+@@ -42,6 +42,7 @@
        .put("cameraError", MapBuilder.of("registrationName", "onError"))
        .put("cameraCodeScanned", MapBuilder.of("registrationName", "onCodeScanned"))
        .build()
 +      .toMutableMap()
  
    override fun getName(): String = TAG
+ 
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
@@ -273,7 +273,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
        Log.d(TAG, "Found view $viewId!")
        return@runOnUiThreadAndWait view
      }
-@@ -184,10 +206,623 @@
+@@ -184,12 +206,625 @@
        withPromise(promise) {
          view.focus(point)
          return@withPromise null
@@ -364,10 +364,10 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +        promise.resolve(itemUri.toString())
 +      } catch (e: Throwable) {
 +        promise.reject("storage/save-failed", e.message ?: "ギャラリーへの動画保存に失敗しました。", e)
-       }
-     }
-   }
- 
++      }
++    }
++  }
++
 +  @ReactMethod
 +  fun recognizeTextInRegion(filePath: String, region: ReadableMap, promise: Promise) {
 +    backgroundCoroutineScope.launch {
@@ -450,13 +450,13 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +      val map = Arguments.createMap().apply {
 +        putBoolean("millModelBundled", assetFiles.contains("mill_classifier.tflite"))
 +        putBoolean("dripperModelBundled", assetFiles.contains("dripper_classifier.tflite"))
-+      }
+       }
 +      promise.resolve(map)
 +    } catch (e: Throwable) {
 +      promise.reject("tflite/status-error", e.message ?: "TFLiteモデル状態の確認に失敗しました。", e)
-+    }
-+  }
-+
+     }
+   }
+ 
 +  private fun sanitizeSessionId(rawId: String): String {
 +    val sanitized = rawId.replace(Regex("[^A-Za-z0-9_-]"), "")
 +    return if (sanitized.isEmpty()) "session_${System.currentTimeMillis()}" else sanitized
@@ -898,6 +898,8 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 -    val activity = currentActivity as? PermissionAwareActivity
 +    val activity = reactApplicationContext.currentActivity as? PermissionAwareActivity
      return activity?.shouldShowRequestPermissionRationale(permission) ?: false
+   }
+ 
 @@ -202,6 +837,115 @@
      return parsed
    }
