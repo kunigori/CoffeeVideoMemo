@@ -1,3 +1,29 @@
+diff --git a/node_modules/react-native-vision-camera/android/CMakeLists.txt b/node_modules/react-native-vision-camera/android/CMakeLists.txt
+--- a/node_modules/react-native-vision-camera/android/CMakeLists.txt
++++ b/node_modules/react-native-vision-camera/android/CMakeLists.txt
+@@ -60,10 +60,21 @@
+         ${LOG_LIB}                          # <-- Logcat logger
+         android                             # <-- Android JNI core
+         ReactAndroid::jsi                   # <-- RN: JSI
+-        ReactAndroid::reactnativejni        # <-- RN: React Native JNI bindings
+         fbjni::fbjni                        # <-- fbjni
+ )
+ 
++if (TARGET ReactAndroid::reactnative)
++    target_link_libraries(
++            ${PACKAGE_NAME}
++            ReactAndroid::reactnative       # <-- RN 0.76+ unified React Native prefab
++    )
++else()
++    target_link_libraries(
++            ${PACKAGE_NAME}
++            ReactAndroid::reactnativejni    # <-- RN <= 0.75 legacy JNI bindings
++    )
++endif()
++
+ # Optionally also add Frame Processors here
+ message("VisionCamera: Frame Processors: ${ENABLE_FRAME_PROCESSORS}!")
+ if (ENABLE_FRAME_PROCESSORS)
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
