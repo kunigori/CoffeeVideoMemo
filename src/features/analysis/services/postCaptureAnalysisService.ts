@@ -21,6 +21,8 @@ import {
 import {
   AudioEventObservation,
   EquipmentObservation,
+  InferenceRuntimeStatus,
+  ModelProvenanceRecord,
   OBSERVATIONS_SCHEMA_VERSION,
   SessionObservationsBundle,
   UnclassifiedWeightObservation,
@@ -617,16 +619,30 @@ async function executePostCaptureAnalysisInternal(
       PLACEMENT_GUIDE_ZONES.find(z => z.id === 'center-dripper')
         ?.normalizedRect ?? { x: 0.33, y: 0.14, width: 0.34, height: 0.64 };
     const visualStateRes = await adapter
-      .classifyVisualStatesFromFrames(frameExtraction.frames, centerDripperRoi)
+      .classifyVisualStatesFromFrames(
+        frameExtraction.frames,
+        centerDripperRoi,
+        sessionId,
+      )
       .catch(err => ({
-        modelAvailable: false,
+        status: 'inference-failed' as InferenceRuntimeStatus,
+        modelAvailable: true,
         modelVersion: null,
+        modelProvenance: null as ModelProvenanceRecord | null,
         observations: [] as readonly VisualStateObservation[],
+        attemptedCount: frameExtraction.frames.length,
+        failedCount: frameExtraction.frames.length,
         reason:
           err instanceof Error
             ? err.message
             : 'visual-state-inference-failed',
       }));
+
+    const visualRuntimeStatus: InferenceRuntimeStatus =
+      visualStateRes.status ??
+      (visualStateRes.modelAvailable ? 'inferred' : 'model-not-bundled');
+    const visualModelUsable =
+      visualRuntimeStatus === 'inferred' && visualStateRes.modelAvailable;
 
     checkAbortedOrDeleted(sessionId, internalController.signal);
 
@@ -635,6 +651,9 @@ async function executePostCaptureAnalysisInternal(
     let audioObservations: readonly AudioEventObservation[] = [];
     let audioModelAvailable = false;
     let audioModelVersion: string | null = null;
+    let audioModelProvenance: ModelProvenanceRecord | null = null;
+    let audioRuntimeStatus: InferenceRuntimeStatus = 'model-not-bundled';
+    let audioRuntimeReason: string | null = null;
 
     if (audioRecorded) {
       if (adapter.classifyAudioWithModel) {
@@ -643,12 +662,29 @@ async function executePostCaptureAnalysisInternal(
             videoPath,
             sessionId,
           })
-          .catch(() => null);
-        if (modelRes && modelRes.modelAvailable) {
-          audioModelAvailable = true;
-          audioModelVersion =
-            modelRes.modelVersion ?? 'coffee_audio_classifier.tflite';
-          audioObservations = modelRes.observations;
+          .catch(err => ({
+            status: 'inference-failed' as InferenceRuntimeStatus,
+            modelAvailable: true,
+            modelVersion: null,
+            modelProvenance: null as ModelProvenanceRecord | null,
+            observations: [] as readonly AudioEventObservation[],
+            reason:
+              err instanceof Error
+                ? err.message
+                : 'audio-tflite-inference-failed',
+          }));
+        if (modelRes) {
+          audioRuntimeStatus =
+            modelRes.status ??
+            (modelRes.modelAvailable ? 'inferred' : 'model-not-bundled');
+          audioRuntimeReason = modelRes.reason ?? null;
+          audioModelProvenance = modelRes.modelProvenance ?? null;
+          if (audioRuntimeStatus === 'inferred' && modelRes.modelAvailable) {
+            audioModelAvailable = true;
+            audioModelVersion =
+              modelRes.modelVersion ?? 'coffee_audio_classifier.tflite';
+            audioObservations = modelRes.observations;
+          }
         }
       }
       if (
@@ -715,16 +751,22 @@ async function executePostCaptureAnalysisInternal(
         equipmentDripperBundled: Boolean(
           equipModelStatus?.dripperModelBundled,
         ),
-        visualStateModelBundled: visualStateRes.modelAvailable,
+        visualStateModelBundled: visualModelUsable,
         audioClassifierBundled: audioModelAvailable,
         audioExtractorAvailable: audioExtraction.available,
         videoFrameExtractorAvailable: frameExtraction.available,
+        visualStateRuntimeStatus: visualRuntimeStatus,
+        audioModelRuntimeStatus: audioRuntimeStatus,
       },
       modelVersions: {
-        visualStateModelVersion: visualStateRes.modelAvailable
+        visualStateModelVersion: visualModelUsable
           ? (visualStateRes.modelVersion ?? 'dripper_state_classifier.tflite')
           : null,
         audioModelVersion,
+      },
+      modelProvenance: {
+        visualState: visualStateRes.modelProvenance ?? null,
+        audioEvent: audioModelProvenance,
       },
       equipmentObservations,
       visualStateObservations: visualStateRes.observations,
@@ -775,13 +817,29 @@ async function executePostCaptureAnalysisInternal(
         frameExtraction.reason ?? 'video_frames_unavailable',
       );
     }
-    if (!visualStateRes.modelAvailable) {
+    if (visualRuntimeStatus === 'inference-failed') {
+      missingComponents.push(
+        visualStateRes.reason ?? 'visual_state_inference_failed',
+      );
+    } else if (visualRuntimeStatus === 'incompatible-model') {
+      missingComponents.push(
+        visualStateRes.reason ?? 'visual_state_model_incompatible',
+      );
+    } else if (!visualModelUsable) {
       missingComponents.push(
         visualStateRes.reason ?? 'visual_state_model_not_bundled',
       );
     }
     if (!audioExtraction.available) {
       missingComponents.push(audioExtraction.reason ?? 'audio_unavailable');
+    } else if (audioRuntimeStatus === 'inference-failed') {
+      missingComponents.push(
+        audioRuntimeReason ?? 'audio_tflite_inference_failed',
+      );
+    } else if (audioRuntimeStatus === 'incompatible-model') {
+      missingComponents.push(
+        audioRuntimeReason ?? 'audio_tflite_model_incompatible',
+      );
     } else if (!audioModelAvailable) {
       missingComponents.push('audio_tflite_model_not_bundled');
     }
@@ -813,7 +871,7 @@ async function executePostCaptureAnalysisInternal(
         const completeness: AnalysisDataCompleteness = {
           videoFramesExtracted: frameExtraction.available,
           audioTrackExtracted: audioExtraction.available,
-          visualStateModelAvailable: visualStateRes.modelAvailable,
+          visualStateModelAvailable: visualModelUsable,
           audioModelAvailable,
           bleTelemetryAvailable: reconstructed.scaleSamples.length > 0,
           syncVerified: syncVerification.syncVerified,
@@ -836,12 +894,20 @@ async function executePostCaptureAnalysisInternal(
           completedAtIso,
           durationMs: analysisDurationMs,
           modelVersions: {
-            visualState: visualStateRes.modelAvailable
+            visualState: visualModelUsable
               ? (visualStateRes.modelVersion ??
                 'dripper_state_classifier.tflite')
               : null,
             audioEvent: audioModelVersion,
             multimodal: MULTIMODAL_ENGINE_VERSION,
+          },
+          modelProvenance: {
+            visualState: visualStateRes.modelProvenance ?? null,
+            audioEvent: audioModelProvenance,
+          },
+          runtimeStatus: {
+            visualState: visualRuntimeStatus,
+            audioEvent: audioRuntimeStatus,
           },
           errorMessage: syncVerification.driftWarning,
           recoverable: jobPersisted,

@@ -18,6 +18,8 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import org.json.JSONObject
+import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -27,6 +29,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
@@ -542,25 +545,141 @@ class MediaAnalysisModule(
     return rotated
   }
 
+  private fun sha256HexFile(file: File): String? {
+    return try {
+      val md = MessageDigest.getInstance("SHA-256")
+      FileInputStream(file).use { fis ->
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+          val n = fis.read(buf)
+          if (n <= 0) break
+          md.update(buf, 0, n)
+        }
+      }
+      md.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun sha256HexAsset(assetName: String): String? {
+    return try {
+      val md = MessageDigest.getInstance("SHA-256")
+      reactContext.assets.open(assetName).use { ins ->
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+          val n = ins.read(buf)
+          if (n <= 0) break
+          md.update(buf, 0, n)
+        }
+      }
+      md.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun loadBundledManifestJson(): JSONObject? {
+    return try {
+      reactContext.assets.open("model_manifest.json").bufferedReader(Charsets.UTF_8).use {
+        JSONObject(it.readText())
+      }
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private data class ModelProvenanceCheck(
+    val provenanceMap: com.facebook.react.bridge.WritableMap,
+    val modelVersion: String,
+    val compatible: Boolean,
+    val incompatibilityReason: String?,
+  )
+
+  private fun loadBundledModelProvenance(modelName: String): ModelProvenanceCheck {
+    val modelFile = "$modelName.tflite"
+    val liveSha = sha256HexAsset(modelFile) ?: ""
+    val manifest = loadBundledManifestJson()
+    val modelsObj = manifest?.optJSONObject("models")
+    val entry = modelsObj?.optJSONObject(modelName) ?: modelsObj?.optJSONObject(modelFile)
+
+    var incompatibleReason: String? = null
+    val expectedSha = entry?.optString("modelSha256", "") ?: ""
+    if (expectedSha.isNotEmpty() && liveSha.isNotEmpty() && !expectedSha.equals(liveSha, ignoreCase = true)) {
+      incompatibleReason = "model-sha256-mismatch"
+    }
+    if (modelName == "coffee_audio_classifier") {
+      val backbone = entry?.optString("backbone", "") ?: ""
+      if (backbone.isNotEmpty() && backbone != "logmel_dscnn") {
+        incompatibleReason = "unsupported-audio-backbone:$backbone"
+      }
+    }
+    if (entry != null && entry.has("deploymentApproved") && !entry.optBoolean("deploymentApproved", true)) {
+      incompatibleReason = "model-not-deployment-approved"
+    }
+
+    val modelId = entry?.optString("modelId", "")?.ifEmpty { modelName } ?: modelName
+    val modelVersion = entry?.optString("modelVersion", "")?.ifEmpty { modelFile } ?: modelFile
+    val map = Arguments.createMap().apply {
+      putString("modelId", modelId)
+      putString("modelVersion", modelVersion)
+      val runId = entry?.optString("trainingRunId", "") ?: ""
+      if (runId.isNotEmpty()) putString("trainingRunId", runId) else putNull("trainingRunId")
+      if (liveSha.isNotEmpty()) putString("modelSha256", liveSha) else putNull("modelSha256")
+      val labelVer = entry?.optString("labelSchemaVersion", "") ?: ""
+      if (labelVer.isNotEmpty()) putString("labelSchemaVersion", labelVer) else putNull("labelSchemaVersion")
+      val prepVer = entry?.optString("preprocessingVersion", "") ?: ""
+      if (prepVer.isNotEmpty()) putString("preprocessingVersion", prepVer) else putNull("preprocessingVersion")
+      val dsVer = entry?.optString("datasetVersion", "") ?: ""
+      if (dsVer.isNotEmpty()) putString("datasetVersion", dsVer) else putNull("datasetVersion")
+      val trainedAt = entry?.optString("trainedAtIso", "") ?: ""
+      if (trainedAt.isNotEmpty()) putString("trainedAtIso", trainedAt) else putNull("trainedAtIso")
+      putString("modelFile", modelFile)
+    }
+    return ModelProvenanceCheck(map, modelVersion, incompatibleReason == null, incompatibleReason)
+  }
+
   /**
    * 系統2: 器具・内容物の状態認識 TFLite 推論ランタイム（9状態）
    * 統一前処理: EXIF正規化 -> 正規化ROIクロップ -> 224x224 Bilinear RGB -> (pixel - 127.5) / 127.5
+   * 4状態ステータス: inferred / model-not-bundled / incompatible-model / inference-failed
    */
   @ReactMethod
   fun classifyDripperVisualStates(
     framePaths: ReadableArray,
     timestampsMs: ReadableArray,
     roiRect: ReadableMap?,
+    sessionId: String?,
     promise: Promise,
   ) {
+    val sid = sessionId ?: ""
     executor.execute {
       val modelBuffer = loadAssetModelBuffer("dripper_state_classifier.tflite")
       if (modelBuffer == null) {
         val res = Arguments.createMap().apply {
+          putString("status", "model-not-bundled")
           putBoolean("modelAvailable", false)
           putNull("modelVersion")
+          putNull("modelProvenance")
           putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", 0)
+          putInt("failedCount", 0)
           putString("reason", "visual-state-model-not-bundled")
+        }
+        promise.resolve(res)
+        return@execute
+      }
+      val provCheck = loadBundledModelProvenance("dripper_state_classifier")
+      if (!provCheck.compatible) {
+        val res = Arguments.createMap().apply {
+          putString("status", "incompatible-model")
+          putBoolean("modelAvailable", false)
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
+          putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", 0)
+          putInt("failedCount", 0)
+          putString("reason", provCheck.incompatibilityReason ?: "visual-state-model-incompatible")
         }
         promise.resolve(res)
         return@execute
@@ -569,9 +688,13 @@ class MediaAnalysisModule(
       val count = min(framePaths.size(), timestampsMs.size())
       if (count == 0) {
         val res = Arguments.createMap().apply {
+          putString("status", "inferred")
           putBoolean("modelAvailable", true)
-          putString("modelVersion", "dripper_state_classifier.tflite")
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
           putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", 0)
+          putInt("failedCount", 0)
           putString("reason", "no-video-frames-extracted")
         }
         promise.resolve(res)
@@ -586,13 +709,30 @@ class MediaAnalysisModule(
       var interpreter: Interpreter? = null
       try {
         interpreter = Interpreter(modelBuffer)
-        val outShape = interpreter.getOutputTensor(0).shape()
+        val inTensor = interpreter.getInputTensor(0)
+        val outTensor = interpreter.getOutputTensor(0)
+        val inShape = inTensor.shape()
+        val outShape = outTensor.shape()
         val outClasses = outShape.lastOrNull() ?: 0
-        if (outClasses != VISUAL_STATE_LABELS.size) {
-          promise.reject(
-            "tflite/visual-state-shape-mismatch",
-            "視覚状態モデルの出力クラス数($outClasses)が契約(${VISUAL_STATE_LABELS.size})と一致しません。",
-          )
+        if (!inShape.contentEquals(intArrayOf(1, 224, 224, 3)) ||
+          inTensor.dataType() != DataType.FLOAT32 ||
+          outTensor.dataType() != DataType.FLOAT32 ||
+          outClasses != VISUAL_STATE_LABELS.size
+        ) {
+          val res = Arguments.createMap().apply {
+            putString("status", "incompatible-model")
+            putBoolean("modelAvailable", false)
+            putString("modelVersion", provCheck.modelVersion)
+            putMap("modelProvenance", provCheck.provenanceMap)
+            putArray("observations", Arguments.createArray())
+            putInt("attemptedCount", 0)
+            putInt("failedCount", 0)
+            putString(
+              "reason",
+              "visual-state-contract-mismatch:in=${inShape.contentToString()}/${inTensor.dataType()},out=${outShape.contentToString()}/${outTensor.dataType()}",
+            )
+          }
+          promise.resolve(res)
           return@execute
         }
 
@@ -600,11 +740,26 @@ class MediaAnalysisModule(
         val pixels = IntArray(224 * 224)
         val outputScores = Array(1) { FloatArray(VISUAL_STATE_LABELS.size) }
         val preds = ArrayList<Triple<Long, String, Double>>(count)
+        var attemptedCount = 0
+        var failedCount = 0
 
         for (i in 0 until count) {
-          val path = framePaths.getString(i) ?: continue
+          if (sid.isNotEmpty() && cancelledSessions.contains(sid)) {
+            promise.reject("media/cancelled", "視覚状態推論が中断されました (sessionId=$sid)")
+            return@execute
+          }
+          attemptedCount += 1
+          val path = framePaths.getString(i)
+          if (path == null) {
+            failedCount += 1
+            continue
+          }
           val ts = timestampsMs.getDouble(i).toLong()
-          val full = decodeOrientedBitmap(path) ?: continue
+          val full = decodeOrientedBitmap(path)
+          if (full == null) {
+            failedCount += 1
+            continue
+          }
           var cropped: Bitmap? = null
           var resized: Bitmap? = null
           try {
@@ -629,17 +784,38 @@ class MediaAnalysisModule(
             var bestScore = -1.0
             for (c in VISUAL_STATE_LABELS.indices) {
               val s = outputScores[0][c].toDouble()
-              if (s > bestScore) {
+              if (s.isFinite() && s > bestScore) {
                 bestScore = s
                 bestIdx = c
               }
             }
-            preds.add(Triple(ts, VISUAL_STATE_LABELS[bestIdx], max(0.0, min(1.0, bestScore))))
+            if (bestScore >= 0.0) {
+              preds.add(Triple(ts, VISUAL_STATE_LABELS[bestIdx], max(0.0, min(1.0, bestScore))))
+            } else {
+              failedCount += 1
+            }
+          } catch (_: Throwable) {
+            failedCount += 1
           } finally {
             resized?.recycle()
             cropped?.recycle()
             full.recycle()
           }
+        }
+
+        if (attemptedCount > 0 && failedCount == attemptedCount) {
+          val res = Arguments.createMap().apply {
+            putString("status", "inference-failed")
+            putBoolean("modelAvailable", true)
+            putString("modelVersion", provCheck.modelVersion)
+            putMap("modelProvenance", provCheck.provenanceMap)
+            putArray("observations", Arguments.createArray())
+            putInt("attemptedCount", attemptedCount)
+            putInt("failedCount", failedCount)
+            putString("reason", "all-frames-inference-failed")
+          }
+          promise.resolve(res)
+          return@execute
         }
 
         // 連続同一状態フレームを VisualStateObservation[] へ統合
@@ -666,20 +842,38 @@ class MediaAnalysisModule(
               putDouble("endMs", max(seg.startMs, seg.endMs).toDouble())
               putString("state", seg.state)
               putDouble("confidence", round((seg.confSum / seg.n) * 100.0) / 100.0)
-              putString("modelVersion", "dripper_state_classifier.tflite")
+              putString("modelVersion", provCheck.modelVersion)
             },
           )
         }
 
         val res = Arguments.createMap().apply {
+          putString("status", "inferred")
           putBoolean("modelAvailable", true)
-          putString("modelVersion", "dripper_state_classifier.tflite")
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
           putArray("observations", obsArray)
-          putNull("reason")
+          putInt("attemptedCount", attemptedCount)
+          putInt("failedCount", failedCount)
+          if (failedCount > 0) {
+            putString("reason", "partial-frame-failures:$failedCount/$attemptedCount")
+          } else {
+            putNull("reason")
+          }
         }
         promise.resolve(res)
       } catch (e: Throwable) {
-        promise.reject("tflite/visual-state-inference-failed", e.message ?: "視覚状態推論に失敗しました。", e)
+        val res = Arguments.createMap().apply {
+          putString("status", "inference-failed")
+          putBoolean("modelAvailable", true)
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
+          putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", count)
+          putInt("failedCount", count)
+          putString("reason", "visual-state-inference-error:${e.message ?: "unknown"}")
+        }
+        promise.resolve(res)
       } finally {
         try {
           interpreter?.close()
@@ -691,6 +885,7 @@ class MediaAnalysisModule(
 
   /**
    * 系統3: 音響イベント認識 TFLite 推論ランタイム（8クラス / 64-bin Log-Mel [1, 96, 64, 1]）
+   * 契約: 16kHz mono PCM / 0.96s窓 / 0.48sホップ / Periodic Hann(400) / 512-pt FFT / 64-bin Mel(80-7600Hz)
    */
   @ReactMethod
   fun classifyAudioEventsWithTFLite(
@@ -703,10 +898,29 @@ class MediaAnalysisModule(
       val modelBuffer = loadAssetModelBuffer("coffee_audio_classifier.tflite")
       if (modelBuffer == null) {
         val res = Arguments.createMap().apply {
+          putString("status", "model-not-bundled")
           putBoolean("modelAvailable", false)
           putNull("modelVersion")
+          putNull("modelProvenance")
           putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", 0)
+          putInt("failedCount", 0)
           putString("reason", "audio-event-model-not-bundled")
+        }
+        promise.resolve(res)
+        return@execute
+      }
+      val provCheck = loadBundledModelProvenance("coffee_audio_classifier")
+      if (!provCheck.compatible) {
+        val res = Arguments.createMap().apply {
+          putString("status", "incompatible-model")
+          putBoolean("modelAvailable", false)
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
+          putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", 0)
+          putInt("failedCount", 0)
+          putString("reason", provCheck.incompatibilityReason ?: "audio-event-model-incompatible")
         }
         promise.resolve(res)
         return@execute
@@ -729,9 +943,13 @@ class MediaAnalysisModule(
         }
         if (audioTrackIdx < 0 || audioFormat == null) {
           val res = Arguments.createMap().apply {
+            putString("status", "inferred")
             putBoolean("modelAvailable", true)
-            putString("modelVersion", "coffee_audio_classifier.tflite")
+            putString("modelVersion", provCheck.modelVersion)
+            putMap("modelProvenance", provCheck.provenanceMap)
             putArray("observations", Arguments.createArray())
+            putInt("attemptedCount", 0)
+            putInt("failedCount", 0)
             putString("reason", "no-audio-track")
           }
           promise.resolve(res)
@@ -739,13 +957,29 @@ class MediaAnalysisModule(
         }
 
         interpreter = Interpreter(modelBuffer)
-        val inShape = interpreter.getInputTensor(0).shape()
-        val outShape = interpreter.getOutputTensor(0).shape()
-        if (!inShape.contentEquals(intArrayOf(1, 96, 64, 1)) || outShape.lastOrNull() != AUDIO_EVENT_LABELS.size) {
-          promise.reject(
-            "tflite/audio-shape-mismatch",
-            "音響モデルの入出力形状(${inShape.contentToString()} -> ${outShape.contentToString()})が契約([1,96,64,1] -> [1,8])と一致しません。",
-          )
+        val inTensor = interpreter.getInputTensor(0)
+        val outTensor = interpreter.getOutputTensor(0)
+        val inShape = inTensor.shape()
+        val outShape = outTensor.shape()
+        if (!inShape.contentEquals(intArrayOf(1, 96, 64, 1)) ||
+          inTensor.dataType() != DataType.FLOAT32 ||
+          outTensor.dataType() != DataType.FLOAT32 ||
+          outShape.lastOrNull() != AUDIO_EVENT_LABELS.size
+        ) {
+          val res = Arguments.createMap().apply {
+            putString("status", "incompatible-model")
+            putBoolean("modelAvailable", false)
+            putString("modelVersion", provCheck.modelVersion)
+            putMap("modelProvenance", provCheck.provenanceMap)
+            putArray("observations", Arguments.createArray())
+            putInt("attemptedCount", 0)
+            putInt("failedCount", 0)
+            putString(
+              "reason",
+              "audio-contract-mismatch:in=${inShape.contentToString()}/${inTensor.dataType()},out=${outShape.contentToString()}/${outTensor.dataType()}",
+            )
+          }
+          promise.resolve(res)
           return@execute
         }
 
@@ -758,20 +992,63 @@ class MediaAnalysisModule(
         codec.start()
 
         val targetRate = 16000.0
+        val needSamples = 15360 + 240 // 15600 samples for 96 full 400-sample frames
         val melBank = buildMelFilterbank(64, 257, targetRate, 80.0, 7600.0)
-        val hann400 = DoubleArray(400) { n -> 0.5 * (1.0 - cos(2.0 * PI * n / 399.0)) }
+        // Python tf.signal.hann_window(400, periodic=True) / iOS と完全一致する Periodic Hann 窓
+        val hann400 = DoubleArray(400) { n -> 0.5 * (1.0 - cos(2.0 * PI * n / 400.0)) }
         val inputBuffer = ByteBuffer.allocateDirect(1 * 96 * 64 * 1 * 4).order(ByteOrder.nativeOrder())
         val outputScores = Array(1) { FloatArray(AUDIO_EVENT_LABELS.size) }
 
         val pending16k = ArrayList<Float>(32000)
+        var total16kSamples = 0L
         var windowStartSample = 0L
+        var firstAudioPtsMs: Long? = null
+        var attemptedCount = 0
+        var failedCount = 0
         data class AudPred(val startMs: Long, val endMs: Long, val eventClass: String, val confidence: Double)
         val windowPreds = ArrayList<AudPred>()
+
+        fun runAudioPatch(slice: FloatArray, startMs: Long, endMs: Long) {
+          var sq = 0.0
+          val rmsLen = min(15360, slice.size)
+          for (k in 0 until rmsLen) sq += slice[k] * slice[k]
+          val rmsDb = if (sq > 1e-18) 20.0 * log10(sqrt(sq / rmsLen.toDouble())) else -120.0
+          if (rmsDb <= -48.0) return
+
+          attemptedCount += 1
+          try {
+            val patch = computeLogMel64Patch(slice, hann400, melBank)
+            inputBuffer.rewind()
+            for (v in patch) inputBuffer.putFloat(v)
+            interpreter!!.run(inputBuffer, outputScores)
+            var bestIdx = 0
+            var bestScore = -1.0
+            for (c in AUDIO_EVENT_LABELS.indices) {
+              val s = outputScores[0][c].toDouble()
+              if (s.isFinite() && s > bestScore) {
+                bestScore = s
+                bestIdx = c
+              }
+            }
+            if (bestScore < 0.0) {
+              failedCount += 1
+              return
+            }
+            val label = AUDIO_EVENT_LABELS[bestIdx]
+            if (label != "ambient_noise" && label != "unknown" && bestScore >= 0.45) {
+              windowPreds.add(AudPred(startMs, endMs, label, max(0.0, min(1.0, bestScore))))
+            }
+          } catch (_: Throwable) {
+            failedCount += 1
+          }
+        }
 
         val info = MediaCodec.BufferInfo()
         var inEos = false
         var outEos = false
         var resamplePhase = 0.0
+        var prevTailSample = 0f
+        var hasPrevTail = false
 
         while (!outEos) {
           if (cancelledSessions.contains(sessionId)) {
@@ -802,57 +1079,70 @@ class MediaAnalysisModule(
           } else if (outIdx >= 0) {
             val outBuf = codec.getOutputBuffer(outIdx)
             if (outBuf != null && info.size > 0) {
+              if (firstAudioPtsMs == null && info.presentationTimeUs >= 0L) {
+                firstAudioPtsMs = info.presentationTimeUs / 1000L
+              }
               outBuf.position(info.offset)
               outBuf.limit(info.offset + info.size)
               val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
               val nFrames = shortBuf.remaining() / chCount
-              val step = srcRate.toDouble() / targetRate
-              val mono = FloatArray(nFrames) {
-                var s = 0f
-                for (c in 0 until chCount) s += shortBuf.get().toFloat() / 32768f
-                s / chCount.toFloat()
+              if (nFrames > 0) {
+                val mono = FloatArray(nFrames) {
+                  var s = 0f
+                  for (c in 0 until chCount) s += shortBuf.get().toFloat() / 32768f
+                  s / chCount.toFloat()
+                }
+                val step = srcRate.toDouble() / targetRate
+                resamplePhase = appendLinearResampled16k(
+                  mono = mono,
+                  step = step,
+                  initialPhase = resamplePhase,
+                  prevTailSample = if (hasPrevTail) prevTailSample else mono[0],
+                  out = pending16k,
+                ) { added -> total16kSamples += added }
+                prevTailSample = mono[nFrames - 1]
+                hasPrevTail = true
               }
-              while (resamplePhase < nFrames.toDouble()) {
-                val idx0 = resamplePhase.toInt().coerceIn(0, max(0, nFrames - 1))
-                pending16k.add(mono[idx0])
-                resamplePhase += step
-              }
-              resamplePhase -= nFrames.toDouble()
             }
             codec.releaseOutputBuffer(outIdx, false)
             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outEos = true
 
-            while (pending16k.size >= 15360 + 240) {
-              val slice = FloatArray(15360 + 240) { i -> pending16k[i] }
+            val basePtsMs = firstAudioPtsMs ?: 0L
+            while (pending16k.size >= needSamples) {
+              val slice = FloatArray(needSamples) { i -> pending16k[i] }
               pending16k.subList(0, 7680).clear()
-              val startMs = round(windowStartSample * 1000.0 / targetRate).toLong()
-              val endMs = round((windowStartSample + 15360L) * 1000.0 / targetRate).toLong()
+              val startMs = basePtsMs + round(windowStartSample * 1000.0 / targetRate).toLong()
+              val endMs = basePtsMs + round((windowStartSample + 15360L) * 1000.0 / targetRate).toLong()
               windowStartSample += 7680L
-
-              var sq = 0.0
-              for (k in 0 until 15360) sq += slice[k] * slice[k]
-              val rmsDb = if (sq > 1e-18) 20.0 * log10(sqrt(sq / 15360.0)) else -120.0
-              if (rmsDb <= -48.0) continue
-
-              val patch = computeLogMel64Patch(slice, hann400, melBank)
-              inputBuffer.rewind()
-              for (v in patch) inputBuffer.putFloat(v)
-              interpreter.run(inputBuffer, outputScores)
-              var bestIdx = 0
-              var bestScore = -1.0
-              for (c in AUDIO_EVENT_LABELS.indices) {
-                val s = outputScores[0][c].toDouble()
-                if (s > bestScore) {
-                  bestScore = s
-                  bestIdx = c
-                }
-              }
-              val label = AUDIO_EVENT_LABELS[bestIdx]
-              if (label != "ambient_noise" && label != "unknown" && bestScore >= 0.45) {
-                windowPreds.add(AudPred(startMs, endMs, label, max(0.0, min(1.0, bestScore))))
-              }
+              runAudioPatch(slice, startMs, endMs)
             }
           }
+        }
+
+        // 末尾の短時間区間（>= 400 samples = 25ms）もゼロパディングで漏れなく推論（iOS/Python一致）
+        if (pending16k.size >= 400) {
+          val padded = FloatArray(needSamples) { i -> if (i < pending16k.size) pending16k[i] else 0f }
+          val basePtsMs = firstAudioPtsMs ?: 0L
+          val startMs = basePtsMs + round(windowStartSample * 1000.0 / targetRate).toLong()
+          val endMs = basePtsMs + round(total16kSamples * 1000.0 / targetRate).toLong()
+          if (endMs > startMs) {
+            runAudioPatch(padded, startMs, endMs)
+          }
+        }
+
+        if (attemptedCount > 0 && failedCount == attemptedCount) {
+          val res = Arguments.createMap().apply {
+            putString("status", "inference-failed")
+            putBoolean("modelAvailable", true)
+            putString("modelVersion", provCheck.modelVersion)
+            putMap("modelProvenance", provCheck.provenanceMap)
+            putArray("observations", Arguments.createArray())
+            putInt("attemptedCount", attemptedCount)
+            putInt("failedCount", failedCount)
+            putString("reason", "all-audio-windows-inference-failed")
+          }
+          promise.resolve(res)
+          return@execute
         }
 
         // 連続同一クラス窓を AudioEventObservation[] へ統合
@@ -880,20 +1170,38 @@ class MediaAnalysisModule(
               putString("eventClass", seg.eventClass)
               putString("featureMethod", "mel_spectrogram_classifier")
               putDouble("confidence", round((seg.confSum / seg.n) * 100.0) / 100.0)
-              putString("modelVersion", "coffee_audio_classifier.tflite")
+              putString("modelVersion", provCheck.modelVersion)
             },
           )
         }
 
         val res = Arguments.createMap().apply {
+          putString("status", "inferred")
           putBoolean("modelAvailable", true)
-          putString("modelVersion", "coffee_audio_classifier.tflite")
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
           putArray("observations", obsArray)
-          putNull("reason")
+          putInt("attemptedCount", attemptedCount)
+          putInt("failedCount", failedCount)
+          if (failedCount > 0) {
+            putString("reason", "partial-audio-window-failures:$failedCount/$attemptedCount")
+          } else {
+            putNull("reason")
+          }
         }
         promise.resolve(res)
       } catch (e: Throwable) {
-        promise.reject("tflite/audio-inference-failed", e.message ?: "音響TFLite推論に失敗しました。", e)
+        val res = Arguments.createMap().apply {
+          putString("status", "inference-failed")
+          putBoolean("modelAvailable", true)
+          putString("modelVersion", provCheck.modelVersion)
+          putMap("modelProvenance", provCheck.provenanceMap)
+          putArray("observations", Arguments.createArray())
+          putInt("attemptedCount", 0)
+          putInt("failedCount", 0)
+          putString("reason", "audio-inference-error:${e.message ?: "unknown"}")
+        }
+        promise.resolve(res)
       } finally {
         try {
           interpreter?.close()
@@ -912,6 +1220,48 @@ class MediaAnalysisModule(
     }
   }
 
+  /**
+   * 44.1kHz / 48kHz -> 16kHz ダウンサンプリング時のエイリアシングを抑制する
+   * ボックスカー平均＋線形補間リサンプラー。
+   */
+  private fun appendLinearResampled16k(
+    mono: FloatArray,
+    step: Double,
+    initialPhase: Double,
+    prevTailSample: Float,
+    out: MutableList<Float>,
+    onAdded: (Int) -> Unit,
+  ): Double {
+    var phase = initialPhase
+    var count = 0
+    val n = mono.size
+    if (step <= 1.0001 && step >= 0.9999) {
+      for (v in mono) out.add(v)
+      onAdded(n)
+      return 0.0
+    }
+    val halfTap = max(0, floor(step * 0.5).toInt())
+    while (phase < n.toDouble()) {
+      val idx0 = floor(phase).toInt()
+      val frac = (phase - idx0.toDouble()).toFloat()
+      val sample = if (halfTap >= 1 && idx0 >= halfTap && idx0 + halfTap < n) {
+        // 簡易ローパス平均で 8kHz 超のエイリアシングを低減
+        var acc = 0f
+        for (k in (idx0 - halfTap)..(idx0 + halfTap)) acc += mono[k]
+        acc / (2 * halfTap + 1).toFloat()
+      } else {
+        val s0 = if (idx0 < 0) prevTailSample else mono[idx0.coerceIn(0, n - 1)]
+        val s1 = mono[(idx0 + 1).coerceIn(0, n - 1)]
+        s0 + (s1 - s0) * frac
+      }
+      out.add(sample)
+      count += 1
+      phase += step
+    }
+    onAdded(count)
+    return phase - n.toDouble()
+  }
+
   private fun buildMelFilterbank(
     numMelBins: Int,
     numSpecBins: Int,
@@ -920,21 +1270,25 @@ class MediaAnalysisModule(
     upperHz: Double,
   ): Array<DoubleArray> {
     fun hzToMel(hz: Double) = 1127.0 * ln(1.0 + hz / 700.0)
-    fun melToHz(mel: Double) = 700.0 * (exp(mel / 1127.0) - 1.0)
     val lowMel = hzToMel(lowerHz)
     val highMel = hzToMel(upperHz)
-    val hzPts = DoubleArray(numMelBins + 2) { i ->
-      melToHz(lowMel + (highMel - lowMel) * i.toDouble() / (numMelBins + 1).toDouble())
+    val melPts = DoubleArray(numMelBins + 2) { i ->
+      lowMel + (highMel - lowMel) * i.toDouble() / (numMelBins + 1).toDouble()
     }
     val binStep = (sampleRate / 2.0) / (numSpecBins - 1).toDouble()
+    // tf.signal.linear_to_mel_weight_matrix / iOS と完全一致: DC ビン (k == 0) = 0, Mel 軸線形三角フィルタ
     return Array(numMelBins) { m ->
-      val fL = hzPts[m]; val fC = hzPts[m + 1]; val fR = hzPts[m + 2]
+      val mL = melPts[m]
+      val mC = melPts[m + 1]
+      val mR = melPts[m + 2]
       DoubleArray(numSpecBins) { k ->
-        val freq = k * binStep
-        when {
-          freq in fL..fC && fC > fL -> (freq - fL) / (fC - fL)
-          freq > fC && freq <= fR && fR > fC -> (fR - freq) / (fR - fC)
-          else -> 0.0
+        if (k == 0) {
+          0.0
+        } else {
+          val binMel = hzToMel(k * binStep)
+          val lowerSlope = if (mC > mL) (binMel - mL) / (mC - mL) else 0.0
+          val upperSlope = if (mR > mC) (mR - binMel) / (mR - mC) else 0.0
+          max(0.0, min(lowerSlope, upperSlope))
         }
       }
     }
@@ -1075,6 +1429,103 @@ class MediaAnalysisModule(
   }
 
   @ReactMethod
+  fun copyConfirmedImageToExport(
+    sourcePath: String,
+    destFilePath: String,
+    expectedSha256: String?,
+    promise: Promise,
+  ) {
+    executor.execute {
+      try {
+        val clean = if (sourcePath.startsWith("file://")) {
+          Uri.parse(sourcePath).path ?: sourcePath.removePrefix("file://")
+        } else {
+          sourcePath
+        }
+        val src = File(clean)
+        if (!src.exists() || !src.isFile) {
+          val res = Arguments.createMap().apply {
+            putBoolean("copied", false)
+            putString("reason", "source-image-missing")
+            putNull("sha256")
+          }
+          promise.resolve(res)
+          return@execute
+        }
+        val actualSha = sha256HexFile(src) ?: ""
+        val exp = expectedSha256?.trim()?.lowercase()
+        if (!exp.isNullOrEmpty() && !actualSha.equals(exp, ignoreCase = true)) {
+          val res = Arguments.createMap().apply {
+            putBoolean("copied", false)
+            putString("reason", "sha256-mismatch")
+            putString("sha256", actualSha)
+          }
+          promise.resolve(res)
+          return@execute
+        }
+        val dst = File(destFilePath)
+        dst.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        src.copyTo(dst, overwrite = true)
+        val res = Arguments.createMap().apply {
+          putBoolean("copied", true)
+          putString("copiedPath", dst.absolutePath)
+          putString("sha256", actualSha)
+          putNull("reason")
+        }
+        promise.resolve(res)
+      } catch (e: Throwable) {
+        promise.reject("export/confirmed-image-copy-failed", e.message ?: "確認済み画像のコピーに失敗しました。", e)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun getBundledModelsStatus(promise: Promise) {
+    executor.execute {
+      val names = listOf(
+        "mill_classifier",
+        "dripper_classifier",
+        "dripper_state_classifier",
+        "coffee_audio_classifier",
+      )
+      val arr = Arguments.createArray()
+      for (name in names) {
+        val modelFile = "$name.tflite"
+        val bundled = try {
+          reactContext.assets.open(modelFile).use { true }
+        } catch (_: Throwable) {
+          false
+        }
+        val item = Arguments.createMap().apply {
+          putString("modelName", name)
+          putBoolean("bundled", bundled)
+          if (bundled) {
+            val prov = loadBundledModelProvenance(name)
+            putBoolean("compatible", prov.compatible)
+            if (prov.incompatibilityReason != null) {
+              putString("incompatibilityReason", prov.incompatibilityReason)
+            } else {
+              putNull("incompatibilityReason")
+            }
+            putMap("provenance", prov.provenanceMap)
+          } else {
+            putBoolean("compatible", false)
+            putString("incompatibilityReason", "not-bundled")
+            putNull("provenance")
+          }
+        }
+        arr.pushMap(item)
+      }
+      val res = Arguments.createMap().apply {
+        putString("platform", "android")
+        putBoolean("manifestPresent", loadBundledManifestJson() != null)
+        putArray("models", arr)
+      }
+      promise.resolve(res)
+    }
+  }
+
+  @ReactMethod
   fun getTrainingExportsRootDirectory(promise: Promise) {
     try {
       val root = File(reactContext.filesDir, "TrainingExports")
@@ -1137,10 +1588,15 @@ class MediaAnalysisModule(
           roiH = roiBitmap.height
         }
 
+        val frameSha256 = sha256HexFile(fullFile)
+        val roiSha256 = if (roiPath != null) sha256HexFile(File(roiPath)) else null
         val map = Arguments.createMap().apply {
           putDouble("timestampMs", timestampMs.toDouble())
           putString("framePath", fullFile.absolutePath)
           if (roiPath != null) putString("roiCropPath", roiPath) else putNull("roiCropPath")
+          if (frameSha256 != null) putString("frameSha256", frameSha256) else putNull("frameSha256")
+          if (roiSha256 != null) putString("roiSha256", roiSha256) else putNull("roiSha256")
+          putString("preprocessingVersion", "visual-rgb-bilinear-224-norm-v1")
           putInt("width", fullBitmap.width)
           putInt("height", fullBitmap.height)
           putInt("roiWidth", roiW)
@@ -1215,7 +1671,11 @@ class MediaAnalysisModule(
         codec.configure(audioFormat, null, null, 0)
         codec.start()
 
-        val pcmOut = ByteArrayOutputStream()
+        val targetRate = 16000
+        val resampled16k = ArrayList<Float>(16000 * 4)
+        var resamplePhase = 0.0
+        var prevTail = 0f
+        var hasPrev = false
         val info = MediaCodec.BufferInfo()
         val startUs = max(0, startMs) * 1000L
         val endUs = endMs * 1000L
@@ -1252,15 +1712,25 @@ class MediaAnalysisModule(
               outBuf.limit(info.offset + info.size)
               val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
               val frames = shortBuf.remaining() / channelCount
-              val monoBytes = ByteBuffer.allocate(frames * 2).order(ByteOrder.LITTLE_ENDIAN)
-              for (i in 0 until frames) {
-                var sum = 0
-                for (c in 0 until channelCount) {
-                  sum += shortBuf.get().toInt()
+              if (frames > 0) {
+                val mono = FloatArray(frames) {
+                  var sum = 0f
+                  for (c in 0 until channelCount) {
+                    sum += shortBuf.get().toFloat() / 32768f
+                  }
+                  sum / channelCount.toFloat()
                 }
-                monoBytes.putShort((sum / channelCount).coerceIn(-32768, 32767).toShort())
+                val step = sampleRate.toDouble() / targetRate.toDouble()
+                resamplePhase = appendLinearResampled16k(
+                  mono = mono,
+                  step = step,
+                  initialPhase = resamplePhase,
+                  prevTailSample = if (hasPrev) prevTail else mono[0],
+                  out = resampled16k,
+                ) {}
+                prevTail = mono[frames - 1]
+                hasPrev = true
               }
-              pcmOut.write(monoBytes.array())
             }
             codec.releaseOutputBuffer(outIdx, false)
             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
@@ -1269,17 +1739,25 @@ class MediaAnalysisModule(
           }
         }
 
+        val pcmOut = ByteArrayOutputStream(resampled16k.size * 2)
+        val bb = ByteBuffer.allocate(resampled16k.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        for (s in resampled16k) {
+          val clamped = max(-1.0f, min(1.0f, s))
+          bb.putShort(round(clamped * 32767.0f).toInt().coerceIn(-32768, 32767).toShort())
+        }
+        pcmOut.write(bb.array())
+
         val outDirFile = File(outputDir)
         if (!outDirFile.exists()) outDirFile.mkdirs()
         val wavFile = File(outDirFile, "${sanitizeId(baseName)}.wav")
         val pcmBytes = pcmOut.toByteArray()
-        writeWavFile(wavFile, pcmBytes, sampleRate)
-        val actualDurMs = round((pcmBytes.size / 2).toDouble() * 1000.0 / sampleRate.toDouble()).toInt()
+        writeWavFile(wavFile, pcmBytes, targetRate)
+        val actualDurMs = round((pcmBytes.size / 2).toDouble() * 1000.0 / targetRate.toDouble()).toInt()
 
         val res = Arguments.createMap().apply {
           putBoolean("audioTrackPresent", true)
           putString("audioClipPath", wavFile.absolutePath)
-          putInt("sampleRateHz", sampleRate)
+          putInt("sampleRateHz", targetRate)
           putInt("durationMs", actualDurMs)
           putNull("reason")
         }

@@ -1,7 +1,12 @@
+import type { BrewProcessEventType } from '../domain/brewSession';
 import type {
   AudioEventClass,
   DripperVisualState,
 } from '../domain/recognitionObservations';
+import type {
+  NormalizedRect,
+  PlacementZoneId,
+} from '../features/camera/constants';
 import {
   readSessionTrainingAnnotationsJson,
   saveSessionTrainingAnnotationsJson,
@@ -18,9 +23,12 @@ import {
  *   へ永続化し、次回エクスポート時に自動再利用する。
  */
 
-export const TRAINING_ANNOTATION_SCHEMA_VERSION = '1.0.0' as const;
+export const TRAINING_ANNOTATION_SCHEMA_VERSION = '2.0.0' as const;
 
 export type SampleAnnotationStatus = 'candidate' | 'confirmed' | 'excluded';
+
+export type VisualSampleSourceKind = 'process_event' | 'manual_timestamp';
+export type AudioSampleSourceKind = 'process_event' | 'manual_range';
 
 /** 負例・環境音の細分類（会話・音楽・換気扇・ケトル・その他生活音 / 第4回レビュー §5） */
 export type AudioNegativeCategory =
@@ -30,25 +38,45 @@ export type AudioNegativeCategory =
   | 'kettle'
   | 'other_ambient';
 
+export interface EventSnapshotMetadata {
+  readonly eventType: BrewProcessEventType;
+  readonly startMs: number;
+  readonly endMs: number | null;
+}
+
 export interface VisualSampleAnnotation {
-  /** 決定論的一意キー: `${sessionId}::${eventId}::t${timestampMs}` */
+  /** 決定論的一意キー: `${sessionId}::${eventId}::t${timestampMs}` または `${sessionId}::manual_vis::t${timestampMs}` */
   readonly sampleKey: string;
   readonly eventId: string;
+  readonly sourceKind?: VisualSampleSourceKind;
   readonly timestampMs: number;
   readonly candidateLabel: DripperVisualState | null;
   readonly confirmedLabel: DripperVisualState | null;
   readonly status: SampleAnnotationStatus;
   /** 手・ケトル・器具による遮蔽があるフレームの明示フラグ */
   readonly occludedByHandOrKettle: boolean;
+  /** AI が誤認しやすい難例・負例フレームの明示フラグ（第5回レビュー §6） */
+  readonly isHardNegative?: boolean;
   readonly excludeReason: string | null;
   readonly previewImagePath?: string | null;
+  /** 確認済み ROI 画像と元動画の厳密紐付け（第5回レビュー §5） */
+  readonly videoId?: string | null;
+  readonly framePtsMs?: number | null;
+  readonly roiZone?: PlacementZoneId | null;
+  readonly roiRect?: NormalizedRect | null;
+  readonly imageSha256?: string | null;
+  readonly preprocessingVersion?: string | null;
+  readonly previewVerified?: boolean;
+  /** 紐付け先工程イベントのスナップショット（工程変更・削除時の誤適用防止 / 第5回レビュー §4） */
+  readonly eventSnapshot?: EventSnapshotMetadata | null;
   readonly updatedAtIso: string;
 }
 
 export interface AudioClipAnnotation {
-  /** 決定論的一意キー: `${sessionId}::${eventId}` */
+  /** 決定論的一意キー: `${sessionId}::${eventId}` または `${sessionId}::manual_aud::${startMs}_${endMs}` */
   readonly sampleKey: string;
   readonly eventId: string;
+  readonly sourceKind?: AudioSampleSourceKind;
   readonly originalStartMs: number;
   readonly originalEndMs: number;
   readonly adjustedStartMs: number;
@@ -57,19 +85,38 @@ export interface AudioClipAnnotation {
   /** 電動/手挽きグラインダー・環境音・判定不能を明示分類 */
   readonly confirmedLabel: AudioEventClass | null;
   readonly negativeCategory: AudioNegativeCategory | null;
+  /** 複数音が同時発生する区間の併記ラベル（第5回レビュー §6） */
+  readonly overlappingClasses?: readonly AudioEventClass[];
+  /** AI が誤認しやすい難例・負例区間の明示フラグ（第5回レビュー §6） */
+  readonly isHardNegative?: boolean;
   readonly status: SampleAnnotationStatus;
   readonly excludeReason: string | null;
   readonly previewClipPath?: string | null;
+  readonly playbackVerified?: boolean;
+  readonly eventSnapshot?: EventSnapshotMetadata | null;
   readonly updatedAtIso: string;
 }
 
 export interface SessionTrainingAnnotations {
-  readonly schemaVersion: typeof TRAINING_ANNOTATION_SCHEMA_VERSION;
+  readonly schemaVersion: typeof TRAINING_ANNOTATION_SCHEMA_VERSION | '1.0.0';
   readonly sessionId: string;
   readonly visualAnnotations: Readonly<Record<string, VisualSampleAnnotation>>;
   readonly audioAnnotations: Readonly<Record<string, AudioClipAnnotation>>;
   readonly updatedAtIso: string;
 }
+
+export type AnnotationStatusFilter = 'all' | SampleAnnotationStatus;
+
+export interface AnnotationWorkspaceState {
+  readonly selectedSessionId: string | null;
+  readonly tab: 'visual' | 'audio';
+  readonly statusFilter: AnnotationStatusFilter;
+  readonly sessionPage: number;
+  readonly samplePage: number;
+  readonly updatedAtIso: string;
+}
+
+const ANNOTATION_WORKSPACE_SENTINEL_ID = '__developer_annotation_workspace__';
 
 export function buildVisualSampleKey(
   sessionId: string,
@@ -79,11 +126,125 @@ export function buildVisualSampleKey(
   return `${sessionId}::${eventId}::t${Math.max(0, Math.round(timestampMs))}`;
 }
 
+export function buildManualVisualSampleKey(
+  sessionId: string,
+  timestampMs: number,
+): string {
+  return `${sessionId}::manual_vis::t${Math.max(0, Math.round(timestampMs))}`;
+}
+
 export function buildAudioSampleKey(
   sessionId: string,
   eventId: string,
 ): string {
   return `${sessionId}::${eventId}`;
+}
+
+export function buildManualAudioSampleKey(
+  sessionId: string,
+  startMs: number,
+  endMs: number,
+): string {
+  const s = Math.max(0, Math.round(startMs));
+  const e = Math.max(s + 200, Math.round(endMs));
+  return `${sessionId}::manual_aud::${s}_${e}`;
+}
+
+export function createManualVisualSampleAnnotation(params: {
+  readonly sessionId: string;
+  readonly timestampMs: number;
+  readonly videoId?: string | null;
+  readonly roiZone?: PlacementZoneId | null;
+  readonly roiRect?: NormalizedRect | null;
+  readonly previewImagePath?: string | null;
+  readonly imageSha256?: string | null;
+  readonly preprocessingVersion?: string | null;
+  readonly candidateLabel?: DripperVisualState | null;
+  readonly isHardNegative?: boolean;
+}): Omit<VisualSampleAnnotation, 'updatedAtIso'> {
+  const ts = Math.max(0, Math.round(params.timestampMs));
+  return {
+    sampleKey: buildManualVisualSampleKey(params.sessionId, ts),
+    eventId: `manual_vis_t${ts}`,
+    sourceKind: 'manual_timestamp',
+    timestampMs: ts,
+    candidateLabel: params.candidateLabel ?? null,
+    confirmedLabel: null,
+    status: 'candidate',
+    occludedByHandOrKettle: false,
+    isHardNegative: params.isHardNegative ?? false,
+    excludeReason: null,
+    previewImagePath: params.previewImagePath ?? null,
+    videoId: params.videoId ?? null,
+    framePtsMs: ts,
+    roiZone: params.roiZone ?? 'center-dripper',
+    roiRect: params.roiRect ?? null,
+    imageSha256: params.imageSha256 ?? null,
+    preprocessingVersion: params.preprocessingVersion ?? null,
+    previewVerified: Boolean(params.previewImagePath),
+    eventSnapshot: null,
+  };
+}
+
+export function createManualAudioSampleAnnotation(params: {
+  readonly sessionId: string;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly candidateLabel?: AudioEventClass | null;
+  readonly negativeCategory?: AudioNegativeCategory | null;
+  readonly overlappingClasses?: readonly AudioEventClass[];
+  readonly isHardNegative?: boolean;
+}): Omit<AudioClipAnnotation, 'updatedAtIso'> {
+  const s = Math.max(0, Math.round(params.startMs));
+  const e = Math.max(s + 200, Math.round(params.endMs));
+  return {
+    sampleKey: buildManualAudioSampleKey(params.sessionId, s, e),
+    eventId: `manual_aud_${s}_${e}`,
+    sourceKind: 'manual_range',
+    originalStartMs: s,
+    originalEndMs: e,
+    adjustedStartMs: s,
+    adjustedEndMs: e,
+    candidateLabel: params.candidateLabel ?? 'ambient_noise',
+    confirmedLabel: null,
+    negativeCategory: params.negativeCategory ?? null,
+    overlappingClasses: params.overlappingClasses ?? [],
+    isHardNegative: params.isHardNegative ?? false,
+    status: 'candidate',
+    excludeReason: null,
+    previewClipPath: null,
+    playbackVerified: false,
+    eventSnapshot: null,
+  };
+}
+
+export async function loadAnnotationWorkspaceState(): Promise<AnnotationWorkspaceState | null> {
+  const loaded =
+    await readSessionTrainingAnnotationsJson<AnnotationWorkspaceState>(
+      ANNOTATION_WORKSPACE_SENTINEL_ID,
+    ).catch(() => null);
+  if (
+    loaded &&
+    (loaded.tab === 'visual' || loaded.tab === 'audio') &&
+    typeof loaded.sessionPage === 'number' &&
+    typeof loaded.samplePage === 'number'
+  ) {
+    return loaded;
+  }
+  return null;
+}
+
+export async function saveAnnotationWorkspaceState(
+  state: Omit<AnnotationWorkspaceState, 'updatedAtIso'>,
+): Promise<void> {
+  const payload: AnnotationWorkspaceState = {
+    ...state,
+    updatedAtIso: new Date().toISOString(),
+  };
+  await saveSessionTrainingAnnotationsJson(
+    ANNOTATION_WORKSPACE_SENTINEL_ID,
+    payload,
+  ).catch(() => {});
 }
 
 export function createEmptySessionTrainingAnnotations(

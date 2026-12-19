@@ -119,6 +119,28 @@ export interface UnclassifiedWeightObservation {
   readonly isStableAtEnd: boolean | null;
 }
 
+export type InferenceRuntimeStatus =
+  | 'inferred'
+  | 'model-not-bundled'
+  | 'incompatible-model'
+  | 'inference-failed';
+
+/**
+ * モデルの完全な来歴・バージョン追跡レコード（第5回レビュー §10）
+ * ファイル名のみでの管理を避け、学習実行・ハッシュ・前処理・データセット版を一意追跡する。
+ */
+export interface ModelProvenanceRecord {
+  readonly modelId: string;
+  readonly modelVersion: string;
+  readonly trainingRunId: string | null;
+  readonly modelSha256: string | null;
+  readonly labelSchemaVersion: string | null;
+  readonly preprocessingVersion: string | null;
+  readonly datasetVersion: string | null;
+  readonly trainedAtIso: string | null;
+  readonly modelFile?: string | null;
+}
+
 export interface RecognitionModelAvailability {
   readonly equipmentMillBundled: boolean;
   readonly equipmentDripperBundled: boolean;
@@ -126,6 +148,8 @@ export interface RecognitionModelAvailability {
   readonly audioClassifierBundled: boolean;
   readonly audioExtractorAvailable: boolean;
   readonly videoFrameExtractorAvailable: boolean;
+  readonly visualStateRuntimeStatus?: InferenceRuntimeStatus;
+  readonly audioModelRuntimeStatus?: InferenceRuntimeStatus;
 }
 
 export interface SessionObservationsBundle {
@@ -140,6 +164,11 @@ export interface SessionObservationsBundle {
   readonly modelVersions?: {
     readonly visualStateModelVersion: string | null;
     readonly audioModelVersion: string | null;
+  };
+  /** モデルの完全来歴（SHA-256・学習実行ID・前処理版・データセット版 / 第5回レビュー §10） */
+  readonly modelProvenance?: {
+    readonly visualState: ModelProvenanceRecord | null;
+    readonly audioEvent: ModelProvenanceRecord | null;
   };
   readonly equipmentObservations: readonly EquipmentObservation[];
   readonly visualStateObservations: readonly VisualStateObservation[];

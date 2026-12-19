@@ -30,7 +30,8 @@ RCT_EXTERN_METHOD(cleanupSessionAnalysisTempFiles
 RCT_EXTERN_METHOD(classifyDripperVisualStates
                   : (nonnull NSArray *)framePaths timestampsMs
                   : (nonnull NSArray *)timestampsMs roiRect
-                  : (nullable NSDictionary *)roiRect resolve
+                  : (nullable NSDictionary *)roiRect sessionId
+                  : (nullable NSString *)sessionId resolve
                   : (RCTPromiseResolveBlock)resolve reject
                   : (RCTPromiseRejectBlock)reject)
 
@@ -87,6 +88,17 @@ RCT_EXTERN_METHOD(shareLocalFile
 RCT_EXTERN_METHOD(copyMediaFileForExport
                   : (nonnull NSString *)sourceVideoPath destFilePath
                   : (nonnull NSString *)destFilePath resolve
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(copyConfirmedImageToExport
+                  : (nonnull NSString *)sourcePath destFilePath
+                  : (nonnull NSString *)destFilePath expectedSha256
+                  : (nullable NSString *)expectedSha256 resolve
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(getBundledModelsStatus
                   : (RCTPromiseResolveBlock)resolve reject
                   : (RCTPromiseRejectBlock)reject)
 

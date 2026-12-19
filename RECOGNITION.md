@@ -77,10 +77,10 @@ flowchart TD
   - `wet_grounds`（濡れたコーヒー粉）
   - `pouring`（注湯中）
   - `unknown`（状態不明）
-- **現行状況（データ不足の明示）:** データ契約（`DRIPPER_VISUAL_STATES` / `observations.json`）および撮影後解析パイプライン接続（`postCaptureAnalysisService.ts` / `mediaAnalysisService.ts`）まで実装済み。**学習用実画像データセットは現在 0 件（未収集）のため、専用 `.tflite` モデルは未学習・未配置**。未配置時はダミー観測結果を一切生成せず `visualStateModelAvailable: false` として正直に記録する。
+- **現行状況（データ不足の明示）:** データ契約（`DRIPPER_VISUAL_STATES` / `observations.json`）、統一 ROI 契約（`resolveTrainingRoiSpec('dripper_visual_state')` = `center-dripper`・ROI 欠損時の全体画像フォールバック禁止）、iOS/Android の 4 状態 TFLite 推論ランタイム（`inferred` / `model-not-bundled` / `incompatible-model` / `inference-failed`）、および自動配置・来歴追跡 (`scripts/deploy_trained_models.py` / `model_manifest.json`) まで実装・統合テスト済み。**実キッチン撮影画像データは現在 0 件（未収集）のため、専用 `.tflite` モデル本体は未学習・未配置**。未配置時はダミー観測結果を一切生成せず `status: 'model-not-bundled'` として正直に記録する。
 - **必要な学習データ:** 実機サイドビュー録画から抽出した ROI フレーム（各クラス最低 200〜400 枚、透明樹脂・陶器・ガラス等の材質差、暗所・湯気・ケトル/手の遮蔽込み）。同一撮影セッションの連続フレームが Train / Val / Test に跨らないよう `sessionId` 単位でグループ分割する。
-- **モデル候補:** MobileNetV3-Small または EfficientNet-Lite0（入力 `[1, 224, 224, 3]` RGB、Float16 / INT8 量子化 TFLite）＋ 撮影後タイムライン上の時系列スムージング（メジアンフィルタ／状態遷移制約）。
-- **評価方法:** `sessionId` グループ化 Train / Val / Held-out Test 3 分割で Test Loss・Accuracy・Macro-F1・Per-class Precision/Recall/F1・混同行列を計測し、特に `dry_paper` vs `wet_paper` および `dry_grounds` vs `wet_grounds` の混同率を監視する（成果物はすべて `ml/runs/` へ保存）。
+- **モデル仕様:** MobileNetV3-Small（`include_preprocessing=False` 明示で二重正規化を防止、入力 `[1, 224, 224, 3]` Bilinear RGB `(pixel - 127.5) / 127.5` Float32、出力 `[1, 9]` Softmax、Float16 重み量子化 TFLite）。
+- **評価方法:** `sessionId` グループ化 Train / Val / Held-out Test 3 分割で Test Loss・Accuracy・全クラス基準 Macro-F1（未評価クラスを除外した数値のみでの合格判定を禁止）・Per-class Precision/Recall/F1・混同行列を計測し、特に `dry_paper` vs `wet_paper` および `dry_grounds` vs `wet_grounds` の混同率を監視する（成果物はすべて `ml/runs/` へ保存）。
 
 ### 2.3 系統 3：音響イベント認識（Audio Event Recognition）
 - **担当:** 元動画の音声トラックを利用した撮影後解析（および将来の軽量検出）。
@@ -99,10 +99,14 @@ flowchart TD
   - 異なる機種・生活騒音・会話・BGM による誤認識を評価セットに含める。
   - マイク権限がない／音声録音 OFF の場合は、音響解析を `status: 'unavailable'`（未取得）として記録し、エラー落ちや偽データ生成を行わない。
   - 固定配列による疑似オーディオモニター表示は厳禁とする。
-- **現行状況（データ不足の明示）:** データ契約（`AUDIO_EVENT_CLASSES` / `AudioSpectralFrame`）、周波数特徴ベース分類器（`classifyAudioEventsFromSpectralFrames`）、および撮影後解析パイプライン接続（`postCaptureAnalysisService.ts`）まで実装・統合テスト済み。**学習用実音声データセットは現在 0 件（未収集）のため、専用音響 TFLite モデルおよびネイティブ音声抽出ブリッジは未学習・未リンク**。音声未抽出時はダミー音響イベントを一切生成しない。
-- **必要な学習データ:** 実機録画音声（16kHz mono PCM、0.96s〜1.0s 窓）から `sessionId` 単位で収集した 8 クラスデータ（複数機種の電動・手挽きグラインダー、ケトル沸騰、注湯、廃棄、操作音に加え、ハードネガティブとして会話・BGM・水道水・生活騒音を含める）。
-- **モデル候補:** YAMNet 転移学習ヘッド（16kHz Log-Mel 64-bin 入力）または軽量 DS-CNN / MobileNetV2（Float16 / INT8 量子化 TFLite）。
-- **評価方法:** `sessionId` グループ化 3 分割で Macro-F1・Per-class Precision/Recall/F1・混同行列・環境音/会話/BGM に対する偽陽性率（FPR）・グラインド開始/終了のイベント IoU（±1.0s 境界許容）を評価し、`ml/runs/` へ全成果物を保存する。
+- **現行状況（データ不足の明示）:** データ契約（`AUDIO_EVENT_CLASSES` / `AudioSpectralFrame`）、iOS/Android 双方のネイティブ音声抽出＆4状態 TFLite 推論ランタイム（`classifyAudioEventsWithTFLite` / O(1) ストリーミング窓抽出）、および周波数特徴ベース分類器まで実装・統合テスト済み。`scripts/verify_logmel_parity.py` により Python 基準値と Swift `MediaAnalysisCore` の数値一致を検証済み（無音 `maxAbsDiff=2e-7`・多音+ノイズ `maxAbsDiff=1.62e-5`・短時間末尾パディング・65秒ストリーミング・44.1kHzステレオ・48kHz・非ゼロPTSオフセット検証済、Kotlin契約一致確認済）。**実キッチン録音データは現在 0 件（未収集）のため、専用音響 `.tflite` モデル本体は未学習・未配置**。
+- **正式採用モデル仕様（第5回レビュー §8 統一）:**
+  - **初期製品版正式採用:** `Log-Mel DS-CNN`（`16kHz mono PCM`, `0.96s` 窓 / `0.48s` ホップ, `400` サンプル STFT フレーム / `160` ステップ / `512` 点 FFT, Periodic Hann `0.5*(1 - cos(2*pi*n/400))`, `64-bin` HTK Mel `80–7600Hz` [Mel 軸線形・DC ビン 0], `log(mel + 1e-6)`, Float32, 入力 `[1, 96, 64, 1]`, 出力 `[1, 8]` Softmax）。
+  - **YAMNet (`yamnet_end2end`) の扱い:** 実験専用（`--mode experimental_partial`）として残置するが、`scripts/deploy_trained_models.py` および iOS/Android の `model_manifest.json` 検証により製品版への自動配置・実行を明示的にブロックする。
+- **一括学習・自動配置ワークフロー:**
+  - 複数エクスポート統合＆品質監査: `ml/train_coffee_models.py --task merge` / `--task inspect --mode production_full`
+  - Colab 一括実行: `ml/CoffeeVideoMemo_StateAndAudio_Colab.ipynb`（`ml/run_colab_pipeline.py` + `ml/requirements-colab.txt`）
+  - 学習済みモデル自動検証・両OS配置・`project.pbxproj` 登録・`model_manifest.json` 更新: `scripts/deploy_trained_models.py --run-dir ml/runs/<run_id>`
 
 ### 2.4 系統 4：マルチモーダル工程認識（Multimodal Timeline Fusion）
 - **担当:** 画像観測（系統 1・2）・音響観測（系統 3）・BLE テレメトリ（重量・流速・安定フラグ・Tare・欠損）・時系列コンテキストを統合し、[DATA_SCHEMA.md](./DATA_SCHEMA.md) §3 の 24 種工程イベント候補を生成する純粋ドメイン層。

@@ -131,17 +131,39 @@ npx react-native run-ios
 
 ## テストコマンド
 
-実際のテストスクリプト名は `package.json` を確認してください。一般的には以下のような設定を利用します。
-
 ```bash
-# package.jsonに対応スクリプトが存在する場合のみ実行
-npm test
+# coffee-master スキーマ・参照整合性
+npm run validate:master
 
-# TypeScript設定が存在する場合の例
-npx tsc --noEmit
+# TypeScript 型チェック・ESLint・Jest 全テスト
+npm run typecheck
+npm run lint
+npm test -- --watchAll=false
+
+# TFLite 配置ハッシュ整合・Python 品質監査/統合/自動配置テスト・Log-Mel 数値一致検証
+python3 ml/verify_tflite_models.py --check-parity-only
+python3 scripts/test_ml_pipeline.py
+python3 scripts/verify_logmel_parity.py
 ```
 
-テストが未設定の場合は先にテストランナーと設定ファイルを導入してください。コマンドを実行していないのに「テスト済み」とは記載しません。
+## 実機検証・学習データ収録の最短手順
+
+1. **iOS 実機投入（最優先）:**
+   - `ios/CoffeeVideoMemo.xcworkspace` を Xcode で開き、Signing & Capabilities にご自身の Apple Developer Team を設定して実 iPhone へ Run（必要に応じて事前に `cd ios && pod install`）。
+   - アプリ起動後、`SETTINGS` → **開発者モード（診断・詳細）** を開き、**実機検証プリフライト（12項目一括確認）** で `MediaAnalysisBridge 接続済`・カメラ解像度/30fps・AEロック・TES017・AIモデル・空きストレージを確認する。
+2. **Android ビルド（ローカル JBR / JDK 21 利用時）:**
+   - `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME="$HOME/Library/Android/sdk" ./android/gradlew -p android :app:assembleDebug`
+3. **初回 12 工程の収録と検証資料出力:**
+   - 豆 15g 計量 → グラインド → ペーパーセット → 120g リンス → リンス水廃棄 → 粉投入 → Tare → 蒸らし → 合計 250g 抽出注湯 → 落ち切り → ドリッパー取り外し → 移し替えを、**手動計量用途選択あり／なし**で撮影する（モデル未学習工程は未取得として正常処理）。
+   - 撮影後、`SETTINGS` 開発者モードの **検証資料ZIPを一括作成**（元動画同梱は任意・明示同意時のみ）から AirDrop / ファイル保存で PC へ取り出す。
+4. **学習データ収録後の Colab 学習＆自動配置コマンド:**
+   - `SETTINGS` 開発者モードの **学習アノテーション** で ROI 画像・音声区間（任意時刻・負例含む）を個別確認・確定し、**Colab用データセットをローカル出力** → ZIP 共有で PC へ移動する。
+   - 複数エクスポート統合＆品質監査:
+     `python3 ml/train_coffee_models.py --task merge --merge-exports export1.zip export2.zip --merged-out /tmp/merged_ds --dataset-version kitchen-v1`
+     `python3 ml/train_coffee_models.py --task inspect --export-dir /tmp/merged_ds --mode production_full`
+   - Colab 一括学習: `ml/CoffeeVideoMemo_StateAndAudio_Colab.ipynb` を開き `USER_UPLOAD_CONSENT = True` と `INPUT_ZIPS` を設定して **すべてのセルを実行**（または `python3 ml/run_colab_pipeline.py --inputs export1.zip export2.zip --tasks both --dataset-version kitchen-v1 --mode production_full`）。
+   - 学習成果物の自動検証＆ iOS/Android 一括配置:
+     `python3 scripts/deploy_trained_models.py --run-dir ml/runs/<visual_run> --run-dir ml/runs/<audio_run>`
 
 ## トラブルシューティング
 

@@ -5,6 +5,7 @@ import {
 } from '../domain/brewSession';
 import type { SessionObservationsBundle } from '../domain/recognitionObservations';
 import type { TelemetryRecord } from '../domain/timemoreScaleProtocol';
+import { getMediaAnalysisAdapter } from '../platform/mediaAnalysisService';
 import { logDiagnostic } from '../shared/diagnostics/diagnosticLogger';
 
 /**
@@ -792,10 +793,21 @@ export async function updateBrewSession(
 }
 
 /**
- * セッションJSONサイドカーを削除する
+ * セッションJSONサイドカーおよび関連補助ファイル・解析一時ファイルを安全に削除する（第5回レビュー §13）
  */
 export async function deleteBrewSession(sessionId: string): Promise<void> {
   return enqueueSessionOperation(sessionId, async () => {
     await activeStorageAdapter.deleteSessionJson(sessionId);
+    try {
+      const adapter = getMediaAnalysisAdapter();
+      await adapter.cleanupSessionAnalysisTempFiles?.(sessionId);
+    } catch (err) {
+      logDiagnostic({
+        category: 'session',
+        level: 'warn',
+        code: 'session/delete-temp-cleanup-failed',
+        message: `セッション (${sessionId}) 削除後の一時解析ファイル整理で警告が発生しました: ${err instanceof Error ? err.message : 'unknown'}`,
+      });
+    }
   });
 }

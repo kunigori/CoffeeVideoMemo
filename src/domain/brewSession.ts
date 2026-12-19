@@ -282,6 +282,42 @@ export interface SessionAnalysisMeta {
     readonly audioEvent: string | null;
     readonly multimodal: string | null;
   };
+  /** モデルの完全来歴（SHA-256・学習実行ID・前処理版・データセット版 / 第5回レビュー §10） */
+  readonly modelProvenance?: {
+    readonly visualState?: {
+      readonly modelId: string;
+      readonly modelVersion: string;
+      readonly trainingRunId: string | null;
+      readonly modelSha256: string | null;
+      readonly labelSchemaVersion: string | null;
+      readonly preprocessingVersion: string | null;
+      readonly datasetVersion: string | null;
+      readonly trainedAtIso: string | null;
+    } | null;
+    readonly audioEvent?: {
+      readonly modelId: string;
+      readonly modelVersion: string;
+      readonly trainingRunId: string | null;
+      readonly modelSha256: string | null;
+      readonly labelSchemaVersion: string | null;
+      readonly preprocessingVersion: string | null;
+      readonly datasetVersion: string | null;
+      readonly trainedAtIso: string | null;
+    } | null;
+  };
+  /** 推論ランタイムの4状態識別（inferred / model-not-bundled / incompatible-model / inference-failed） */
+  readonly runtimeStatus?: {
+    readonly visualState:
+      | 'inferred'
+      | 'model-not-bundled'
+      | 'incompatible-model'
+      | 'inference-failed';
+    readonly audioEvent:
+      | 'inferred'
+      | 'model-not-bundled'
+      | 'incompatible-model'
+      | 'inference-failed';
+  };
   readonly errorMessage: string | null;
   /** analysis_job.json の永続化が成功しており再起動後に復旧可能か（第3回レビュー §5） */
   readonly recoverable?: boolean;

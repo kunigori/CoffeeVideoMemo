@@ -28,9 +28,13 @@ import {
 import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
 import {
   NormalizedRect,
-  PLACEMENT_GUIDE_ZONES,
   PlacementZoneId,
 } from '../../camera/constants';
+import {
+  isEventSnapshotDrifted,
+  resolveTrainingRoiSpec,
+  VISUAL_STATE_PREPROCESSING_VERSION,
+} from './trainingSampleSpec';
 
 /**
  * 開発者モード専用：学習データ収集・ポータブル相対パス・ZIP共有サービス（第3回 §3 / 第4回 §1・§2・§3）
@@ -92,13 +96,19 @@ export interface ExportedVisualFrameRecord {
   readonly sampleKey: string;
   readonly sessionId: string;
   readonly split: DatasetSplit;
+  readonly sourceKind?: 'process_event' | 'manual_timestamp';
+  readonly videoId?: string;
+  readonly framePtsMs?: number;
   readonly timestampMs: number;
   /** エクスポートルートからの相対パス（例: `frames/xxx_full.jpg`） */
   readonly framePath: string;
   readonly roiZone: PlacementZoneId;
   readonly roiRect: NormalizedRect;
-  /** エクスポートルートからの相対パス（例: `frames/xxx_roi.jpg`） */
-  readonly roiCropPath: string | null;
+  /** エクスポートルートからの相対パス（例: `frames/xxx_roi.jpg`）。ドリッパー状態モデルでは必須 */
+  readonly roiCropPath: string;
+  readonly imageSha256?: string | null;
+  readonly preprocessingVersion: string;
+  readonly reusedConfirmedPreviewImage?: boolean;
   /** 個別確定済みの画像状態ラベル（未確定時は null — 工程確定のみでは埋めない） */
   readonly visualStateLabel: DripperVisualState | null;
   /** 工程から参考推定された候補ラベル（正解ラベルとは明確に分離） */
@@ -106,8 +116,9 @@ export interface ExportedVisualFrameRecord {
   readonly annotationStatus: SampleAnnotationStatus;
   readonly groundTruthConfirmed: boolean;
   readonly occludedByHandOrKettle: boolean;
+  readonly isHardNegative?: boolean;
   readonly sourceProcessEventId: string;
-  readonly processEventLabel: BrewProcessEventType;
+  readonly processEventLabel: BrewProcessEventType | 'manual_sample';
   readonly processConfirmationStatus: ConfirmationStatus;
   readonly equipment: TrainingSampleEquipmentMeta;
   readonly captureConditions: TrainingCaptureConditionsMeta;
@@ -119,6 +130,7 @@ export interface ExportedAudioClipRecord {
   readonly sampleKey: string;
   readonly sessionId: string;
   readonly split: DatasetSplit;
+  readonly sourceKind?: 'process_event' | 'manual_range';
   readonly startMs: number;
   readonly endMs: number;
   /** エクスポートルートからの相対パス（例: `audio/xxx.wav`） */
@@ -130,10 +142,12 @@ export interface ExportedAudioClipRecord {
   /** 工程から参考推定された候補ラベル */
   readonly candidateAudioEventLabel: AudioEventClass | null;
   readonly negativeCategory: AudioNegativeCategory | null;
+  readonly overlappingClasses?: readonly AudioEventClass[];
+  readonly isHardNegative?: boolean;
   readonly annotationStatus: SampleAnnotationStatus;
   readonly groundTruthConfirmed: boolean;
   readonly sourceProcessEventId: string;
-  readonly processEventLabel: BrewProcessEventType;
+  readonly processEventLabel: BrewProcessEventType | 'manual_sample';
   readonly processConfirmationStatus: ConfirmationStatus;
   readonly equipment: TrainingSampleEquipmentMeta;
   readonly captureConditions: TrainingCaptureConditionsMeta;
@@ -527,25 +541,12 @@ export function inferAudioEventLabelForProcess(
   }
 }
 
-function getZoneRoiRect(zoneId: PlacementZoneId): NormalizedRect {
-  const found = PLACEMENT_GUIDE_ZONES.find(z => z.id === zoneId);
-  return (
-    found?.normalizedRect ?? {
-      x: 0.33,
-      y: 0.14,
-      width: 0.34,
-      height: 0.64,
-    }
-  );
-}
-
-function selectTargetZoneForProcess(
-  eventType: BrewProcessEventType,
-): PlacementZoneId {
-  if (eventType === 'grinding' || eventType === 'adjust_grind_setting') {
-    return 'left-mill';
-  }
-  return 'center-dripper';
+/**
+ * ドリッパー状態認識（9状態）の ROI はアノテーション・書き出し・推論のすべてで
+ * `resolveTrainingRoiSpec('dripper_visual_state')` (center-dripper) に完全統一する（第5回レビュー §5）。
+ */
+function getUnifiedDripperVisualRoi() {
+  return resolveTrainingRoiSpec('dripper_visual_state');
 }
 
 export function buildSampleTimestampsForEvent(
@@ -653,7 +654,7 @@ export async function exportConfirmedSessionsForTraining(
   const framesDirAbsolute = `${exportDirAbsolute}/frames`;
   const audioDirAbsolute = `${exportDirAbsolute}/audio`;
 
-  // 重複セッションを排除し、対象イベントを持つセッション集合を確定
+  // 重複セッションを排除し、対象イベントまたは任意アノテーションを持つセッション集合を確定
   const uniqueSessionsById = new Map<string, BrewSession>();
   for (const s of sessions) {
     if (!uniqueSessionsById.has(s.sessionId)) {
@@ -664,8 +665,14 @@ export async function exportConfirmedSessionsForTraining(
   const eligibleSessions: Array<{
     readonly session: BrewSession;
     readonly events: readonly ProcessEvent[];
+    readonly savedAnnotations: SessionTrainingAnnotations | null;
   }> = [];
   for (const session of uniqueSessionsById.values()) {
+    const savedAnnotations =
+      options.annotationsBySession?.[session.sessionId] ??
+      (await loadSessionTrainingAnnotations(session.sessionId).catch(
+        () => null,
+      ));
     const evs = (session.processEvents ?? []).filter(ev => {
       if (ev.deletedByUser) {
         return false;
@@ -678,8 +685,17 @@ export async function exportConfirmedSessionsForTraining(
       }
       return true;
     });
-    if (evs.length > 0) {
-      eligibleSessions.push({ session, events: evs });
+    const hasManualSamples = Boolean(
+      savedAnnotations &&
+        (Object.values(savedAnnotations.visualAnnotations).some(
+          v => v.sourceKind === 'manual_timestamp' && v.status !== 'excluded',
+        ) ||
+          Object.values(savedAnnotations.audioAnnotations).some(
+            a => a.sourceKind === 'manual_range' && a.status !== 'excluded',
+          )),
+    );
+    if (evs.length > 0 || hasManualSamples) {
+      eligibleSessions.push({ session, events: evs, savedAnnotations });
     }
   }
 
@@ -702,6 +718,7 @@ export async function exportConfirmedSessionsForTraining(
   }
 
   const seenVisualIds = new Set<string>();
+  const seenVisualHashesBySession = new Map<string, Set<string>>();
   const seenAudioIds = new Set<string>();
   const seenSegmentIds = new Set<string>();
   let deduplicatedCount = 0;
@@ -712,13 +729,15 @@ export async function exportConfirmedSessionsForTraining(
   const visualStateCounts: Record<string, number> = {};
   const audioEventCounts: Record<string, number> = {};
 
-  for (const { session, events } of eligibleSessions) {
+  const unifiedVisualRoi = getUnifiedDripperVisualRoi();
+
+  for (const { session, events, savedAnnotations } of eligibleSessions) {
     const split = sessionSplits[session.sessionId] ?? 'train';
-    const savedAnnotations =
-      options.annotationsBySession?.[session.sessionId] ??
-      (await loadSessionTrainingAnnotations(session.sessionId).catch(
-        () => null,
-      ));
+    let sessionHashes = seenVisualHashesBySession.get(session.sessionId);
+    if (!sessionHashes) {
+      sessionHashes = new Set<string>();
+      seenVisualHashesBySession.set(session.sessionId, sessionHashes);
+    }
 
     const equipment: TrainingSampleEquipmentMeta = {
       millName:
@@ -764,6 +783,98 @@ export async function exportConfirmedSessionsForTraining(
       }
     }
 
+    const extractOrReuseVisualSample = async (params: {
+      readonly sampleId: string;
+      readonly sampleKey: string;
+      readonly baseName: string;
+      readonly tsMs: number;
+      readonly savedPreviewPath?: string | null;
+      readonly savedImageSha256?: string | null;
+    }): Promise<{
+      readonly relFramePath: string;
+      readonly relRoiPath: string;
+      readonly actualTsMs: number;
+      readonly imageSha256: string | null;
+      readonly reusedConfirmedPreviewImage: boolean;
+    } | null> => {
+      // 人間が確認済みの ROI 画像そのものが存在する場合は SHA-256 検証付きでそのままコピー再利用（第5回レビュー §5）
+      if (params.savedPreviewPath && adapter.copyConfirmedImageToExport) {
+        const destAbs = `${framesDirAbsolute}/${params.baseName}_roi.jpg`;
+        const copyRes = await adapter
+          .copyConfirmedImageToExport(
+            params.savedPreviewPath,
+            destAbs,
+            params.savedImageSha256 ?? null,
+          )
+          .catch(() => null);
+        if (copyRes?.copied && copyRes.copiedPath) {
+          const relRoi = toExportRelativePath(
+            copyRes.copiedPath,
+            exportDirAbsolute,
+          );
+          if (relRoi) {
+            return {
+              relFramePath: relRoi,
+              relRoiPath: relRoi,
+              actualTsMs: params.tsMs,
+              imageSha256: copyRes.sha256 ?? params.savedImageSha256 ?? null,
+              reusedConfirmedPreviewImage: true,
+            };
+          }
+        }
+      }
+
+      const frameRes = await adapter
+        .extractTrainingFrameWithRoi?.(
+          session.video.localPath,
+          params.tsMs,
+          framesDirAbsolute,
+          params.baseName,
+          unifiedVisualRoi.roiRect,
+        )
+        .catch(err => {
+          failedExtractions.push({
+            sampleId: params.sampleId,
+            sessionId: session.sessionId,
+            mediaType: 'visual_frame',
+            reason: err instanceof Error ? err.message : 'frame-extract-error',
+          });
+          return null;
+        });
+
+      const relFramePath = toExportRelativePath(
+        frameRes?.framePath,
+        exportDirAbsolute,
+      );
+      const relRoiPath = toExportRelativePath(
+        frameRes?.roiCropPath,
+        exportDirAbsolute,
+      );
+
+      // 第5回レビュー §5: ROI抽出失敗時に全体画像を無条件でドリッパー状態モデルの学習データへ使用しない
+      if (!relFramePath || !relRoiPath) {
+        if (!failedExtractions.some(f => f.sampleId === params.sampleId)) {
+          failedExtractions.push({
+            sampleId: params.sampleId,
+            sessionId: session.sessionId,
+            mediaType: 'visual_frame',
+            reason: !relFramePath
+              ? 'frame-extractor-returned-null'
+              : 'roi-crop-failed-no-fullframe-fallback',
+          });
+        }
+        return null;
+      }
+
+      return {
+        relFramePath,
+        relRoiPath,
+        actualTsMs: frameRes?.timestampMs ?? params.tsMs,
+        imageSha256: frameRes?.roiSha256 ?? frameRes?.frameSha256 ?? null,
+        reusedConfirmedPreviewImage: false,
+      };
+    };
+
     for (const ev of events) {
       const defaultStart = Math.max(0, Math.round(ev.startMs));
       const defaultEnd =
@@ -777,8 +888,8 @@ export async function exportConfirmedSessionsForTraining(
         equipment.millName,
       );
 
-      const roiZone = selectTargetZoneForProcess(ev.eventType);
-      const roiRect = getZoneRoiRect(roiZone);
+      const roiZone = unifiedVisualRoi.roiZone;
+      const roiRect = unifiedVisualRoi.roiRect;
       const timestamps = buildSampleTimestampsForEvent(
         ev,
         session.video.durationMs,
@@ -801,7 +912,19 @@ export async function exportConfirmedSessionsForTraining(
         }
         seenVisualIds.add(sampleId);
 
-        const savedVis = savedAnnotations?.visualAnnotations[sampleKey];
+        const rawSavedVis = savedAnnotations?.visualAnnotations[sampleKey];
+        // 工程イベントが変更・大幅シフトしていた場合は旧確定ラベルを誤適用しない（第5回レビュー §4）
+        const visDrifted = isEventSnapshotDrifted(
+          rawSavedVis?.eventSnapshot,
+          ev,
+        );
+        const savedVis = visDrifted ? undefined : rawSavedVis;
+        if (visDrifted && rawSavedVis?.status === 'confirmed') {
+          warnings.push(
+            `工程変更により旧画像アノテーション (${sampleKey}) の自動再利用を無効化しました。再確認が必要です。`,
+          );
+        }
+
         if (savedVis?.status === 'excluded') {
           visualExcludedCount += 1;
           continue;
@@ -828,67 +951,52 @@ export async function exportConfirmedSessionsForTraining(
         }
 
         const baseName = `${session.sessionId}_${ev.eventId}_t${tsMs}`;
-        const frameRes = await adapter
-          .extractTrainingFrameWithRoi?.(
-            session.video.localPath,
-            tsMs,
-            framesDirAbsolute,
-            baseName,
-            roiRect,
-          )
-          .catch(err => {
-            failedExtractions.push({
-              sampleId,
-              sessionId: session.sessionId,
-              mediaType: 'visual_frame',
-              reason: err instanceof Error ? err.message : 'frame-extract-error',
-            });
-            return null;
-          });
-
-        const relFramePath = toExportRelativePath(
-          frameRes?.framePath,
-          exportDirAbsolute,
-        );
-        const relRoiPath = toExportRelativePath(
-          frameRes?.roiCropPath,
-          exportDirAbsolute,
-        );
-
-        // 第4回レビュー §3: 抽出失敗したサンプルを有効な学習データとして集計しない
-        if (!relFramePath) {
-          if (!failedExtractions.some(f => f.sampleId === sampleId)) {
-            failedExtractions.push({
-              sampleId,
-              sessionId: session.sessionId,
-              mediaType: 'visual_frame',
-              reason: 'frame-extractor-returned-null',
-            });
-          }
+        const extracted = await extractOrReuseVisualSample({
+          sampleId,
+          sampleKey,
+          baseName,
+          tsMs,
+          savedPreviewPath: savedVis?.previewImagePath ?? null,
+          savedImageSha256: savedVis?.imageSha256 ?? null,
+        });
+        if (!extracted) {
           continue;
         }
 
-        extractedFrameRelPaths.push(relFramePath);
-        if (relRoiPath) {
-          extractedRoiRelPaths.push(relRoiPath);
+        if (extracted.imageSha256 && sessionHashes.has(extracted.imageSha256)) {
+          deduplicatedCount += 1;
+          continue;
         }
+        if (extracted.imageSha256) {
+          sessionHashes.add(extracted.imageSha256);
+        }
+
+        extractedFrameRelPaths.push(extracted.relFramePath);
+        extractedRoiRelPaths.push(extracted.relRoiPath);
 
         visualFrames.push({
           sampleId,
           sampleKey,
           sessionId: session.sessionId,
           split,
-          timestampMs: frameRes?.timestampMs ?? tsMs,
-          framePath: relFramePath,
+          sourceKind: 'process_event',
+          videoId: session.video.localPath,
+          framePtsMs: extracted.actualTsMs,
+          timestampMs: extracted.actualTsMs,
+          framePath: extracted.relFramePath,
           roiZone,
           roiRect,
-          roiCropPath: relRoiPath,
+          roiCropPath: extracted.relRoiPath,
+          imageSha256: extracted.imageSha256,
+          preprocessingVersion: VISUAL_STATE_PREPROCESSING_VERSION,
+          reusedConfirmedPreviewImage: extracted.reusedConfirmedPreviewImage,
           visualStateLabel: confirmedVisualLabel,
           candidateVisualStateLabel: savedVis?.candidateLabel ?? candidateVisual,
           annotationStatus,
           groundTruthConfirmed:
             annotationStatus === 'confirmed' && confirmedVisualLabel !== null,
           occludedByHandOrKettle: savedVis?.occludedByHandOrKettle ?? false,
+          isHardNegative: savedVis?.isHardNegative ?? false,
           sourceProcessEventId: ev.eventId,
           processEventLabel: ev.eventType,
           processConfirmationStatus: ev.confirmationStatus,
@@ -902,7 +1010,14 @@ export async function exportConfirmedSessionsForTraining(
       // 音声クリップ抽出（保存済みアノテーションの開始・終了調整値を再利用）
       const audioSampleKey = buildAudioSampleKey(session.sessionId, ev.eventId);
       const audioSampleId = `aud_${session.sessionId}_${ev.eventId}`;
-      const savedAud = savedAnnotations?.audioAnnotations[audioSampleKey];
+      const rawSavedAud = savedAnnotations?.audioAnnotations[audioSampleKey];
+      const audDrifted = isEventSnapshotDrifted(rawSavedAud?.eventSnapshot, ev);
+      const savedAud = audDrifted ? undefined : rawSavedAud;
+      if (audDrifted && rawSavedAud?.status === 'confirmed') {
+        warnings.push(
+          `工程変更により旧音声アノテーション (${audioSampleKey}) の自動再利用を無効化しました。再確認が必要です。`,
+        );
+      }
       const evStart = savedAud?.adjustedStartMs ?? defaultStart;
       const evEnd = savedAud?.adjustedEndMs ?? defaultEnd;
 
@@ -967,6 +1082,7 @@ export async function exportConfirmedSessionsForTraining(
                 sampleKey: audioSampleKey,
                 sessionId: session.sessionId,
                 split,
+                sourceKind: 'process_event',
                 startMs: evStart,
                 endMs: evEnd,
                 audioClipPath: relAudioClipPath,
@@ -976,6 +1092,8 @@ export async function exportConfirmedSessionsForTraining(
                 candidateAudioEventLabel:
                   savedAud?.candidateLabel ?? candidateAudio,
                 negativeCategory: savedAud?.negativeCategory ?? null,
+                overlappingClasses: savedAud?.overlappingClasses ?? [],
+                isHardNegative: savedAud?.isHardNegative ?? false,
                 annotationStatus: audioAnnotationStatus,
                 groundTruthConfirmed:
                   audioAnnotationStatus === 'confirmed' &&
@@ -1052,6 +1170,171 @@ export async function exportConfirmedSessionsForTraining(
         licenseInfo,
       });
       incrementCount(processEventCounts, ev.eventType);
+    }
+
+    // 第5回レビュー §6: 工程イベントに紐づかない任意時刻画像・任意区間負例音声サンプルを書き出す
+    if (savedAnnotations) {
+      const manualVisuals = Object.values(
+        savedAnnotations.visualAnnotations,
+      ).filter(v => v.sourceKind === 'manual_timestamp');
+      for (const mv of manualVisuals) {
+        if (mv.status === 'excluded') {
+          visualExcludedCount += 1;
+          continue;
+        }
+        const sampleId = `vis_${session.sessionId}_${mv.eventId}_t${mv.timestampMs}`;
+        if (seenVisualIds.has(sampleId)) {
+          deduplicatedCount += 1;
+          continue;
+        }
+        seenVisualIds.add(sampleId);
+
+        const extracted = await extractOrReuseVisualSample({
+          sampleId,
+          sampleKey: mv.sampleKey,
+          baseName: `${session.sessionId}_${mv.eventId}_t${mv.timestampMs}`,
+          tsMs: mv.timestampMs,
+          savedPreviewPath: mv.previewImagePath ?? null,
+          savedImageSha256: mv.imageSha256 ?? null,
+        });
+        if (!extracted) {
+          continue;
+        }
+        if (extracted.imageSha256 && sessionHashes.has(extracted.imageSha256)) {
+          deduplicatedCount += 1;
+          continue;
+        }
+        if (extracted.imageSha256) {
+          sessionHashes.add(extracted.imageSha256);
+        }
+
+        const confirmedLabel =
+          mv.status === 'confirmed' ? mv.confirmedLabel : null;
+        visualFrames.push({
+          sampleId,
+          sampleKey: mv.sampleKey,
+          sessionId: session.sessionId,
+          split,
+          sourceKind: 'manual_timestamp',
+          videoId: session.video.localPath,
+          framePtsMs: extracted.actualTsMs,
+          timestampMs: extracted.actualTsMs,
+          framePath: extracted.relFramePath,
+          roiZone: unifiedVisualRoi.roiZone,
+          roiRect: unifiedVisualRoi.roiRect,
+          roiCropPath: extracted.relRoiPath,
+          imageSha256: extracted.imageSha256,
+          preprocessingVersion: VISUAL_STATE_PREPROCESSING_VERSION,
+          reusedConfirmedPreviewImage: extracted.reusedConfirmedPreviewImage,
+          visualStateLabel: confirmedLabel,
+          candidateVisualStateLabel: mv.candidateLabel,
+          annotationStatus: mv.status,
+          groundTruthConfirmed:
+            mv.status === 'confirmed' && confirmedLabel !== null,
+          occludedByHandOrKettle: mv.occludedByHandOrKettle,
+          isHardNegative: mv.isHardNegative ?? false,
+          sourceProcessEventId: mv.eventId,
+          processEventLabel: 'manual_sample',
+          processConfirmationStatus: 'confirmed',
+          equipment,
+          captureConditions,
+          licenseInfo,
+        });
+        incrementCount(visualStateCounts, confirmedLabel);
+      }
+
+      const manualAudios = Object.values(
+        savedAnnotations.audioAnnotations,
+      ).filter(a => a.sourceKind === 'manual_range');
+      for (const ma of manualAudios) {
+        if (ma.status === 'excluded') {
+          audioExcludedCount += 1;
+          continue;
+        }
+        const audioSampleId = `aud_${session.sessionId}_${ma.eventId}`;
+        if (seenAudioIds.has(audioSampleId)) {
+          deduplicatedCount += 1;
+          continue;
+        }
+        seenAudioIds.add(audioSampleId);
+
+        if (
+          session.recordingSync?.audioRecorded !== false &&
+          ma.adjustedEndMs > ma.adjustedStartMs
+        ) {
+          const audioBase = `${session.sessionId}_${ma.eventId}_${ma.adjustedStartMs}_${ma.adjustedEndMs}ms`;
+          const clipRes = await adapter
+            .extractTrainingAudioClipWav?.(
+              session.video.localPath,
+              ma.adjustedStartMs,
+              ma.adjustedEndMs,
+              audioDirAbsolute,
+              audioBase,
+            )
+            .catch(err => {
+              failedExtractions.push({
+                sampleId: audioSampleId,
+                sessionId: session.sessionId,
+                mediaType: 'audio_clip',
+                reason:
+                  err instanceof Error ? err.message : 'audio-extract-error',
+              });
+              return null;
+            });
+
+          if (clipRes && clipRes.audioTrackPresent && clipRes.audioClipPath) {
+            const relAudio = toExportRelativePath(
+              clipRes.audioClipPath,
+              exportDirAbsolute,
+            );
+            if (relAudio) {
+              const confirmedLabel =
+                ma.status === 'confirmed' ? ma.confirmedLabel : null;
+              const overlappingSpectral = sessionSpectralFrames.filter(
+                sf =>
+                  sf.endMs >= ma.adjustedStartMs &&
+                  sf.startMs <= ma.adjustedEndMs,
+              );
+              audioClips.push({
+                sampleId: audioSampleId,
+                sampleKey: ma.sampleKey,
+                sessionId: session.sessionId,
+                split,
+                sourceKind: 'manual_range',
+                startMs: ma.adjustedStartMs,
+                endMs: ma.adjustedEndMs,
+                audioClipPath: relAudio,
+                sampleRateHz: clipRes.sampleRateHz,
+                audioSpectralFeatures: overlappingSpectral,
+                audioEventLabel: confirmedLabel,
+                candidateAudioEventLabel: ma.candidateLabel,
+                negativeCategory: ma.negativeCategory,
+                overlappingClasses: ma.overlappingClasses ?? [],
+                isHardNegative: ma.isHardNegative ?? false,
+                annotationStatus: ma.status,
+                groundTruthConfirmed:
+                  ma.status === 'confirmed' && confirmedLabel !== null,
+                sourceProcessEventId: ma.eventId,
+                processEventLabel: 'manual_sample',
+                processConfirmationStatus: 'confirmed',
+                equipment,
+                captureConditions,
+                licenseInfo,
+              });
+              incrementCount(audioEventCounts, confirmedLabel);
+            }
+          } else if (
+            !failedExtractions.some(f => f.sampleId === audioSampleId)
+          ) {
+            failedExtractions.push({
+              sampleId: audioSampleId,
+              sessionId: session.sessionId,
+              mediaType: 'audio_clip',
+              reason: clipRes?.reason ?? 'audio-clip-unavailable',
+            });
+          }
+        }
+      }
     }
   }
 

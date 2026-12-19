@@ -190,12 +190,76 @@ struct VerifyRunner {
         printJson([
           "audioTrackPresent": res.audioTrackPresent,
           "durationMs": res.durationMs,
+          "firstAudioPtsMs": res.firstAudioPtsMs,
           "windowCount": res.patches.count,
           "patchLength": firstPatch?.values.count ?? 0,
           "firstWindowStartMs": firstPatch?.startMs ?? 0,
           "firstWindowEndMs": firstPatch?.endMs ?? 0,
           "lastWindowEndMs": res.patches.last?.endMs ?? 0,
           "allFinite": allFinite,
+        ])
+
+      case "logmel-pcm":
+        guard args.count >= 4 else {
+          fputs("Usage: logmel-pcm <rawFloat32PcmPath> <outBinPath>\n", stderr)
+          exit(1)
+        }
+        let rawData = try Data(contentsOf: URL(fileURLWithPath: args[2]))
+        let sampleCount = rawData.count / MemoryLayout<Float>.size
+        let samples: [Float] = rawData.withUnsafeBytes { raw in
+          Array(raw.bindMemory(to: Float.self).prefix(sampleCount))
+        }
+        let patches = try MediaAnalysisCore.computeLogMel64FromPcm16k(samples)
+        var outData = Data(capacity: patches.count * 96 * 64 * MemoryLayout<Float>.size)
+        var meta: [[String: Any]] = []
+        for p in patches {
+          p.values.withUnsafeBufferPointer { buf in
+            outData.append(UnsafeBufferPointer(start: UnsafeRawPointer(buf.baseAddress!).assumingMemoryBound(to: UInt8.self), count: buf.count * MemoryLayout<Float>.size))
+          }
+          meta.append([
+            "startMs": p.startMs,
+            "endMs": p.endMs,
+            "rmsDb": round(p.rmsDb * 1000.0) / 1000.0,
+            "length": p.values.count,
+          ])
+        }
+        try outData.write(to: URL(fileURLWithPath: args[3]))
+        printJson([
+          "sampleCount": sampleCount,
+          "windowCount": patches.count,
+          "windows": meta,
+        ])
+
+      case "logmel-dump":
+        guard args.count >= 5 else {
+          fputs("Usage: logmel-dump <mediaPath> <sessionId> <outBinPath>\n", stderr)
+          exit(1)
+        }
+        let asset = AVURLAsset(url: URL(fileURLWithPath: args[2]))
+        let res = try MediaAnalysisCore.extractLogMel64Windows(
+          asset: asset,
+          sessionId: args[3]
+        )
+        var outData = Data(capacity: res.patches.count * 96 * 64 * MemoryLayout<Float>.size)
+        var meta: [[String: Any]] = []
+        for p in res.patches {
+          p.values.withUnsafeBufferPointer { buf in
+            outData.append(UnsafeBufferPointer(start: UnsafeRawPointer(buf.baseAddress!).assumingMemoryBound(to: UInt8.self), count: buf.count * MemoryLayout<Float>.size))
+          }
+          meta.append([
+            "startMs": p.startMs,
+            "endMs": p.endMs,
+            "rmsDb": round(p.rmsDb * 1000.0) / 1000.0,
+            "length": p.values.count,
+          ])
+        }
+        try outData.write(to: URL(fileURLWithPath: args[4]))
+        printJson([
+          "audioTrackPresent": res.audioTrackPresent,
+          "durationMs": res.durationMs,
+          "firstAudioPtsMs": res.firstAudioPtsMs,
+          "windowCount": res.patches.count,
+          "windows": meta,
         ])
 
       default:

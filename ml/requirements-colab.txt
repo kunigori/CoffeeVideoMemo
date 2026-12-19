@@ -1,0 +1,5 @@
+# CoffeeVideoMemo State & Audio Model Training Dependencies (Colab / Linux / macOS)
+# 第5回レビュー §11: 再現性確保のためバージョンを固定管理
+tensorflow==2.18.0
+numpy==2.0.2
+Pillow==11.1.0

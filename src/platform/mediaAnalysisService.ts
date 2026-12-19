@@ -4,6 +4,8 @@ import type {
   AudioEventClass,
   AudioEventObservation,
   AudioSpectralFrame,
+  InferenceRuntimeStatus,
+  ModelProvenanceRecord,
   VisualStateObservation,
 } from '../domain/recognitionObservations';
 import type { VideoSyncedScaleSample } from '../domain/timemoreScaleProtocol';
@@ -55,16 +57,24 @@ export interface AudioExtractionResult {
 }
 
 export interface VisualStateInferenceResult {
+  readonly status?: InferenceRuntimeStatus;
   readonly modelAvailable: boolean;
   readonly modelVersion: string | null;
+  readonly modelProvenance?: ModelProvenanceRecord | null;
   readonly observations: readonly VisualStateObservation[];
+  readonly attemptedCount?: number;
+  readonly failedCount?: number;
   readonly reason: string | null;
 }
 
 export interface AudioModelInferenceResult {
+  readonly status?: InferenceRuntimeStatus;
   readonly modelAvailable: boolean;
   readonly modelVersion: string | null;
+  readonly modelProvenance?: ModelProvenanceRecord | null;
   readonly observations: readonly AudioEventObservation[];
+  readonly attemptedCount?: number;
+  readonly failedCount?: number;
   readonly reason: string | null;
 }
 
@@ -72,11 +82,35 @@ export interface ExtractedTrainingFrameResult {
   readonly timestampMs: number;
   readonly framePath: string;
   readonly roiCropPath: string | null;
+  readonly frameSha256?: string | null;
+  readonly roiSha256?: string | null;
+  readonly preprocessingVersion?: string | null;
   readonly width: number;
   readonly height: number;
   readonly roiWidth: number;
   readonly roiHeight: number;
   readonly orientation: 'landscape' | 'portrait';
+}
+
+export interface BundledModelStatusItem {
+  readonly modelName: string;
+  readonly bundled: boolean;
+  readonly compatible: boolean;
+  readonly incompatibilityReason: string | null;
+  readonly provenance: ModelProvenanceRecord | null;
+}
+
+export interface BundledModelsStatusReport {
+  readonly platform: string;
+  readonly manifestPresent: boolean;
+  readonly models: readonly BundledModelStatusItem[];
+}
+
+export interface CopyConfirmedImageResult {
+  readonly copied: boolean;
+  readonly copiedPath?: string | null;
+  readonly sha256: string | null;
+  readonly reason: string | null;
 }
 
 export interface ExtractedTrainingAudioClipResult {
@@ -101,6 +135,7 @@ export interface MediaAnalysisAdapter {
   classifyVisualStatesFromFrames: (
     frames: readonly SampledVideoFrame[],
     roiRect?: NormalizedRect | null,
+    sessionId?: string | null,
   ) => Promise<VisualStateInferenceResult>;
   classifyAudioWithModel?: (
     spectralFrames: readonly AudioSpectralFrame[],
@@ -140,6 +175,12 @@ export interface MediaAnalysisAdapter {
     sourceVideoPath: string,
     destFilePath: string,
   ) => Promise<{ readonly copiedPath: string }>;
+  copyConfirmedImageToExport?: (
+    sourcePath: string,
+    destFilePath: string,
+    expectedSha256?: string | null,
+  ) => Promise<CopyConfirmedImageResult>;
+  getBundledModelsStatus?: () => Promise<BundledModelsStatusReport | null>;
 }
 
 interface NativeMediaAnalysisModule {
@@ -182,19 +223,28 @@ interface NativeMediaAnalysisModule {
     framePaths: string[],
     timestampsMs: number[],
     roiRect?: NormalizedRect | null,
+    sessionId?: string | null,
   ) => Promise<{
+    status?: InferenceRuntimeStatus;
     modelAvailable?: boolean;
     modelVersion?: string | null;
+    modelProvenance?: ModelProvenanceRecord | null;
     observations?: VisualStateObservation[];
+    attemptedCount?: number;
+    failedCount?: number;
     reason?: string | null;
   }>;
   classifyAudioEventsWithTFLite?: (
     videoPath: string,
     sessionId: string,
   ) => Promise<{
+    status?: InferenceRuntimeStatus;
     modelAvailable?: boolean;
     modelVersion?: string | null;
+    modelProvenance?: ModelProvenanceRecord | null;
     observations?: AudioEventObservation[];
+    attemptedCount?: number;
+    failedCount?: number;
     reason?: string | null;
   }>;
   getTrainingExportsRootDirectory?: () => Promise<string>;
@@ -229,6 +279,12 @@ interface NativeMediaAnalysisModule {
     sourceVideoPath: string,
     destFilePath: string,
   ) => Promise<{ copiedPath: string }>;
+  copyConfirmedImageToExport?: (
+    sourcePath: string,
+    destFilePath: string,
+    expectedSha256?: string | null,
+  ) => Promise<CopyConfirmedImageResult>;
+  getBundledModelsStatus?: () => Promise<BundledModelsStatusReport>;
 }
 
 function getNativeMediaAnalysisModule(): NativeMediaAnalysisModule | null {
@@ -378,21 +434,33 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
       };
     },
 
-    async classifyVisualStatesFromFrames(frames, roiRect = null) {
+    async classifyVisualStatesFromFrames(
+      frames,
+      roiRect = null,
+      sessionId = null,
+    ) {
       if (frames.length === 0) {
         return {
+          status: 'model-not-bundled',
           modelAvailable: false,
           modelVersion: null,
+          modelProvenance: null,
           observations: [],
+          attemptedCount: 0,
+          failedCount: 0,
           reason: 'no-video-frames-extracted',
         };
       }
       const mod = getNativeMediaAnalysisModule();
       if (!mod || typeof mod.classifyDripperVisualStates !== 'function') {
         return {
+          status: 'model-not-bundled',
           modelAvailable: false,
           modelVersion: null,
+          modelProvenance: null,
           observations: [],
+          attemptedCount: 0,
+          failedCount: 0,
           reason: 'visual-state-model-not-bundled',
         };
       }
@@ -400,15 +468,29 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         frames.map(f => f.filePath),
         frames.map(f => f.timestampMs),
         roiRect,
+        sessionId ?? null,
       );
+      const status: InferenceRuntimeStatus =
+        res?.status ??
+        (res?.modelAvailable ? 'inferred' : 'model-not-bundled');
       return {
-        modelAvailable: Boolean(res?.modelAvailable),
+        status,
+        modelAvailable:
+          status === 'inferred' ||
+          status === 'inference-failed' ||
+          Boolean(res?.modelAvailable),
         modelVersion:
           typeof res?.modelVersion === 'string' ? res.modelVersion : null,
+        modelProvenance: res?.modelProvenance ?? null,
         observations: Array.isArray(res?.observations) ? res.observations : [],
-        reason: res?.modelAvailable
-          ? null
-          : (res?.reason ?? 'visual-state-model-not-bundled'),
+        attemptedCount:
+          typeof res?.attemptedCount === 'number'
+            ? res.attemptedCount
+            : frames.length,
+        failedCount: typeof res?.failedCount === 'number' ? res.failedCount : 0,
+        reason:
+          res?.reason ??
+          (status === 'inferred' ? null : 'visual-state-model-not-bundled'),
       };
     },
 
@@ -421,9 +503,13 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         !context?.sessionId
       ) {
         return {
+          status: 'model-not-bundled',
           modelAvailable: false,
           modelVersion: null,
+          modelProvenance: null,
           observations: [],
+          attemptedCount: 0,
+          failedCount: 0,
           reason: 'audio-event-model-not-bundled',
         };
       }
@@ -431,14 +517,25 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         context.videoPath,
         context.sessionId,
       );
+      const status: InferenceRuntimeStatus =
+        res?.status ??
+        (res?.modelAvailable ? 'inferred' : 'model-not-bundled');
       return {
-        modelAvailable: Boolean(res?.modelAvailable),
+        status,
+        modelAvailable:
+          status === 'inferred' ||
+          status === 'inference-failed' ||
+          Boolean(res?.modelAvailable),
         modelVersion:
           typeof res?.modelVersion === 'string' ? res.modelVersion : null,
+        modelProvenance: res?.modelProvenance ?? null,
         observations: Array.isArray(res?.observations) ? res.observations : [],
-        reason: res?.modelAvailable
-          ? null
-          : (res?.reason ?? 'audio-event-model-not-bundled'),
+        attemptedCount:
+          typeof res?.attemptedCount === 'number' ? res.attemptedCount : 0,
+        failedCount: typeof res?.failedCount === 'number' ? res.failedCount : 0,
+        reason:
+          res?.reason ??
+          (status === 'inferred' ? null : 'audio-event-model-not-bundled'),
       };
     },
 
@@ -555,6 +652,35 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         );
       }
       return mod.copyMediaFileForExport(sourceVideoPath, destFilePath);
+    },
+
+    async copyConfirmedImageToExport(
+      sourcePath,
+      destFilePath,
+      expectedSha256 = null,
+    ) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.copyConfirmedImageToExport !== 'function') {
+        return {
+          copied: false,
+          copiedPath: null,
+          sha256: null,
+          reason: 'native-confirmed-image-copy-not-linked',
+        };
+      }
+      return mod.copyConfirmedImageToExport(
+        sourcePath,
+        destFilePath,
+        expectedSha256 ?? null,
+      );
+    },
+
+    async getBundledModelsStatus() {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.getBundledModelsStatus !== 'function') {
+        return null;
+      }
+      return mod.getBundledModelsStatus();
     },
   };
 }

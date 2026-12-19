@@ -1,8 +1,8 @@
 # CoffeeVideoMemo — 実装・実機検証状況＆残課題（LAUNCH_STATUS.md）
 
-> 最終更新: 2026-12-19（第4回レビュー修正反映・基準コミット `279ac17` 上に構築）  
+> 最終更新: 2026-12-19（第5回レビュー自律一括改修反映・基準コミット `fd73844` 上に構築）  
 > 原則: **根拠のない進捗率（% 表記）を使用しない。** 関数の定義や単体テストの存在だけで機能完了と判断せず、すべての機能を実コードの呼び出し経路・テスト結果・実機検証実績に基づき **実装到達段階（5段階＋未実装/ダミー/確認不能）** と **iOS / Android 実機検証状況**に厳格分離して記録する。  
-> **運用方針（第4回レビュー §8）:** 今回の改修をもって新規機能開発を一旦停止し、**iOS 実機検証と実キッチンでのコーヒー動画・音声データ収録を最優先**へ移行する。
+> **運用方針:** 実機や実データなしで実施可能な改修・ビルド検証・前処理数値一致検証・自動配置パイプラインは完了。次は **iOS 実機投入・12 工程実写収録・Colab 学習**へ移行する。
 
 ---
 
@@ -61,11 +61,11 @@
 | 器具識別 TFLite（`mill` / `dripper` 既存2モデル維持） | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` / `postCaptureAnalysisService.ts` → `equipmentInferenceService.ts` → iOS `EquipmentTFLiteBridge.swift` / Android `CameraViewModule`（SHA-256・Xcode登録検証済） |
 | 初版 TFLite モデルの学習精度・再現性 | **確認不能** | 未検証 | 未検証 | `ml/output/*.tflite` は存在するが初版学習ログ・混同行列・データセット一覧が未保存（再学習時は `ml/runs/` 必須） |
 | 撮影後AI解析パイプライン（12ステップ・進捗/失敗/中断/再試行/再起動再開・競合保護） | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx`・`AppShell.tsx`・`LibraryScreen.tsx` → `postCaptureAnalysisService.ts` → `saveSessionObservationsJson()` + `applyPostCaptureReanalysis()` + `patchBrewSession(requireExistingOnDisk: true)`（適応サンプリングで長時間動画終端までカバー・一時JPEG自動削除・未配置モデル時はダミー生成なし） |
-| ネイティブ動画フレーム抽出・音声スペクトル抽出・ZIP共有ブリッジ（iOS / Android） | **統合テスト済み（macOS Swift コア単体での合成MP4検証済 / iOS・Android RNブリッジ実機未検証）** | 未検証（Xcode実機ビルド未実施） | 未検証（JDK未導入のためGradle実ビルド・実機未実施） | iOS: `MediaAnalysisCore.swift` / `MediaAnalysisBridge.swift` / `.m`（`project.pbxproj`登録済、ZIP作成・64-bin Log-Mel抽出・合成MP4 160s検証済）。Android: `MediaAnalysisModule.kt` / `MediaAnalysisPackage.kt`（`MainApplication.kt`登録済）。TS: `mediaAnalysisService.ts` |
-| 開発者モード学習データ収集・個別アノテーション・ポータブルZIP共有 | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード折りたたみ内のみ）→ `DeveloperAnnotationPanel.tsx` / `trainingAnnotationRepository.ts` / `trainingDatasetExportService.ts`（相対パス化・旧v1絶対パス移行・工程確定とサンプル正解確定の分離・一括ラベル/除外/区間調整・抽出失敗除外・ZIP＋OS共有・品質ゲート＋`ml/train_coffee_models.py`） |
-| 開発者モード実機検証資料バンドル一括出力（ZIP・同意付き元動画同梱） | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード内）→ `verificationBundleExportService.ts`（`session.json`/`telemetry.jsonl`/`observations.json`/`events.json`/`analysis_job.json`/`diagnostic_logs.json`/`bundle_report.json` 一括ZIP・外部自動送信ゼロ） |
-| 器具・内容物の状態認識（9状態 TFLite 推論ランタイム / モデル本体） | **推論ランタイム実装済（モック統合テスト済） / モデル本体未学習・未配置** | 未検証 | 未検証 | iOS `MediaAnalysisBridge.swift`・Android `MediaAnalysisModule.kt` に実 `Interpreter` ランタイム実装済（統一前処理: Bilinear 224x224 RGB `(pixel-127.5)/127.5`・`MobileNetV3Small(include_preprocessing=False)` 修正済）。**実キッチン撮影データ 0 件のため `.tflite` モデル本体は未学習・未配置**（未配置時は安全フォールバック） |
-| 音響イベント認識（8クラス TFLite 推論ランタイム / 周波数特徴分類器 / モデル本体） | **推論ランタイム実装済（Log-Mel 64-bin 0.96s/0.48s窓・モック統合テスト済） / 合成MP4 vDSP分類検証済 / モデル本体未学習・未配置** | 未検証 | 未検証 | iOS/Android に `classifyAudioEventsWithTFLite` (`[1, 96, 64, 1]` -> `[1, 8]`・連続窓イベント統合) 実装済。**実キッチン録音データ 0 件のため専用 `.tflite` モデル本体は未学習・未配置**（実環境FPR評価は実録音後に実施） |
+| ネイティブ動画フレーム抽出・音声スペクトル抽出・ZIP共有ブリッジ（iOS / Android） | **統合テスト済み（iOS Simulator & iOS Device SDK 署名なしビルド成功・macOS Swift コア単体での合成MP4 & Log-Mel 数値一致検証済 / 実機投入未実施）** | 未検証（iOS Simulator & `iphoneos27.0` 署名なし `xcodebuild` ビルド成功、実 iPhone 投入は人間側作業） | 未検証（ローカル Android Studio JBR 21.0.3 検出済、オフラインサンドボックスで Gradle 配布物未取得のためローカル未ビルド・GitHub Actions Linux CI へ `:app:compileDebugKotlin` 追加済） | iOS: `MediaAnalysisCore.swift` / `MediaAnalysisBridge.swift` / `.m`（`project.pbxproj`登録済、O(1)ストリーミングLog-Mel・SHA-256検証付き画像再利用・`getBundledModelsStatus`実装済）。Android: `MediaAnalysisModule.kt` / `MediaAnalysisPackage.kt`（Periodic Hann・Mel軸フィルタ・線形補間リサンプラー・16kHz WAV・4状態ランタイム実装済）。TS: `mediaAnalysisService.ts` |
+| 開発者モード学習データ収集・個別アノテーション・ポータブルZIP共有・統合監査・自動配置・Colab一括学習 | **統合テスト済み（Jest + Python 6項目統合テスト + Log-Mel数値一致テスト全PASS）** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード内のみ）→ `DeveloperAnnotationPanel.tsx`（8セッション制限撤廃・ページング・絞り込み・前回作業位置復元・プレビュー/再生確認ゲート・任意時刻画像/任意区間負例追加）/ `trainingSampleSpec.ts`（統一`center-dripper` ROI・ドリフト検出・全体画像フォールバック禁止）/ `trainingDatasetExportService.ts` / `ml/train_coffee_models.py`（品質監査v2・複数ZIP統合・リーク検出）/ `scripts/deploy_trained_models.py`（12ステップ自動配置）/ `ml/run_colab_pipeline.py` & `ml/CoffeeVideoMemo_StateAndAudio_Colab.ipynb` |
+| 開発者モード実機検証プリフライト（12項目）＆検証資料バンドル出力 | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード内）→ `verificationBundleExportService.ts`（12項目プリフライト一括表示＋`modelProvenance`・`syncInfo`含む全ファイルZIP化・同意付き元動画同梱・外部自動送信ゼロ） |
+| 器具・内容物の状態認識（9状態 TFLite 推論ランタイム / モデル本体） | **4状態推論ランタイム実装・iOSビルド通過（テスト専用FlatBuffer契約検証済） / 製品モデル本体未学習・未配置** | 未検証 | 未検証 | iOS `MediaAnalysisBridge.swift`・Android `MediaAnalysisModule.kt` に 4 状態ランタイム（`inferred`/`model-not-bundled`/`incompatible-model`/`inference-failed`・全フレーム失敗検出・`model_manifest.json` 来歴追跡）実装済。**実キッチン撮影データ 0 件のため製品 `.tflite` 本体は未学習・未配置** |
+| 音響イベント認識（8クラス Log-Mel DS-CNN 正式採用 / 推論ランタイム / モデル本体） | **4状態推論ランタイム実装・Python↔Swift Log-Mel数値一致検証済（`maxAbsDiff=1.62e-5`） / 製品モデル本体未学習・未配置** | 未検証 | 未検証 | 初期製品版は `Log-Mel DS-CNN` (`[1,96,64,1]->[1,8]`) に統一（`yamnet_end2end` は実験専用・自動配置ブロック済）。`scripts/verify_logmel_parity.py` で無音/短時間/多音+ノイズ/44.1kHzステレオ/48kHz/65秒ストリーミング/非ゼロPTSを検証済。**実キッチン録音データ 0 件のため製品 `.tflite` 本体は未学習・未配置** |
 
 ### 2.4 MEDIA / RECORD / MAP / SETTINGS
 

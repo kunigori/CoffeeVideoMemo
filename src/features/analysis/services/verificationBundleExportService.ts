@@ -2,11 +2,13 @@ import { Dimensions, Platform } from 'react-native';
 import type { BrewSession } from '../../../domain/brewSession';
 import { MULTIMODAL_ENGINE_VERSION } from '../../../domain/multimodalTimelineEngine';
 import {
+  BundledModelsStatusReport,
   getMediaAnalysisAdapter,
   isNativeMediaAnalysisBridgeLinked,
   MediaAnalysisAdapter,
   SPECTRAL_AUDIO_HEURISTIC_VERSION,
 } from '../../../platform/mediaAnalysisService';
+import type { ModelProvenanceRecord } from '../../../domain/recognitionObservations';
 import {
   readSessionAnalysisJobJson,
   readSessionObservationsJson,
@@ -25,10 +27,10 @@ import { POST_CAPTURE_ANALYSIS_VERSION } from './postCaptureAnalysisService';
  * - 元動画・音声の同梱は既定 OFF とし、ユーザー選択＋明示的同意確認時のみローカルコピーする。
  */
 
-export const VERIFICATION_BUNDLE_SCHEMA_VERSION = '1.0.0' as const;
+export const VERIFICATION_BUNDLE_SCHEMA_VERSION = '1.1.0' as const;
 export const APP_VERSION_LABEL = '0.0.1' as const;
 /** 直近ベースライン Git コミットID（実機ログ照合用） */
-export const APP_BUILD_GIT_COMMIT_ID = '279ac17' as const;
+export const APP_BUILD_GIT_COMMIT_ID = 'fd73844' as const;
 
 export interface VerificationBundleExportOptions {
   /** 元動画ファイルを同梱するか（既定 false） */
@@ -66,6 +68,19 @@ export interface VerificationBundleReport {
     readonly visualState: string | null;
     readonly audioEvent: string | null;
   };
+  readonly modelProvenance?: {
+    readonly visualState: ModelProvenanceRecord | null;
+    readonly audioEvent: ModelProvenanceRecord | null;
+    readonly bundledModels: BundledModelsStatusReport | null;
+  };
+  readonly syncInfo?: {
+    readonly syncPrecision: string | null;
+    readonly videoFirstFramePtsMs: number | null;
+    readonly audioRecorded: boolean | null;
+    readonly recordingMode: string | null;
+    readonly aeLocked: boolean | null;
+    readonly syncVerified: boolean | null;
+  };
   readonly analysisTiming: {
     readonly status: string;
     readonly durationMs: number | null;
@@ -74,6 +89,73 @@ export interface VerificationBundleReport {
   };
   readonly persistenceState: BrewSession['persistenceState'] | null;
   readonly includedFiles: readonly string[];
+}
+
+export interface DeviceVerificationPreflightSummary {
+  readonly appVersion: string;
+  readonly gitCommitId: string;
+  readonly nativeMediaBridgeLinked: boolean;
+  readonly cameraFormatLabel: string;
+  readonly microphoneStatusLabel: string;
+  readonly aeLockState: string;
+  readonly scaleConnectionState: string;
+  readonly aiModelsSummary: string;
+  readonly storageStateLabel: string;
+  readonly analysisStatusLabel: string;
+  readonly analysisDurationLabel: string;
+  readonly syncInfoLabel: string;
+}
+
+export function buildDeviceVerificationPreflightSummary(params: {
+  readonly cameraFormatLabel: string;
+  readonly recordAudioEnabled: boolean;
+  readonly aeLockState: string;
+  readonly scaleConnectionState: string;
+  readonly storageBackend: string;
+  readonly availableStorageLabel: string;
+  readonly equipmentModelReadiness: string;
+  readonly bundledModels: BundledModelsStatusReport | null;
+  readonly latestSession: BrewSession | null;
+}): DeviceVerificationPreflightSummary {
+  const latest = params.latestSession;
+  const modelsText = params.bundledModels
+    ? params.bundledModels.models
+        .map(
+          m =>
+            `${m.modelName.replace('_classifier', '')}:${m.bundled ? (m.compatible ? 'OK' : '不整合') : '未配置'}`,
+        )
+        .join(' / ')
+    : params.equipmentModelReadiness;
+
+  const analysisStatus = latest?.analysisMeta?.status ?? '未実行';
+  const analysisDurationMs = latest?.analysisMeta?.durationMs;
+  const syncPrecision = latest?.recordingSync?.syncPrecision ?? '未計測';
+  const pts = latest?.recordingSync?.videoFirstFramePtsMs;
+  const syncVerified = latest?.analysisMeta?.completeness.syncVerified;
+
+  return {
+    appVersion: APP_VERSION_LABEL,
+    gitCommitId: APP_BUILD_GIT_COMMIT_ID,
+    nativeMediaBridgeLinked: isNativeMediaAnalysisBridgeLinked(),
+    cameraFormatLabel: params.cameraFormatLabel,
+    microphoneStatusLabel: params.recordAudioEnabled
+      ? '録音ON（実機マイク権限は撮影開始時に検証）'
+      : '録音OFF',
+    aeLockState: params.aeLockState,
+    scaleConnectionState: params.scaleConnectionState,
+    aiModelsSummary: modelsText,
+    storageStateLabel: `${params.storageBackend} / 空き ${params.availableStorageLabel}`,
+    analysisStatusLabel: latest
+      ? `${analysisStatus} (sess:${latest.sessionId.slice(-8)})`
+      : '録画セッションなし',
+    analysisDurationLabel:
+      typeof analysisDurationMs === 'number'
+        ? `${analysisDurationMs} ms`
+        : '未計測',
+    syncInfoLabel: latest
+      ? `${syncPrecision} / PTS:${pts ?? '-'}ms / 検証:${syncVerified === true ? 'OK' : syncVerified === false ? '警告' : '未'}`
+      : '未計測',
+  };
 }
 
 export interface VerificationBundleExportResult {
@@ -106,12 +188,15 @@ export async function exportSessionVerificationBundle(
     '/VerificationBundles';
   const bundleDir = `${rootDir.replace(/\/+$/, '')}/${bundleId}`;
 
-  const [telemetry, observations, analysisJob] = await Promise.all([
+  const [telemetry, observations, analysisJob, bundledModels] = await Promise.all([
     readSessionTelemetryJsonl(session.sessionId).catch(() => []),
     readSessionObservationsJson(session.sessionId).catch(() => null),
     readSessionAnalysisJobJson<Record<string, unknown>>(session.sessionId).catch(
       () => null,
     ),
+    adapter.getBundledModelsStatus
+      ? adapter.getBundledModelsStatus().catch(() => null)
+      : Promise.resolve(null),
   ]);
   const diagnosticLogs = getDiagnosticLogs();
 
@@ -204,6 +289,31 @@ export async function exportSessionVerificationBundle(
         session.analysisMeta?.modelVersions?.audioEvent ??
         observations?.modelVersions?.audioModelVersion ??
         null,
+    },
+    modelProvenance: {
+      visualState:
+        (session.analysisMeta?.modelProvenance?.visualState as
+          | ModelProvenanceRecord
+          | null
+          | undefined) ??
+        observations?.modelProvenance?.visualState ??
+        null,
+      audioEvent:
+        (session.analysisMeta?.modelProvenance?.audioEvent as
+          | ModelProvenanceRecord
+          | null
+          | undefined) ??
+        observations?.modelProvenance?.audioEvent ??
+        null,
+      bundledModels,
+    },
+    syncInfo: {
+      syncPrecision: session.recordingSync?.syncPrecision ?? null,
+      videoFirstFramePtsMs: session.recordingSync?.videoFirstFramePtsMs ?? null,
+      audioRecorded: session.recordingSync?.audioRecorded ?? null,
+      recordingMode: session.recordingSync?.recordingMode ?? null,
+      aeLocked: session.recordingSync?.aeLocked ?? null,
+      syncVerified: session.analysisMeta?.completeness.syncVerified ?? null,
     },
     analysisTiming: {
       status: session.analysisMeta?.status ?? 'idle',

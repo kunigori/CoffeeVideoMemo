@@ -1,5 +1,6 @@
 import Accelerate
 import AVFoundation
+import CommonCrypto
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -281,6 +282,7 @@ public final class MediaAnalysisCore {
     var roiUrlPath: Any = NSNull()
     var roiWidth = 0
     var roiHeight = 0
+    var roiSha256: Any = NSNull()
     if let roi = roiRect {
       let imgW = Double(fullImage.width)
       let imgH = Double(fullImage.height)
@@ -297,13 +299,19 @@ public final class MediaAnalysisCore {
         roiUrlPath = roiUrl.path
         roiWidth = cropped.width
         roiHeight = cropped.height
+        roiSha256 = sha256Hex(ofFile: roiUrl) ?? NSNull()
       }
     }
+
+    let fullSha256 = sha256Hex(ofFile: fullUrl) ?? ""
 
     return [
       "timestampMs": actualMs,
       "framePath": fullUrl.path,
+      "frameSha256": fullSha256,
       "roiCropPath": roiUrlPath,
+      "roiSha256": roiSha256,
+      "preprocessingVersion": "visual-rgb-bilinear-224-norm-v1",
       "width": fullImage.width,
       "height": fullImage.height,
       "roiWidth": roiWidth,
@@ -461,6 +469,12 @@ public final class MediaAnalysisCore {
     var hannWindow = [Float](repeating: 0, count: fftSize)
     vDSP_hann_window(&hannWindow, vDSP_Length(fftSize), Int32(vDSP_HANN_NORM))
 
+    let trackStartSec = CMTimeGetSeconds(audioTrack.timeRange.start)
+    var firstAudioPtsMs = (trackStartSec.isFinite && trackStartSec > 0)
+      ? Int(round(trackStartSec * 1000.0))
+      : 0
+    var capturedFirstSamplePts = false
+
     var pendingBuffer: [Float] = []
     pendingBuffer.reserveCapacity(windowSamples * 2)
     var processedSamples: Int64 = 0
@@ -478,6 +492,13 @@ public final class MediaAnalysisCore {
           return
         }
         hasBuffer = true
+        if !capturedFirstSamplePts {
+          capturedFirstSamplePts = true
+          let ptsSec = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+          if ptsSec.isFinite && ptsSec > 0 {
+            firstAudioPtsMs = max(firstAudioPtsMs, Int(round(ptsSec * 1000.0)))
+          }
+        }
         var lengthAtOffset = 0
         var totalLength = 0
         var dataPointer: UnsafeMutablePointer<Int8>?
@@ -501,9 +522,9 @@ public final class MediaAnalysisCore {
       while pendingBuffer.count >= windowSamples {
         let slice = Array(pendingBuffer.prefix(windowSamples))
         pendingBuffer.removeFirst(windowSamples)
-        let startMs = Int(round(Double(processedSamples) * 1000.0 / targetSampleRate))
+        let startMs = firstAudioPtsMs + Int(round(Double(processedSamples) * 1000.0 / targetSampleRate))
         processedSamples += Int64(windowSamples)
-        let endMs = Int(round(Double(processedSamples) * 1000.0 / targetSampleRate))
+        let endMs = firstAudioPtsMs + Int(round(Double(processedSamples) * 1000.0 / targetSampleRate))
         let feature = computeWindowSpectralFeature(
           samples: slice,
           sampleRate: targetSampleRate,
@@ -857,14 +878,26 @@ public final class MediaAnalysisCore {
     ]
   }
 
+  public static func sha256Hex(ofFile url: URL) -> String? {
+    guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+      return nil
+    }
+    var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+    data.withUnsafeBytes { raw in
+      _ = CC_SHA256(raw.baseAddress, CC_LONG(data.count), &digest)
+    }
+    return digest.map { String(format: "%02x", $0) }.joined()
+  }
+
   /**
    * 音響 TFLite モデル（coffee_audio_classifier.tflite）向け 64-bin Log-Mel 窓パッチ抽出
-   * 契約（ml/train_coffee_models.py と厳密一致）:
+   * 契約（ml/train_coffee_models.py & Android MediaAnalysisModule.kt と厳密数値一致）:
    * - 16kHz mono Float32 PCM
    * - 窓長 0.96s (15360 samples = 96 STFT frames), ホップ 0.48s (7680 samples)
-   * - STFT: frame_length = 400 (25ms), frame_step = 160 (10ms), fft_length = 512 (Hann窓)
-   * - 64-bin Mel フィルタバンク (80Hz - 7600Hz), log(mel + 1e-6)
-   * - 出力形状: 各窓 [96 * 64] Float32
+   * - STFT: frame_length = 400 (25ms), frame_step = 160 (10ms), fft_length = 512
+   * - 標準 Periodic Hann 窓: 0.5 * (1 - cos(2 * pi * n / 400))  ※ vDSP_HANN_NORM の √(8/3) スケールを使用しない
+   * - 64-bin HTK Mel フィルタバンク (80Hz - 7600Hz, tf.signal.linear_to_mel_weight_matrix と一致), log(mel + 1e-6)
+   * - ストリーミングコールバックにより長時間動画でも O(1) メモリ消費を維持する
    */
   public struct LogMelWindowPatch {
     public let startMs: Int
@@ -873,19 +906,27 @@ public final class MediaAnalysisCore {
     public let values: [Float] // length = 96 * 64 = 6144
   }
 
-  public static func extractLogMel64Windows(
+  public static func streamLogMel64Windows(
     asset: AVAsset,
-    sessionId: String
-  ) throws -> (audioTrackPresent: Bool, patches: [LogMelWindowPatch], durationMs: Int) {
+    sessionId: String,
+    onPatch: (LogMelWindowPatch) throws -> Void
+  ) throws -> (audioTrackPresent: Bool, windowCount: Int, durationMs: Int, firstAudioPtsMs: Int) {
     clearCancellation(sessionId)
     let audioTracks = asset.tracks(withMediaType: .audio)
     guard let audioTrack = audioTracks.first else {
-      return (false, [], 0)
+      return (false, 0, 0, 0)
     }
 
     let sampleRate = 16000.0
-    let windowSamples = 15360 // 0.96s -> 96 frames of step 160 (with 400 frame_length -> pad/tail)
-    let hopSamples = 7680     // 0.48s (50% overlap)
+    let windowSamples = 15360
+    let hopSamples = 7680
+    let needSamplesFor96Frames = (96 - 1) * 160 + 400 // 15600 samples for 96 full 400-sample frames
+
+    let trackStartSec = CMTimeGetSeconds(audioTrack.timeRange.start)
+    var firstAudioPtsMs = (trackStartSec.isFinite && trackStartSec > 0)
+      ? Int(round(trackStartSec * 1000.0))
+      : 0
+    var capturedFirstSamplePts = false
 
     let reader = try AVAssetReader(asset: asset)
     let outputSettings: [String: Any] = [
@@ -913,8 +954,10 @@ public final class MediaAnalysisCore {
     }
     defer { vDSP_destroy_fftsetup(fftSetup) }
 
-    var hann400 = [Float](repeating: 0, count: 400)
-    vDSP_hann_window(&hann400, vDSP_Length(400), Int32(vDSP_HANN_NORM))
+    // Python tf.signal.hann_window(400, periodic=True) と完全一致する標準 Periodic Hann 窓
+    let hann400: [Float] = (0..<400).map { n in
+      Float(0.5 * (1.0 - cos(2.0 * Double.pi * Double(n) / 400.0)))
+    }
     let melBank = buildMelFilterbank(
       numMelBins: 64,
       numSpecBins: 257,
@@ -924,10 +967,10 @@ public final class MediaAnalysisCore {
     )
 
     var pending: [Float] = []
-    pending.reserveCapacity(windowSamples * 2)
+    pending.reserveCapacity(needSamplesFor96Frames * 2)
     var totalReadSamples: Int64 = 0
     var windowStartSample: Int64 = 0
-    var patches: [LogMelWindowPatch] = []
+    var emittedCount = 0
 
     while reader.status == .reading {
       if isCancelled(sessionId) {
@@ -941,6 +984,13 @@ public final class MediaAnalysisCore {
           return
         }
         hasBuffer = true
+        if !capturedFirstSamplePts {
+          capturedFirstSamplePts = true
+          let ptsSec = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+          if ptsSec.isFinite && ptsSec > 0 {
+            firstAudioPtsMs = max(firstAudioPtsMs, Int(round(ptsSec * 1000.0)))
+          }
+        }
         var lengthAtOffset = 0
         var totalLength = 0
         var dataPointer: UnsafeMutablePointer<Int8>?
@@ -959,11 +1009,11 @@ public final class MediaAnalysisCore {
       }
       if !hasBuffer { break }
 
-      while pending.count >= windowSamples + 240 {
-        let slice = Array(pending.prefix(windowSamples + 240))
+      while pending.count >= needSamplesFor96Frames {
+        let slice = Array(pending.prefix(needSamplesFor96Frames))
         pending.removeFirst(hopSamples)
-        let startMs = Int(round(Double(windowStartSample) * 1000.0 / sampleRate))
-        let endMs = Int(round(Double(windowStartSample + Int64(windowSamples)) * 1000.0 / sampleRate))
+        let startMs = firstAudioPtsMs + Int(round(Double(windowStartSample) * 1000.0 / sampleRate))
+        let endMs = firstAudioPtsMs + Int(round(Double(windowStartSample + Int64(windowSamples)) * 1000.0 / sampleRate))
         windowStartSample += Int64(hopSamples)
         let patch = computeSingleLogMel64Patch(
           samples: slice,
@@ -974,17 +1024,18 @@ public final class MediaAnalysisCore {
           hann400: hann400,
           melBank: melBank
         )
-        patches.append(patch)
+        try onPatch(patch)
+        emittedCount += 1
       }
     }
 
     if pending.count >= 400 {
       var padded = pending
-      if padded.count < windowSamples + 240 {
-        padded.append(contentsOf: [Float](repeating: 0, count: (windowSamples + 240) - padded.count))
+      if padded.count < needSamplesFor96Frames {
+        padded.append(contentsOf: [Float](repeating: 0, count: needSamplesFor96Frames - padded.count))
       }
-      let startMs = Int(round(Double(windowStartSample) * 1000.0 / sampleRate))
-      let endMs = Int(round(Double(totalReadSamples) * 1000.0 / sampleRate))
+      let startMs = firstAudioPtsMs + Int(round(Double(windowStartSample) * 1000.0 / sampleRate))
+      let endMs = firstAudioPtsMs + Int(round(Double(totalReadSamples) * 1000.0 / sampleRate))
       if endMs > startMs {
         let patch = computeSingleLogMel64Patch(
           samples: padded,
@@ -995,12 +1046,77 @@ public final class MediaAnalysisCore {
           hann400: hann400,
           melBank: melBank
         )
-        patches.append(patch)
+        try onPatch(patch)
+        emittedCount += 1
       }
     }
 
     let durationMs = Int(round(Double(totalReadSamples) * 1000.0 / sampleRate))
-    return (true, patches, durationMs)
+    return (true, emittedCount, durationMs, firstAudioPtsMs)
+  }
+
+  public static func extractLogMel64Windows(
+    asset: AVAsset,
+    sessionId: String
+  ) throws -> (audioTrackPresent: Bool, patches: [LogMelWindowPatch], durationMs: Int, firstAudioPtsMs: Int) {
+    var patches: [LogMelWindowPatch] = []
+    let summary = try streamLogMel64Windows(asset: asset, sessionId: sessionId) { patch in
+      patches.append(patch)
+    }
+    return (summary.audioTrackPresent, patches, summary.durationMs, summary.firstAudioPtsMs)
+  }
+
+  /**
+   * 数値一致検証用: 16kHz Float32 PCM 配列から直接 64-bin Log-Mel パッチ列を算出する（Python/Kotlin とビット近傍比較用）
+   */
+  public static func computeLogMel64FromPcm16k(_ samples: [Float]) throws -> [LogMelWindowPatch] {
+    let sampleRate = 16000.0
+    let windowSamples = 15360
+    let hopSamples = 7680
+    let needSamples = (96 - 1) * 160 + 400
+    guard samples.count >= 400 else { return [] }
+
+    let log2n = vDSP_Length(9)
+    guard let fftSetup = vDSP_create_fftsetup(log2n, FFTRadix(kFFTRadix2)) else {
+      throw AnalysisCoreError.audioReaderFailed("vDSP 512-pt FFT 初期化失敗")
+    }
+    defer { vDSP_destroy_fftsetup(fftSetup) }
+
+    let hann400: [Float] = (0..<400).map { n in
+      Float(0.5 * (1.0 - cos(2.0 * Double.pi * Double(n) / 400.0)))
+    }
+    let melBank = buildMelFilterbank(
+      numMelBins: 64,
+      numSpecBins: 257,
+      sampleRate: sampleRate,
+      lowerHz: 80.0,
+      upperHz: 7600.0
+    )
+
+    var out: [LogMelWindowPatch] = []
+    var pos = 0
+    while pos < samples.count {
+      let endIdx = min(samples.count, pos + needSamples)
+      if endIdx - pos < 400 { break }
+      var chunk = Array(samples[pos..<endIdx])
+      if chunk.count < needSamples {
+        chunk.append(contentsOf: [Float](repeating: 0, count: needSamples - chunk.count))
+      }
+      let startMs = Int(round(Double(pos) * 1000.0 / sampleRate))
+      let endMs = Int(round(Double(min(samples.count, pos + windowSamples)) * 1000.0 / sampleRate))
+      out.append(computeSingleLogMel64Patch(
+        samples: chunk,
+        startMs: startMs,
+        endMs: endMs,
+        fftSetup: fftSetup,
+        log2n: log2n,
+        hann400: hann400,
+        melBank: melBank
+      ))
+      if pos + needSamples >= samples.count { break }
+      pos += hopSamples
+    }
+    return out
   }
 
   private static func hzToMel(_ hz: Double) -> Double {
@@ -1024,21 +1140,22 @@ public final class MediaAnalysisCore {
     for i in 0..<(numMelBins + 2) {
       melPoints[i] = lowMel + (highMel - lowMel) * Double(i) / Double(numMelBins + 1)
     }
-    let hzPoints = melPoints.map(melToHz)
     let binFreqStep = (sampleRate / 2.0) / Double(numSpecBins - 1)
 
+    // tf.signal.linear_to_mel_weight_matrix と完全一致:
+    // - DC ビン (k == 0) は常に 0
+    // - Mel 軸上で線形三角フィルタを構成する
     var bank = Array(repeating: [Float](repeating: 0, count: numSpecBins), count: numMelBins)
     for m in 0..<numMelBins {
-      let fLeft = hzPoints[m]
-      let fCenter = hzPoints[m + 1]
-      let fRight = hzPoints[m + 2]
-      for k in 0..<numSpecBins {
-        let freq = Double(k) * binFreqStep
-        if freq >= fLeft && freq <= fCenter && fCenter > fLeft {
-          bank[m][k] = Float((freq - fLeft) / (fCenter - fLeft))
-        } else if freq > fCenter && freq <= fRight && fRight > fCenter {
-          bank[m][k] = Float((fRight - freq) / (fRight - fCenter))
-        }
+      let mLeft = melPoints[m]
+      let mCenter = melPoints[m + 1]
+      let mRight = melPoints[m + 2]
+      for k in 1..<numSpecBins {
+        let binMel = hzToMel(Double(k) * binFreqStep)
+        let lowerSlope = mCenter > mLeft ? (binMel - mLeft) / (mCenter - mLeft) : 0.0
+        let upperSlope = mRight > mCenter ? (mRight - binMel) / (mRight - mCenter) : 0.0
+        let weight = max(0.0, min(lowerSlope, upperSlope))
+        bank[m][k] = Float(weight)
       }
     }
     return bank

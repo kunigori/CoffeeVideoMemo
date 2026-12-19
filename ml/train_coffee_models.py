@@ -26,10 +26,19 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import sys
+import tempfile
+import wave
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+LABEL_SCHEMA_VERSION_VISUAL = "dripper-visual-state-9cls-v1"
+LABEL_SCHEMA_VERSION_AUDIO = "coffee-audio-event-8cls-v1"
+PREPROCESSING_VERSION_VISUAL = "visual-rgb-bilinear-224-norm-v1"
+PREPROCESSING_VERSION_AUDIO = "log-mel-64-16khz-096s-periodic-hann-v1"
 
 DRIPPER_VISUAL_STATES = [
     "no_dripper",
@@ -90,33 +99,86 @@ def load_jsonl(path: Path) -> List[Dict[str, Any]]:
 
 def resolve_portable_path(
     export_dir: Path, raw_path: Optional[str], default_subdir: str
-) -> Tuple[Optional[Path], bool]:
+) -> Tuple[Optional[Path], bool, Optional[str]]:
     """
     相対パスを export_dir 基準で解決する。
-    旧形式（v1.0.0 端末絶対パス）の場合は frames/ または audio/ 以下を抽出してフォールバック解決し、
-    migrated=True を返す（別端末・別ディレクトリへコピー後も学習可能）。
+    - `..` によるパストラバーサルや export_dir 外へのシンボリックリンク脱出を厳格拒否する（第5回レビュー §7）。
+    - 旧形式（v1.0.0 端末絶対パス）の場合は frames/ または audio/ 以下を抽出してフォールバック解決し、
+      migrated=True を返す（別端末・別ディレクトリへコピー後も学習可能）。
     """
     if not raw_path or not isinstance(raw_path, str):
-        return None, False
+        return None, False, None
     cleaned = raw_path.strip().replace("\\", "/")
     if cleaned.startswith("file://"):
         cleaned = cleaned[len("file://") :]
 
+    export_root_resolved = export_dir.resolve()
+
+    def _safe_join(rel: str) -> Tuple[Optional[Path], Optional[str]]:
+        parts = [p for p in rel.split("/") if p not in ("", ".")]
+        if any(p == ".." for p in parts):
+            return None, f"PATH_ESCAPE:{raw_path}"
+        candidate = export_dir.joinpath(*parts)
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            return None, f"PATH_UNRESOLVABLE:{raw_path}"
+        if not resolved.is_relative_to(export_root_resolved):
+            return None, f"PATH_ESCAPE:{raw_path}"
+        return candidate, None
+
     # ポータブル相対パス（推奨形式）
     if not cleaned.startswith("/") and "://" not in cleaned:
-        rel = cleaned.lstrip("./")
-        return export_dir / rel, False
+        cand, err = _safe_join(cleaned)
+        return cand, False, err
 
     # 旧形式（絶対パス）の安全な相対マイグレーション解決
     for marker in ("/frames/", "/audio/"):
         idx = cleaned.rfind(marker)
         if idx >= 0:
             rel = cleaned[idx + 1 :]
-            return export_dir / rel, True
+            cand, err = _safe_join(rel)
+            return cand, True, err
     basename = os.path.basename(cleaned)
     if basename:
-        return export_dir / default_subdir / basename, True
-    return None, False
+        cand, err = _safe_join(f"{default_subdir}/{basename}")
+        return cand, True, err
+    return None, False, None
+
+
+def verify_jpeg_integrity(path: Path) -> Tuple[bool, Optional[str]]:
+    try:
+        data = path.read_bytes()
+        if len(data) < 16:
+            return False, "jpeg-too-small"
+        if not (data[0] == 0xFF and data[1] == 0xD8):
+            return False, "jpeg-missing-soi"
+        if b"\xff\xd9" not in data[-64:] and b"\xff\xd9" not in data:
+            return False, "jpeg-missing-eoi"
+        return True, None
+    except OSError as exc:
+        return False, f"jpeg-read-error:{exc}"
+
+
+def verify_wav_integrity(path: Path) -> Tuple[bool, Optional[str], Dict[str, int]]:
+    try:
+        with wave.open(str(path), "rb") as wf:
+            ch = wf.getnchannels()
+            sw = wf.getsampwidth()
+            sr = wf.getframerate()
+            nf = wf.getnframes()
+        meta = {"channels": ch, "sampwidth": sw, "sampleRateHz": sr, "frames": nf}
+        if nf <= 0:
+            return False, "wav-empty", meta
+        if ch != 1:
+            return False, f"wav-not-mono:{ch}ch", meta
+        if sr != AUDIO_SAMPLE_RATE:
+            return False, f"wav-sample-rate-mismatch:{sr}Hz", meta
+        if sw != 2:
+            return False, f"wav-sampwidth-not-16bit:{sw * 8}bit", meta
+        return True, None, meta
+    except Exception as exc:
+        return False, f"wav-invalid:{exc}", {}
 
 
 def verify_no_session_leak(records: List[Dict[str, Any]]) -> Tuple[bool, List[str]]:
@@ -159,13 +221,21 @@ def summarize_class_by_split(
 def validate_dataset_quality(
     export_dir: Path,
     require_confirmed: bool = True,
+    mode: str = "production_full",
+    min_samples_per_class_train: int = 5,
+    min_samples_per_class_eval: int = 1,
+    min_sessions_per_class_train: int = 1,
+    min_sessions_per_class_eval: int = 1,
 ) -> Dict[str, Any]:
     """
-    学習前品質監査（第4回レビュー §1・§3）:
-    - ポータブル相対パス解決 & 旧形式自動移行件数
+    学習前品質監査 v2（第4回 §1・§3 / 第5回 §7）:
+    - ポータブル相対パス解決・パストラバーサル/export外参照の拒否
+    - JPEG / WAV (16kHz mono 16-bit) 実ファイル正常性チェック
+    - sampleId 重複 + 内容 SHA-256 重複検出
+    - ライセンス＆本人許諾確認 (consentConfirmed)
     - sessionId リーク検証
-    - sampleId 重複検出
-    - 未確定候補ラベル・存在しないファイル・クラス不足・空分割の網羅報告
+    - クラス別×分割別のサンプル数・独立セッション数および不足レポート
+    - production_full（全クラス必須）と experimental_partial の厳格分離
     """
     manifest_path = export_dir / "dataset_manifest.json"
     if not manifest_path.exists():
@@ -179,14 +249,23 @@ def validate_dataset_quality(
     aud_leak_ok, aud_leaks = verify_no_session_leak(audio_raw)
     all_leak_ok, all_leaks = verify_no_session_leak(visual_raw + audio_raw)
 
-    issues: List[str] = []
+    critical_issues: List[str] = []
+    warnings: List[str] = []
+
+    license_info = manifest.get("licenseInfo")
+    if not isinstance(license_info, dict) or license_info.get("consentConfirmed") is not True:
+        critical_issues.append("LICENSE_UNCONFIRMED: consentConfirmed != true")
+    if isinstance(license_info, dict) and not license_info.get("licenseType"):
+        critical_issues.append("LICENSE_TYPE_MISSING")
+
     if not (vis_leak_ok and aud_leak_ok and all_leak_ok):
-        issues.append(
+        critical_issues.append(
             f"SESSION_SPLIT_LEAK: visual={vis_leaks}, audio={aud_leaks}, cross={all_leaks}"
         )
 
     def audit_modality(
         rows: List[Dict[str, Any]],
+        modality: str,
         label_field: str,
         valid_labels: List[str],
         primary_path_field: str,
@@ -194,21 +273,28 @@ def validate_dataset_quality(
         default_subdir: str,
     ) -> Dict[str, Any]:
         seen_ids = set()
+        seen_hashes: Dict[str, str] = {}
         duplicate_ids: List[str] = []
+        content_duplicates: List[Dict[str, str]] = []
+        path_escapes: List[str] = []
         missing_files: List[str] = []
+        invalid_media_files: List[Dict[str, str]] = []
         unconfirmed_rows: List[str] = []
+        excluded_rows: List[str] = []
         migrated_legacy_paths = 0
         valid_rows: List[Dict[str, Any]] = []
 
         for r in rows:
             sid_sample = str(r.get("sampleId") or r.get("sampleKey") or "")
+            if r.get("annotationStatus") == "excluded":
+                excluded_rows.append(sid_sample)
+                continue
             if sid_sample:
                 if sid_sample in seen_ids:
                     duplicate_ids.append(sid_sample)
                     continue
                 seen_ids.add(sid_sample)
 
-            # 確定状態の判定（v2 は groundTruthConfirmed / annotationStatus、旧 v1 はラベル存在時のみ候補扱い）
             is_confirmed = bool(
                 r.get("groundTruthConfirmed") is True
                 or r.get("annotationStatus") == "confirmed"
@@ -221,17 +307,44 @@ def validate_dataset_quality(
             raw_p = r.get(primary_path_field) or (
                 r.get(fallback_path_field) if fallback_path_field else None
             )
-            resolved_p, was_migrated = resolve_portable_path(
+            resolved_p, was_migrated, path_err = resolve_portable_path(
                 export_dir, raw_p, default_subdir
             )
+            if path_err:
+                path_escapes.append(path_err)
+                continue
             if was_migrated:
                 migrated_legacy_paths += 1
-            if resolved_p is None or not resolved_p.exists():
+            if resolved_p is None or not resolved_p.exists() or not resolved_p.is_file():
                 missing_files.append(str(raw_p))
                 continue
 
+            # 実ファイル正常性検証（JPEG / WAV 16kHz mono 16-bit）
+            if modality == "visual":
+                ok_media, media_err = verify_jpeg_integrity(resolved_p)
+            else:
+                ok_media, media_err, _ = verify_wav_integrity(resolved_p)
+            if not ok_media:
+                invalid_media_files.append(
+                    {"sampleId": sid_sample, "path": str(raw_p), "reason": media_err or "invalid"}
+                )
+                continue
+
+            file_sha = sha256_file(resolved_p)
+            if file_sha in seen_hashes:
+                content_duplicates.append(
+                    {
+                        "sampleId": sid_sample,
+                        "duplicateOf": seen_hashes[file_sha],
+                        "sha256": file_sha,
+                    }
+                )
+                continue
+            seen_hashes[file_sha] = sid_sample or str(raw_p)
+
             enriched = dict(r)
             enriched["_resolvedPath"] = str(resolved_p)
+            enriched["_contentSha256"] = file_sha
             valid_rows.append(enriched)
 
         split_counts = Counter(r.get("split", "train") for r in valid_rows)
@@ -239,29 +352,67 @@ def validate_dataset_quality(
         by_class_split = summarize_class_by_split(valid_rows, label_field)
         missing_classes = [c for c in valid_labels if c not in by_class_split]
 
+        # クラス単位の独立セッション数・分割別不足レポート
+        class_total_sessions: Dict[str, int] = {}
+        class_split_shortages: List[Dict[str, Any]] = []
+        for cls in valid_labels:
+            cls_rows = [r for r in valid_rows if r.get(label_field) == cls]
+            class_total_sessions[cls] = len({r.get("sessionId") for r in cls_rows})
+            cls_sp = by_class_split.get(
+                cls, {s: {"samples": 0, "sessions": 0} for s in SPLITS}
+            )
+            for sp in SPLITS:
+                req_samples = (
+                    min_samples_per_class_train if sp == "train" else min_samples_per_class_eval
+                )
+                req_sessions = (
+                    min_sessions_per_class_train if sp == "train" else min_sessions_per_class_eval
+                )
+                act_samples = cls_sp[sp]["samples"]
+                act_sessions = cls_sp[sp]["sessions"]
+                if act_samples < req_samples or act_sessions < req_sessions:
+                    class_split_shortages.append(
+                        {
+                            "class": cls,
+                            "split": sp,
+                            "requiredSamples": req_samples,
+                            "actualSamples": act_samples,
+                            "requiredSessions": req_sessions,
+                            "actualSessions": act_sessions,
+                        }
+                    )
+
         return {
             "valid_rows": valid_rows,
             "valid_count": len(valid_rows),
             "split_counts": {s: split_counts.get(s, 0) for s in SPLITS},
             "empty_splits": empty_splits,
             "duplicate_ids": duplicate_ids,
+            "content_duplicates": content_duplicates,
+            "path_escapes": path_escapes,
             "missing_files": missing_files,
+            "invalid_media_files": invalid_media_files,
             "unconfirmed_count": len(unconfirmed_rows),
+            "excluded_count": len(excluded_rows),
             "migrated_legacy_paths": migrated_legacy_paths,
             "class_by_split": by_class_split,
+            "class_total_sessions": class_total_sessions,
             "missing_classes": missing_classes,
+            "class_split_shortages": class_split_shortages,
         }
 
     visual_audit = audit_modality(
         visual_raw,
+        modality="visual",
         label_field="visualStateLabel",
         valid_labels=DRIPPER_VISUAL_STATES,
         primary_path_field="roiCropPath",
-        fallback_path_field="framePath",
+        fallback_path_field=None,  # §5: ドリッパー状態認識では ROI 欠損時に全体画像へフォールバックしない
         default_subdir="frames",
     )
     audio_audit = audit_modality(
         audio_raw,
+        modality="audio",
         label_field="audioEventLabel",
         valid_labels=AUDIO_EVENT_CLASSES,
         primary_path_field="audioClipPath",
@@ -269,35 +420,262 @@ def validate_dataset_quality(
         default_subdir="audio",
     )
 
-    if visual_audit["duplicate_ids"]:
-        issues.append(f"VISUAL_DUPLICATES: {len(visual_audit['duplicate_ids'])}")
-    if audio_audit["duplicate_ids"]:
-        issues.append(f"AUDIO_DUPLICATES: {len(audio_audit['duplicate_ids'])}")
-    if visual_audit["missing_files"]:
-        issues.append(f"VISUAL_MISSING_FILES: {len(visual_audit['missing_files'])}")
-    if audio_audit["missing_files"]:
-        issues.append(f"AUDIO_MISSING_FILES: {len(audio_audit['missing_files'])}")
-    if visual_audit["unconfirmed_count"] > 0:
-        issues.append(
-            f"VISUAL_UNCONFIRMED_CANDIDATES: {visual_audit['unconfirmed_count']}"
-        )
-    if audio_audit["unconfirmed_count"] > 0:
-        issues.append(
-            f"AUDIO_UNCONFIRMED_CANDIDATES: {audio_audit['unconfirmed_count']}"
-        )
-    if visual_audit["empty_splits"]:
-        issues.append(f"VISUAL_EMPTY_SPLITS: {visual_audit['empty_splits']}")
-    if audio_audit["empty_splits"]:
-        issues.append(f"AUDIO_EMPTY_SPLITS: {audio_audit['empty_splits']}")
+    for tag, mod in (("VISUAL", visual_audit), ("AUDIO", audio_audit)):
+        if mod["path_escapes"]:
+            critical_issues.append(f"{tag}_PATH_ESCAPE: {len(mod['path_escapes'])}")
+        if mod["invalid_media_files"]:
+            critical_issues.append(
+                f"{tag}_INVALID_MEDIA_FILES: {len(mod['invalid_media_files'])}"
+            )
+        if mod["missing_files"]:
+            critical_issues.append(f"{tag}_MISSING_FILES: {len(mod['missing_files'])}")
+        if mod["duplicate_ids"]:
+            warnings.append(f"{tag}_DUPLICATE_IDS: {len(mod['duplicate_ids'])}")
+        if mod["content_duplicates"]:
+            warnings.append(
+                f"{tag}_CONTENT_SHA256_DUPLICATES: {len(mod['content_duplicates'])}"
+            )
+        if mod["unconfirmed_count"] > 0:
+            warnings.append(
+                f"{tag}_UNCONFIRMED_CANDIDATES: {mod['unconfirmed_count']}"
+            )
+        if mod["empty_splits"]:
+            if mode == "production_full":
+                critical_issues.append(f"{tag}_EMPTY_SPLITS: {mod['empty_splits']}")
+            else:
+                warnings.append(f"{tag}_EMPTY_SPLITS: {mod['empty_splits']}")
+        if mod["missing_classes"] and mode == "production_full":
+            critical_issues.append(
+                f"{tag}_MISSING_CLASSES: {mod['missing_classes']}"
+            )
+        if mod["class_split_shortages"] and mode == "production_full":
+            critical_issues.append(
+                f"{tag}_CLASS_SPLIT_SHORTAGES: {len(mod['class_split_shortages'])}"
+            )
 
+    issues = critical_issues + warnings
     return {
         "manifest": manifest,
         "exportDir": str(export_dir),
+        "mode": mode,
         "splitLeakVerified": vis_leak_ok and aud_leak_ok and all_leak_ok,
+        "hasCriticalIssues": len(critical_issues) > 0,
+        "criticalIssues": critical_issues,
+        "warnings": warnings,
         "issues": issues,
         "visual": visual_audit,
         "audio": audio_audit,
     }
+
+
+def merge_training_exports(
+    source_paths: List[Path],
+    merged_out: Path,
+    dataset_version: str,
+    split_registry_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    複数回収録・複数回エクスポートしたディレクトリ／ZIPを単一のポータブルデータセットへ統合する（第5回レビュー §7）。
+    - split_registry.json を参照・更新し、同一セッションが異なる分割へ混入するリークを厳格防止。
+    - sampleId + ファイル内容 SHA-256 による重複排除を実施。
+    """
+    existing_splits: Dict[str, str] = {}
+    if split_registry_path and split_registry_path.exists():
+        reg = json.loads(split_registry_path.read_text(encoding="utf-8"))
+        existing_splits = dict(reg.get("sessionSplits", {}))
+
+    tmp_dirs: List[Path] = []
+    resolved_sources: List[Path] = []
+    try:
+        for src in source_paths:
+            if src.is_file() and src.suffix.lower() == ".zip":
+                td = Path(tempfile.mkdtemp(prefix="cvm_merge_unzip_"))
+                tmp_dirs.append(td)
+                with zipfile.ZipFile(src, "r") as zf:
+                    # Zip-slip protection
+                    for member in zf.infolist():
+                        target = (td / member.filename).resolve()
+                        if not target.is_relative_to(td.resolve()):
+                            raise RuntimeError(f"ZIP_PATH_ESCAPE: {member.filename}")
+                    zf.extractall(td)
+                # Locate dataset_manifest.json (root or single nested directory)
+                if (td / "dataset_manifest.json").exists():
+                    resolved_sources.append(td)
+                else:
+                    found = list(td.rglob("dataset_manifest.json"))
+                    if not found:
+                        raise FileNotFoundError(f"dataset_manifest.json not found in ZIP: {src}")
+                    resolved_sources.append(found[0].parent)
+            elif src.is_dir():
+                resolved_sources.append(src)
+            else:
+                raise FileNotFoundError(f"Export source not found: {src}")
+
+        merged_out.mkdir(parents=True, exist_ok=True)
+        (merged_out / "frames").mkdir(exist_ok=True)
+        (merged_out / "audio").mkdir(exist_ok=True)
+
+        session_splits: Dict[str, str] = dict(existing_splits)
+        source_export_ids: List[str] = []
+        license_info: Optional[Dict[str, Any]] = None
+
+        seen_vis_ids = set()
+        seen_vis_hashes = set()
+        seen_aud_ids = set()
+        seen_aud_hashes = set()
+        merged_vis: List[Dict[str, Any]] = []
+        merged_aud: List[Dict[str, Any]] = []
+        merged_seg: List[Dict[str, Any]] = []
+        dedup_count = 0
+
+        for src_dir in resolved_sources:
+            man_path = src_dir / "dataset_manifest.json"
+            if not man_path.exists():
+                raise FileNotFoundError(f"dataset_manifest.json missing in {src_dir}")
+            man = json.loads(man_path.read_text(encoding="utf-8"))
+            source_export_ids.append(str(man.get("exportId", src_dir.name)))
+            if license_info is None and isinstance(man.get("licenseInfo"), dict):
+                license_info = man["licenseInfo"]
+
+            # セッション分割の整合性・リーク検証
+            for sid, sp in (man.get("sessionSplits") or {}).items():
+                if sid in session_splits and session_splits[sid] != sp:
+                    raise RuntimeError(
+                        f"CROSS_EXPORT_SPLIT_LEAK: session '{sid}' was '{session_splits[sid]}' "
+                        f"but source '{src_dir.name}' assigns '{sp}'"
+                    )
+                session_splits[sid] = sp
+
+            def _copy_asset(rel_raw: Optional[str], subdir: str) -> Tuple[Optional[str], Optional[str]]:
+                if not rel_raw:
+                    return None, None
+                rp, _, err = resolve_portable_path(src_dir, rel_raw, subdir)
+                if err or rp is None or not rp.exists():
+                    return None, None
+                h = sha256_file(rp)
+                dst_name = f"{h[:12]}_{rp.name}"
+                dst = merged_out / subdir / dst_name
+                if not dst.exists():
+                    shutil.copy2(rp, dst)
+                return f"{subdir}/{dst_name}", h
+
+            for row in load_jsonl(src_dir / "visual_frames.jsonl"):
+                sid = row.get("sessionId")
+                sp = row.get("split")
+                if sid and sp:
+                    if sid in session_splits and session_splits[sid] != sp:
+                        raise RuntimeError(f"CROSS_EXPORT_SPLIT_LEAK: {sid}")
+                    session_splits[sid] = sp
+                sample_id = str(row.get("sampleId") or row.get("sampleKey") or "")
+                if sample_id in seen_vis_ids:
+                    dedup_count += 1
+                    continue
+                new_roi, roi_h = _copy_asset(row.get("roiCropPath"), "frames")
+                new_frame, frame_h = _copy_asset(row.get("framePath"), "frames")
+                content_h = roi_h or frame_h
+                if content_h and content_h in seen_vis_hashes:
+                    dedup_count += 1
+                    continue
+                if sample_id:
+                    seen_vis_ids.add(sample_id)
+                if content_h:
+                    seen_vis_hashes.add(content_h)
+                copied = dict(row)
+                copied["roiCropPath"] = new_roi
+                copied["framePath"] = new_frame or new_roi
+                copied["imageSha256"] = content_h
+                merged_vis.append(copied)
+
+            for row in load_jsonl(src_dir / "audio_clips.jsonl"):
+                sid = row.get("sessionId")
+                sp = row.get("split")
+                if sid and sp:
+                    if sid in session_splits and session_splits[sid] != sp:
+                        raise RuntimeError(f"CROSS_EXPORT_SPLIT_LEAK: {sid}")
+                    session_splits[sid] = sp
+                sample_id = str(row.get("sampleId") or row.get("sampleKey") or "")
+                if sample_id in seen_aud_ids:
+                    dedup_count += 1
+                    continue
+                new_aud, aud_h = _copy_asset(row.get("audioClipPath"), "audio")
+                if aud_h and aud_h in seen_aud_hashes:
+                    dedup_count += 1
+                    continue
+                if sample_id:
+                    seen_aud_ids.add(sample_id)
+                if aud_h:
+                    seen_aud_hashes.add(aud_h)
+                copied = dict(row)
+                copied["audioClipPath"] = new_aud
+                copied["audioSha256"] = aud_h
+                merged_aud.append(copied)
+
+            merged_seg.extend(load_jsonl(src_dir / "process_segments.jsonl"))
+
+        (merged_out / "visual_frames.jsonl").write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in merged_vis)
+            + ("\n" if merged_vis else ""),
+            encoding="utf-8",
+        )
+        (merged_out / "audio_clips.jsonl").write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in merged_aud)
+            + ("\n" if merged_aud else ""),
+            encoding="utf-8",
+        )
+        (merged_out / "process_segments.jsonl").write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in merged_seg)
+            + ("\n" if merged_seg else ""),
+            encoding="utf-8",
+        )
+
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        split_registry = {
+            "datasetVersion": dataset_version,
+            "updatedAtIso": now_iso,
+            "sourceExports": source_export_ids,
+            "sessionSplits": session_splits,
+        }
+        (merged_out / "split_registry.json").write_text(
+            json.dumps(split_registry, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        merged_manifest = {
+            "schemaVersion": "2.0.0",
+            "exportId": f"merged_{dataset_version}",
+            "datasetVersion": dataset_version,
+            "exportDir": ".",
+            "pathMode": "relative_to_export_root",
+            "createdAtIso": now_iso,
+            "colabCompatible": True,
+            "sourceExports": source_export_ids,
+            "licenseInfo": license_info,
+            "splitPolicy": "grouped_by_session_id_no_leak",
+            "sessionSplits": session_splits,
+            "splitLeakVerified": True,
+            "counts": {
+                "sessions": len(session_splits),
+                "processSegments": len(merged_seg),
+                "visualFrames": len(merged_vis),
+                "audioClips": len(merged_aud),
+                "deduplicatedCount": dedup_count,
+            },
+            "files": {
+                "manifest": "dataset_manifest.json",
+                "splitRegistry": "split_registry.json",
+                "visualFramesJsonl": "visual_frames.jsonl",
+                "audioClipsJsonl": "audio_clips.jsonl",
+                "processSegmentsJsonl": "process_segments.jsonl",
+            },
+        }
+        (merged_out / "dataset_manifest.json").write_text(
+            json.dumps(merged_manifest, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return merged_manifest
+    finally:
+        for td in tmp_dirs:
+            shutil.rmtree(td, ignore_errors=True)
 
 
 def merge_window_predictions_to_events(
@@ -360,7 +738,9 @@ def compute_classification_metrics(
         cm[t][p] += 1
 
     per_class: Dict[str, Dict[str, float]] = {}
-    f1s: List[float] = []
+    f1s_eval: List[float] = []
+    f1s_all: List[float] = []
+    unevaluated_classes: List[str] = []
     correct = sum(cm[i][i] for i in range(num_classes))
     total = max(1, len(y_true))
 
@@ -368,6 +748,7 @@ def compute_classification_metrics(
         tp = cm[i][i]
         fp = sum(cm[r][i] for r in range(num_classes) if r != i)
         fn = sum(cm[i][c] for c in range(num_classes) if c != i)
+        support = tp + fn
         prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
         rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
@@ -375,14 +756,25 @@ def compute_classification_metrics(
             "precision": round(prec, 4),
             "recall": round(rec, 4),
             "f1": round(f1, 4),
-            "support": tp + fn,
+            "support": support,
+            "evaluated": support > 0,
         }
-        if (tp + fn) > 0:
-            f1s.append(f1)
+        f1s_all.append(f1)
+        if support > 0:
+            f1s_eval.append(f1)
+        else:
+            unevaluated_classes.append(name)
 
+    macro_f1_all = round(sum(f1s_all) / max(1, len(f1s_all)), 4)
+    macro_f1_eval = round(sum(f1s_eval) / max(1, len(f1s_eval)), 4)
     result: Dict[str, Any] = {
         "accuracy": round(correct / total, 4),
-        "macro_f1": round(sum(f1s) / max(1, len(f1s)), 4),
+        # 第5回レビュー §7: 未評価クラスを除外した値のみで製品合格としないよう全クラス基準も併記
+        "macro_f1": macro_f1_all,
+        "macro_f1_all_classes": macro_f1_all,
+        "macro_f1_evaluated_only": macro_f1_eval,
+        "all_classes_evaluated": len(unevaluated_classes) == 0,
+        "unevaluated_classes": unevaluated_classes,
         "per_class": per_class,
         "confusion_matrix": cm,
         "labels": labels,
@@ -417,15 +809,25 @@ def train_visual_state_model(
     batch_size: int,
     execution_env: str,
     require_confirmed: bool,
+    mode: str = "production_full",
 ) -> None:
     import numpy as np
     import tensorflow as tf
 
-    audit = validate_dataset_quality(export_dir, require_confirmed=require_confirmed)
+    audit = validate_dataset_quality(
+        export_dir, require_confirmed=require_confirmed, mode=mode
+    )
     if not audit["splitLeakVerified"]:
         raise RuntimeError(f"データ分割リークのため学習を中止: {audit['issues']}")
 
     vis = audit["visual"]
+    if mode == "production_full" and (
+        vis["missing_classes"] or vis["class_split_shortages"] or vis["empty_splits"]
+    ):
+        raise RuntimeError(
+            f"production_full 品質基準未達: missing_classes={vis['missing_classes']}, "
+            f"empty_splits={vis['empty_splits']}, shortages={len(vis['class_split_shortages'])}"
+        )
     rows = vis["valid_rows"]
     train_rows = [r for r in rows if r["split"] == "train"]
     val_rows = [r for r in rows if r["split"] == "val"]
@@ -528,10 +930,25 @@ def train_visual_state_model(
     tflite_out = interp.get_tensor(interp.get_output_details()[0]["index"])
     max_abs_diff = float(np.max(np.abs(tf_out - tflite_out)))
 
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    ds_version = str(
+        audit["manifest"].get("datasetVersion")
+        or audit["manifest"].get("exportId")
+        or export_dir.name
+    )
     manifest = {
         "task": "visual_state",
+        "training_mode": mode,
+        "mobile_runtime_compatible": True,
+        "model_id": "dripper_state_classifier",
+        "model_version": f"dripper_state_classifier@{run_dir.name}",
+        "training_run_id": run_dir.name,
+        "label_schema_version": LABEL_SCHEMA_VERSION_VISUAL,
+        "preprocessing_version": PREPROCESSING_VERSION_VISUAL,
+        "dataset_version": ds_version,
+        "trained_at_iso": now_iso,
         "execution_environment": execution_env,
-        "executed_at_iso": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "executed_at_iso": now_iso,
         "python_version": platform.python_version(),
         "tensorflow_version": tf.__version__,
         "gpus": [d.name for d in tf.config.list_physical_devices("GPU")],
@@ -541,7 +958,15 @@ def train_visual_state_model(
         "split_counts": vis["split_counts"],
         "class_by_split": vis["class_by_split"],
         "labels": DRIPPER_VISUAL_STATES,
+        "all_classes_evaluated": metrics["all_classes_evaluated"],
+        "unevaluated_classes": metrics["unevaluated_classes"],
+        "evaluation_summary": {
+            "accuracy": metrics["accuracy"],
+            "macro_f1_all_classes": metrics["macro_f1_all_classes"],
+            "macro_f1_evaluated_only": metrics["macro_f1_evaluated_only"],
+        },
         "preprocessing_contract": {
+            "preprocessing_version": PREPROCESSING_VERSION_VISUAL,
             "include_preprocessing_in_backbone": False,
             "resize_method": "bilinear",
             "shape": [1, 224, 224, 3],
@@ -631,15 +1056,31 @@ def train_audio_event_model(
     backbone: str,
     execution_env: str,
     require_confirmed: bool,
+    mode: str = "production_full",
 ) -> None:
     import numpy as np
     import tensorflow as tf
 
-    audit = validate_dataset_quality(export_dir, require_confirmed=require_confirmed)
+    if backbone == "yamnet_end2end" and mode == "production_full":
+        raise RuntimeError(
+            "初期製品版オンデバイス推論は logmel_dscnn ([1,96,64,1] -> [1,8]) に統一されています。"
+            "yamnet_end2end は --mode experimental_partial のみで実験実行できます。"
+        )
+
+    audit = validate_dataset_quality(
+        export_dir, require_confirmed=require_confirmed, mode=mode
+    )
     if not audit["splitLeakVerified"]:
         raise RuntimeError(f"データ分割リークのため学習を中止: {audit['issues']}")
 
     aud = audit["audio"]
+    if mode == "production_full" and (
+        aud["missing_classes"] or aud["class_split_shortages"] or aud["empty_splits"]
+    ):
+        raise RuntimeError(
+            f"production_full 品質基準未達: missing_classes={aud['missing_classes']}, "
+            f"empty_splits={aud['empty_splits']}, shortages={len(aud['class_split_shortages'])}"
+        )
     rows = aud["valid_rows"]
     train_rows = [r for r in rows if r["split"] == "train"]
     val_rows = [r for r in rows if r["split"] == "val"]
@@ -817,11 +1258,40 @@ def train_audio_event_model(
     converter.target_spec.supported_types = [tf.float16]
     tflite_path.write_bytes(converter.convert())
 
+    # TF vs TFLite 推論数値一致チェック
+    sample_x = x_test[:1].astype(np.float32)
+    tf_out = model.predict(sample_x, verbose=0)
+    interp = tf.lite.Interpreter(model_path=str(tflite_path))
+    interp.allocate_tensors()
+    interp.set_tensor(interp.get_input_details()[0]["index"], sample_x)
+    interp.invoke()
+    tflite_out = interp.get_tensor(interp.get_output_details()[0]["index"])
+    max_abs_diff = float(np.max(np.abs(tf_out - tflite_out)))
+
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    ds_version = str(
+        audit["manifest"].get("datasetVersion")
+        or audit["manifest"].get("exportId")
+        or export_dir.name
+    )
     manifest = {
         "task": "audio_event",
+        "training_mode": mode,
         "backbone": backbone,
+        "mobile_runtime_compatible": backbone == "logmel_dscnn",
+        "model_id": "coffee_audio_classifier",
+        "model_version": f"coffee_audio_classifier@{run_dir.name}",
+        "training_run_id": run_dir.name,
+        "label_schema_version": LABEL_SCHEMA_VERSION_AUDIO,
+        "preprocessing_version": (
+            PREPROCESSING_VERSION_AUDIO
+            if backbone == "logmel_dscnn"
+            else "experimental_yamnet_pcm_16khz_096s"
+        ),
+        "dataset_version": ds_version,
+        "trained_at_iso": now_iso,
         "execution_environment": execution_env,
-        "executed_at_iso": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "executed_at_iso": now_iso,
         "python_version": platform.python_version(),
         "tensorflow_version": tf.__version__,
         "gpus": [d.name for d in tf.config.list_physical_devices("GPU")],
@@ -832,12 +1302,21 @@ def train_audio_event_model(
         "window_split_counts": metrics["window_counts"],
         "class_by_split": aud["class_by_split"],
         "labels": AUDIO_EVENT_CLASSES,
+        "all_classes_evaluated": metrics["all_classes_evaluated"],
+        "unevaluated_classes": metrics["unevaluated_classes"],
+        "evaluation_summary": {
+            "accuracy": metrics["accuracy"],
+            "macro_f1_all_classes": metrics["macro_f1_all_classes"],
+            "macro_f1_evaluated_only": metrics["macro_f1_evaluated_only"],
+            "negative_false_positive_rate": metrics.get("negative_false_positive_rate"),
+        },
         "input_spec": input_spec,
         "output_spec": {
             "shape": [1, len(AUDIO_EVENT_CLASSES)],
             "dtype": "FLOAT32",
             "activation": "SOFTMAX",
         },
+        "tf_vs_tflite_max_abs_diff": round(max_abs_diff, 6),
         "quantization": "float16_weights_float32_io",
         "model_file": tflite_path.name,
         "model_sha256": sha256_file(tflite_path),
@@ -848,22 +1327,32 @@ def train_audio_event_model(
     (run_dir / "metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(f"Saved audio event run artifacts to {run_dir}")
+    print(f"Saved audio event run artifacts to {run_dir} (tf_vs_tflite_diff={max_abs_diff:.6f})")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="CoffeeVideoMemo 9-state Visual & 8-class Audio Quality Audit & Training Pipeline"
+        description="CoffeeVideoMemo 9-state Visual & 8-class Audio Quality Audit, Merge & Training Pipeline"
     )
     parser.add_argument(
         "--task",
-        choices=["inspect", "visual_state", "audio_event"],
+        choices=["inspect", "merge", "visual_state", "audio_event"],
         required=True,
     )
-    parser.add_argument("--export-dir", type=Path, required=True)
+    parser.add_argument("--export-dir", type=Path, required=False)
+    parser.add_argument("--merge-exports", type=Path, nargs="+", default=[])
+    parser.add_argument("--merged-out", type=Path, required=False)
+    parser.add_argument("--dataset-version", type=str, default="dataset-v1")
+    parser.add_argument("--split-registry", type=Path, required=False)
     parser.add_argument("--runs-dir", type=Path, default=Path("ml/runs"))
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument(
+        "--mode",
+        choices=["production_full", "experimental_partial"],
+        default="production_full",
+        help="production_full は全クラス＆全分割充足を要求、experimental_partial は実験用部分監査/学習",
+    )
     parser.add_argument(
         "--backbone",
         choices=["logmel_dscnn", "yamnet_end2end"],
@@ -880,16 +1369,38 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if args.task == "merge":
+        if not args.merge_exports or not args.merged_out:
+            parser.error("--task merge requires --merge-exports and --merged-out")
+        merged = merge_training_exports(
+            source_paths=args.merge_exports,
+            merged_out=args.merged_out,
+            dataset_version=args.dataset_version,
+            split_registry_path=args.split_registry,
+        )
+        print(json.dumps(merged, ensure_ascii=False, indent=2))
+        return 0
+
+    if not args.export_dir:
+        parser.error("--export-dir is required for inspect / visual_state / audio_event")
+
     if args.task == "inspect":
         audit = validate_dataset_quality(
-            args.export_dir, require_confirmed=not args.allow_unconfirmed
+            args.export_dir,
+            require_confirmed=not args.allow_unconfirmed,
+            mode=args.mode,
         )
         print(
             json.dumps(
                 {
                     "exportId": audit["manifest"].get("exportId"),
+                    "datasetVersion": audit["manifest"].get("datasetVersion"),
+                    "mode": audit["mode"],
                     "pathMode": audit["manifest"].get("pathMode", "legacy_v1"),
                     "splitLeakVerified": audit["splitLeakVerified"],
+                    "hasCriticalIssues": audit["hasCriticalIssues"],
+                    "criticalIssues": audit["criticalIssues"],
+                    "warnings": audit["warnings"],
                     "issues": audit["issues"],
                     "visual": {
                         k: v for k, v in audit["visual"].items() if k != "valid_rows"
@@ -902,7 +1413,7 @@ def main() -> int:
                 indent=2,
             )
         )
-        return 0
+        return 2 if audit["hasCriticalIssues"] else 0
 
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir = args.runs_dir / f"{stamp}_{args.task}"
@@ -914,6 +1425,7 @@ def main() -> int:
             args.batch_size,
             args.env,
             require_confirmed=not args.allow_unconfirmed,
+            mode=args.mode,
         )
     else:
         train_audio_event_model(
@@ -924,6 +1436,7 @@ def main() -> int:
             args.backbone,
             args.env,
             require_confirmed=not args.allow_unconfirmed,
+            mode=args.mode,
         )
     return 0
 

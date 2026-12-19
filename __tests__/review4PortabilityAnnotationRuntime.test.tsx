@@ -522,11 +522,12 @@ describe('第4回レビュー修正: ポータビリティ・個別アノテー�
     await saveBrewSession(session);
 
     const res = await runPostCaptureAnalysisPipeline(session);
-    // 統一 ROI (center-dripper) がネイティブ推論ブリッジへ渡されること
+    // 統一 ROI (center-dripper) とキャンセル用 sessionId がネイティブ推論ブリッジへ渡されること
     expect(visualSpy).toHaveBeenCalledWith(
       ['/tmp/f1.jpg', '/tmp/f2.jpg'],
       [5000, 65000],
       { x: 0.33, y: 0.14, width: 0.34, height: 0.64 },
+      'sess_tflite_rt',
     );
     expect(audioTfliteSpy).toHaveBeenCalledWith(
       session.video.localPath,

@@ -15,11 +15,15 @@ import {
   TrainingExportResult,
 } from '../../analysis/services/trainingDatasetExportService';
 import {
+  buildDeviceVerificationPreflightSummary,
   exportSessionVerificationBundle,
   shareVerificationBundleZip,
   VerificationBundleExportResult,
 } from '../../analysis/services/verificationBundleExportService';
-import { isNativeMediaAnalysisBridgeLinked } from '../../../platform/mediaAnalysisService';
+import {
+  BundledModelsStatusReport,
+  getMediaAnalysisAdapter,
+} from '../../../platform/mediaAnalysisService';
 import {
   checkAvailableStorage,
   StorageCheckResult,
@@ -119,6 +123,27 @@ export function SettingsScreen({
   const [verifyBundleError, setVerifyBundleError] = useState<string | null>(
     null,
   );
+  const [bundledModelsStatus, setBundledModelsStatus] =
+    useState<BundledModelsStatusReport | null>(null);
+
+  useEffect(() => {
+    if (!developerModeOpen) {
+      return;
+    }
+    let mounted = true;
+    const adapter = getMediaAnalysisAdapter();
+    adapter
+      .getBundledModelsStatus?.()
+      .then(res => {
+        if (mounted && res) {
+          setBundledModelsStatus(res);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [developerModeOpen]);
   const [diagnosticLogs, setDiagnosticLogs] = useState<
     readonly DiagnosticLogEntry[]
   >(() => getDiagnosticLogs());
@@ -126,7 +151,6 @@ export function SettingsScreen({
     null,
   );
 
-  const mediaAnalysisBridgeLinked = isNativeMediaAnalysisBridgeLinked();
   const confirmedEventTotal = ownSessions.reduce(
     (sum, s) =>
       sum +
@@ -535,48 +559,100 @@ export function SettingsScreen({
 
             {developerModeOpen ? (
               <View style={styles.devContent}>
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvKey}>録画フォーマット</Text>
-                  <Text style={styles.kvVal}>{cameraStatus.formatLabel}</Text>
-                </View>
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvKey}>AEロック状態</Text>
-                  <Text style={styles.kvVal}>{cameraStatus.aeLockState}</Text>
-                </View>
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvKey}>ストレージ方式</Text>
-                  <Text style={styles.kvVal}>
-                    {storageBackend === 'native-documents-json'
-                      ? 'Documents/BrewSessions/*/session.json'
-                      : storageBackend === 'memory-test'
-                        ? 'テスト用インメモリ'
-                        : '永続保存不可（ネイティブ再ビルド要）'}
-                  </Text>
-                </View>
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvKey}>空きストレージ</Text>
-                  <Text style={styles.kvVal}>
-                    {storageInfo ? storageInfo.formattedAvailable : '確認中...'}
-                  </Text>
-                </View>
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvKey}>器具認識モデル</Text>
-                  <Text style={styles.kvVal} numberOfLines={2}>
-                    {cameraStatus.equipmentModelReadiness}
-                  </Text>
-                </View>
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvKey}>ネイティブメディア抽出</Text>
-                  <Text
-                    style={[
-                      styles.kvVal,
-                      mediaAnalysisBridgeLinked && styles.kvValAccent,
-                    ]}>
-                    {mediaAnalysisBridgeLinked
-                      ? 'MediaAnalysisBridge 接続済'
-                      : '未リンク（ネイティブ再ビルド要）'}
-                  </Text>
-                </View>
+                {/* 第5回レビュー §15: 実機検証プリフライト12項目一括確認 */}
+                {(() => {
+                  const preflight = buildDeviceVerificationPreflightSummary({
+                    cameraFormatLabel: cameraStatus.formatLabel,
+                    recordAudioEnabled:
+                      cameraStatus.audioRecordingEnabled ??
+                      appSettings.audioRecordingEnabled,
+                    aeLockState: cameraStatus.aeLockState,
+                    scaleConnectionState: cameraStatus.scaleConnectionState,
+                    storageBackend,
+                    availableStorageLabel: storageInfo
+                      ? storageInfo.formattedAvailable
+                      : '確認中...',
+                    equipmentModelReadiness:
+                      cameraStatus.equipmentModelReadiness,
+                    bundledModels: bundledModelsStatus,
+                    latestSession: ownSessions[0] ?? null,
+                  });
+                  return (
+                    <View style={styles.devTrainingBox}>
+                      <Text style={styles.devSubTitle}>
+                        実機検証プリフライト（12項目一括確認）
+                      </Text>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>版 / Commit</Text>
+                        <Text style={styles.kvVal}>
+                          v{preflight.appVersion} ({preflight.gitCommitId})
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>ネイティブ連携</Text>
+                        <Text
+                          style={[
+                            styles.kvVal,
+                            preflight.nativeMediaBridgeLinked &&
+                              styles.kvValAccent,
+                          ]}>
+                          {preflight.nativeMediaBridgeLinked
+                            ? 'MediaAnalysisBridge 接続済'
+                            : '未リンク（ネイティブ再ビルド要）'}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>カメラ / FPS</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.cameraFormatLabel}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>マイク / 録音</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.microphoneStatusLabel}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>AEロック</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.aeLockState}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>TES017 BLE</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.scaleConnectionState}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>AIモデル</Text>
+                        <Text style={styles.kvVal} numberOfLines={2}>
+                          {preflight.aiModelsSummary}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>空きストレージ</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.storageStateLabel}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>最新解析</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.analysisStatusLabel} /{' '}
+                          {preflight.analysisDurationLabel}
+                        </Text>
+                      </View>
+                      <View style={styles.kvRow}>
+                        <Text style={styles.kvKey}>同期情報</Text>
+                        <Text style={styles.kvVal}>
+                          {preflight.syncInfoLabel}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })()}
                 <View style={styles.kvRow}>
                   <Text style={styles.kvKey}>BLE診断</Text>
                   <Text style={styles.kvVal} numberOfLines={2}>

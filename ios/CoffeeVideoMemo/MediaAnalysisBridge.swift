@@ -59,6 +59,61 @@ final class MediaAnalysisBridge: NSObject {
     return Bundle.main.path(forResource: name, ofType: "tflite", inDirectory: "Models")
   }
 
+  private static func resolveBundledModelManifest() -> [String: Any]? {
+    let path = Bundle.main.path(forResource: "model_manifest", ofType: "json")
+      ?? Bundle.main.path(forResource: "model_manifest", ofType: "json", inDirectory: "Models")
+    guard let manifestPath = path,
+          let data = try? Data(contentsOf: URL(fileURLWithPath: manifestPath)),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+      return nil
+    }
+    return json
+  }
+
+  private static func loadBundledModelProvenance(
+    modelName: String,
+    modelPath: String
+  ) -> (provenance: [String: Any], compatible: Bool, incompatibilityReason: String?) {
+    let modelUrl = URL(fileURLWithPath: modelPath)
+    let liveSha256 = MediaAnalysisCore.sha256Hex(ofFile: modelUrl) ?? ""
+    let modelFile = "\(modelName).tflite"
+    let manifest = resolveBundledModelManifest()
+    let modelsMap = manifest?["models"] as? [String: Any]
+    let entry = (modelsMap?[modelName] as? [String: Any])
+      ?? (modelsMap?[modelFile] as? [String: Any])
+
+    var incompatibleReason: String?
+    if let expectedSha = entry?["modelSha256"] as? String,
+       !expectedSha.isEmpty,
+       !liveSha256.isEmpty,
+       expectedSha.lowercased() != liveSha256.lowercased() {
+      incompatibleReason = "model-sha256-mismatch"
+    }
+    if modelName == "coffee_audio_classifier",
+       let backbone = entry?["backbone"] as? String,
+       backbone != "logmel_dscnn" {
+      incompatibleReason = "unsupported-audio-backbone:\(backbone)"
+    }
+    if let approved = entry?["deploymentApproved"] as? Bool, !approved {
+      incompatibleReason = "model-not-deployment-approved"
+    }
+
+    let modelId = (entry?["modelId"] as? String) ?? modelName
+    let modelVersion = (entry?["modelVersion"] as? String) ?? modelFile
+    let provenance: [String: Any] = [
+      "modelId": modelId,
+      "modelVersion": modelVersion,
+      "trainingRunId": entry?["trainingRunId"] ?? NSNull(),
+      "modelSha256": liveSha256.isEmpty ? NSNull() : liveSha256,
+      "labelSchemaVersion": entry?["labelSchemaVersion"] ?? NSNull(),
+      "preprocessingVersion": entry?["preprocessingVersion"] ?? NSNull(),
+      "datasetVersion": entry?["datasetVersion"] ?? NSNull(),
+      "trainedAtIso": entry?["trainedAtIso"] ?? NSNull(),
+      "modelFile": modelFile,
+    ]
+    return (provenance, incompatibleReason == nil, incompatibleReason)
+  }
+
   private static func resolveAsset(videoPath: String, completion: @escaping (Result<AVAsset, Error>) -> Void) {
     let trimmed = videoPath.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.hasPrefix("ph://") {
@@ -201,32 +256,62 @@ final class MediaAnalysisBridge: NSObject {
   /**
    * 系統2: 器具・内容物の状態認識 TFLite 推論ランタイム（9状態）
    * 統一前処理: 表示向き正規化 -> 正規化ROIクロップ (center-dripper) -> 224x224 Bilinear RGB -> (pixel-127.5)/127.5
+   * 4状態ステータス: inferred / model-not-bundled / incompatible-model / inference-failed
    */
-  @objc(classifyDripperVisualStates:timestampsMs:roiRect:resolve:reject:)
+  @objc(classifyDripperVisualStates:timestampsMs:roiRect:sessionId:resolve:reject:)
   func classifyDripperVisualStates(
     _ framePaths: NSArray,
     timestampsMs: NSArray,
     roiRect: NSDictionary?,
+    sessionId: NSString?,
     resolve: @escaping RCTPromiseResolveBlock,
     reject: @escaping RCTPromiseRejectBlock
   ) {
+    let sid = (sessionId as String?) ?? ""
     DispatchQueue.global(qos: .userInitiated).async {
       guard let modelPath = Self.resolveBundledModelPath(name: "dripper_state_classifier") else {
         resolve([
+          "status": "model-not-bundled",
           "modelAvailable": false,
           "modelVersion": NSNull(),
+          "modelProvenance": NSNull(),
           "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
           "reason": "visual-state-model-not-bundled",
         ])
         return
       }
+      let provCheck = Self.loadBundledModelProvenance(
+        modelName: "dripper_state_classifier",
+        modelPath: modelPath
+      )
+      let modelVer = (provCheck.provenance["modelVersion"] as? String) ?? "dripper_state_classifier.tflite"
+      if !provCheck.compatible {
+        resolve([
+          "status": "incompatible-model",
+          "modelAvailable": false,
+          "modelVersion": modelVer,
+          "modelProvenance": provCheck.provenance,
+          "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
+          "reason": provCheck.incompatibilityReason ?? "visual-state-model-incompatible",
+        ])
+        return
+      }
+
       let paths = framePaths.compactMap { $0 as? String }
       let tsList = timestampsMs.compactMap { ($0 as? NSNumber)?.intValue }
       guard !paths.isEmpty, paths.count == tsList.count else {
         resolve([
+          "status": "inferred",
           "modelAvailable": true,
-          "modelVersion": "dripper_state_classifier.tflite",
+          "modelVersion": modelVer,
+          "modelProvenance": provCheck.provenance,
           "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
           "reason": "no-video-frames-extracted",
         ])
         return
@@ -242,19 +327,39 @@ final class MediaAnalysisBridge: NSObject {
         do {
           let interpreter = try Interpreter(modelPath: modelPath)
           try interpreter.allocateTensors()
+          let inInfo = try interpreter.input(at: 0)
           let outInfo = try interpreter.output(at: 0)
-          let outClasses = outInfo.shape.dimensions.last ?? 0
-          guard outClasses == Self.visualStateLabels.count else {
-            reject(
-              "tflite/visual-state-shape-mismatch",
-              "視覚状態モデルの出力クラス数(\(outClasses))が契約(\(Self.visualStateLabels.count))と一致しません。",
-              nil
-            )
+          let inDims = inInfo.shape.dimensions
+          let outDims = outInfo.shape.dimensions
+          let outClasses = outDims.last ?? 0
+          guard inDims == [1, 224, 224, 3],
+                inInfo.dataType == .float32,
+                outInfo.dataType == .float32,
+                outClasses == Self.visualStateLabels.count else {
+            resolve([
+              "status": "incompatible-model",
+              "modelAvailable": false,
+              "modelVersion": modelVer,
+              "modelProvenance": provCheck.provenance,
+              "observations": [],
+              "attemptedCount": 0,
+              "failedCount": 0,
+              "reason": "visual-state-contract-mismatch:in=\(inDims)/\(inInfo.dataType),out=\(outDims)/\(outInfo.dataType)",
+            ])
             return
           }
 
           var framePredictions: [(tsMs: Int, state: String, confidence: Double)] = []
+          var attemptedCount = 0
+          var failedCount = 0
+          var cancelled = false
           for idx in 0..<paths.count {
+            if !sid.isEmpty && MediaAnalysisCore.isCancelled(sid) {
+              cancelled = true
+              break
+            }
+            attemptedCount += 1
+            var frameOk = false
             autoreleasepool {
               let cleanPath = paths[idx].hasPrefix("file://")
                 ? (URL(string: paths[idx])?.path ?? paths[idx])
@@ -271,44 +376,91 @@ final class MediaAnalysisBridge: NSObject {
                 let scores: [Float32] = outputTensor.data.withUnsafeBytes { raw in
                   Array(raw.bindMemory(to: Float32.self).prefix(Self.visualStateLabels.count))
                 }
+                guard scores.count == Self.visualStateLabels.count else { return }
                 var bestIdx = 0
                 var bestScore: Double = -1.0
                 for (cIdx, s) in scores.enumerated() {
                   let d = Double(s)
-                  if d > bestScore {
+                  if d.isFinite && d > bestScore {
                     bestScore = d
                     bestIdx = cIdx
                   }
                 }
-                framePredictions.append((
-                  tsMs: tsList[idx],
-                  state: Self.visualStateLabels[bestIdx],
-                  confidence: max(0.0, min(1.0, bestScore))
-                ))
+                if bestScore >= 0.0 {
+                  framePredictions.append((
+                    tsMs: tsList[idx],
+                    state: Self.visualStateLabels[bestIdx],
+                    confidence: max(0.0, min(1.0, bestScore))
+                  ))
+                  frameOk = true
+                }
               } catch {
-                // 単一フレーム推論失敗は全体を止めずスキップ
+                // フレーム単位失敗はカウントして全フレーム失敗を検出する
               }
             }
+            if !frameOk {
+              failedCount += 1
+            }
+          }
+
+          if cancelled {
+            reject("media/cancelled", "視覚状態推論が中断されました (sessionId=\(sid))", nil)
+            return
+          }
+
+          // 全フレーム推論失敗を「認識対象なし」として握りつぶさない（第5回レビュー §9）
+          if attemptedCount > 0 && failedCount == attemptedCount {
+            resolve([
+              "status": "inference-failed",
+              "modelAvailable": true,
+              "modelVersion": modelVer,
+              "modelProvenance": provCheck.provenance,
+              "observations": [],
+              "attemptedCount": attemptedCount,
+              "failedCount": failedCount,
+              "reason": "all-frames-inference-failed",
+            ])
+            return
           }
 
           let observations = Self.mergeVisualPredictions(
             predictions: framePredictions,
-            modelVersion: "dripper_state_classifier.tflite"
+            modelVersion: modelVer
           )
+          let partialReason: Any = failedCount > 0
+            ? "partial-frame-failures:\(failedCount)/\(attemptedCount)"
+            : NSNull()
           resolve([
+            "status": "inferred",
             "modelAvailable": true,
-            "modelVersion": "dripper_state_classifier.tflite",
+            "modelVersion": modelVer,
+            "modelProvenance": provCheck.provenance,
             "observations": observations,
-            "reason": NSNull(),
+            "attemptedCount": attemptedCount,
+            "failedCount": failedCount,
+            "reason": partialReason,
           ])
         } catch {
-          reject("tflite/visual-state-inference-failed", error.localizedDescription, error)
+          resolve([
+            "status": "inference-failed",
+            "modelAvailable": true,
+            "modelVersion": modelVer,
+            "modelProvenance": provCheck.provenance,
+            "observations": [],
+            "attemptedCount": paths.count,
+            "failedCount": paths.count,
+            "reason": "visual-state-inference-error:\(error.localizedDescription)",
+          ])
         }
       #else
         resolve([
+          "status": "model-not-bundled",
           "modelAvailable": false,
           "modelVersion": NSNull(),
+          "modelProvenance": NSNull(),
           "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
           "reason": "tflite-runtime-not-linked",
         ])
       #endif
@@ -317,7 +469,7 @@ final class MediaAnalysisBridge: NSObject {
 
   /**
    * 系統3: 音響イベント認識 TFLite 推論ランタイム（8クラス / 64-bin Log-Mel [1, 96, 64, 1]）
-   * 0.96s窓・0.48sホップで全区間を推論し、連続窓を統合して AudioEventObservation[] を生成する。
+   * ストリーミング処理で O(1) メモリ消費を維持しつつ 0.96s窓・0.48sホップで全区間を推論する。
    */
   @objc(classifyAudioEventsWithTFLite:sessionId:resolve:reject:)
   func classifyAudioEventsWithTFLite(
@@ -332,10 +484,32 @@ final class MediaAnalysisBridge: NSObject {
     DispatchQueue.global(qos: .userInitiated).async {
       guard let modelPath = Self.resolveBundledModelPath(name: "coffee_audio_classifier") else {
         resolve([
+          "status": "model-not-bundled",
           "modelAvailable": false,
           "modelVersion": NSNull(),
+          "modelProvenance": NSNull(),
           "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
           "reason": "audio-event-model-not-bundled",
+        ])
+        return
+      }
+      let provCheck = Self.loadBundledModelProvenance(
+        modelName: "coffee_audio_classifier",
+        modelPath: modelPath
+      )
+      let modelVer = (provCheck.provenance["modelVersion"] as? String) ?? "coffee_audio_classifier.tflite"
+      if !provCheck.compatible {
+        resolve([
+          "status": "incompatible-model",
+          "modelAvailable": false,
+          "modelVersion": modelVer,
+          "modelProvenance": provCheck.provenance,
+          "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
+          "reason": provCheck.incompatibilityReason ?? "audio-event-model-incompatible",
         ])
         return
       }
@@ -348,92 +522,148 @@ final class MediaAnalysisBridge: NSObject {
               reject("tflite/audio-asset-unavailable", err.localizedDescription, err)
             case .success(let asset):
               do {
-                let extracted = try MediaAnalysisCore.extractLogMel64Windows(
+                let interpreter = try Interpreter(modelPath: modelPath)
+                try interpreter.allocateTensors()
+                let inInfo = try interpreter.input(at: 0)
+                let outInfo = try interpreter.output(at: 0)
+                let inDims = inInfo.shape.dimensions
+                let outDims = outInfo.shape.dimensions
+                let outClasses = outDims.last ?? 0
+                guard inDims == [1, 96, 64, 1],
+                      inInfo.dataType == .float32,
+                      outInfo.dataType == .float32,
+                      outClasses == Self.audioEventLabels.count else {
+                  resolve([
+                    "status": "incompatible-model",
+                    "modelAvailable": false,
+                    "modelVersion": modelVer,
+                    "modelProvenance": provCheck.provenance,
+                    "observations": [],
+                    "attemptedCount": 0,
+                    "failedCount": 0,
+                    "reason": "audio-contract-mismatch:in=\(inDims)/\(inInfo.dataType),out=\(outDims)/\(outInfo.dataType)",
+                  ])
+                  return
+                }
+
+                var windowPreds: [(startMs: Int, endMs: Int, eventClass: String, confidence: Double)] = []
+                var attemptedCount = 0
+                var failedCount = 0
+
+                let summary = try MediaAnalysisCore.streamLogMel64Windows(
                   asset: asset,
                   sessionId: sid
-                )
-                guard extracted.audioTrackPresent else {
+                ) { patch in
+                  if patch.rmsDb <= -48.0 {
+                    return
+                  }
+                  attemptedCount += 1
+                  do {
+                    let inputData = patch.values.withUnsafeBufferPointer { Data(buffer: $0) }
+                    try interpreter.copy(inputData, toInputAt: 0)
+                    try interpreter.invoke()
+                    let outTensor = try interpreter.output(at: 0)
+                    let scores: [Float32] = outTensor.data.withUnsafeBytes { raw in
+                      Array(raw.bindMemory(to: Float32.self).prefix(Self.audioEventLabels.count))
+                    }
+                    guard scores.count == Self.audioEventLabels.count else {
+                      failedCount += 1
+                      return
+                    }
+                    var bestIdx = 0
+                    var bestScore: Double = -1.0
+                    for (cIdx, s) in scores.enumerated() {
+                      let d = Double(s)
+                      if d.isFinite && d > bestScore {
+                        bestScore = d
+                        bestIdx = cIdx
+                      }
+                    }
+                    let label = Self.audioEventLabels[bestIdx]
+                    if label != "ambient_noise" && label != "unknown" && bestScore >= 0.45 {
+                      windowPreds.append((
+                        startMs: patch.startMs,
+                        endMs: patch.endMs,
+                        eventClass: label,
+                        confidence: max(0.0, min(1.0, bestScore))
+                      ))
+                    }
+                  } catch {
+                    failedCount += 1
+                  }
+                }
+
+                guard summary.audioTrackPresent else {
                   resolve([
+                    "status": "inferred",
                     "modelAvailable": true,
-                    "modelVersion": "coffee_audio_classifier.tflite",
+                    "modelVersion": modelVer,
+                    "modelProvenance": provCheck.provenance,
                     "observations": [],
+                    "attemptedCount": 0,
+                    "failedCount": 0,
                     "reason": "no-audio-track",
                   ])
                   return
                 }
 
-                let interpreter = try Interpreter(modelPath: modelPath)
-                try interpreter.allocateTensors()
-                let inDims = try interpreter.input(at: 0).shape.dimensions
-                let outDims = try interpreter.output(at: 0).shape.dimensions
-                let outClasses = outDims.last ?? 0
-                guard inDims == [1, 96, 64, 1], outClasses == Self.audioEventLabels.count else {
-                  reject(
-                    "tflite/audio-shape-mismatch",
-                    "音響モデルの入出力形状(\(inDims) -> \(outDims))が契約([1,96,64,1] -> [1,8])と一致しません。",
-                    nil
-                  )
+                if attemptedCount > 0 && failedCount == attemptedCount {
+                  resolve([
+                    "status": "inference-failed",
+                    "modelAvailable": true,
+                    "modelVersion": modelVer,
+                    "modelProvenance": provCheck.provenance,
+                    "observations": [],
+                    "attemptedCount": attemptedCount,
+                    "failedCount": failedCount,
+                    "reason": "all-audio-windows-inference-failed",
+                  ])
                   return
-                }
-
-                var windowPreds: [(startMs: Int, endMs: Int, eventClass: String, confidence: Double)] = []
-                for patch in extracted.patches {
-                  if MediaAnalysisCore.isCancelled(sid) {
-                    throw MediaAnalysisCore.AnalysisCoreError.cancelled(sid)
-                  }
-                  if patch.rmsDb <= -48.0 {
-                    continue
-                  }
-                  let inputData = patch.values.withUnsafeBufferPointer { Data(buffer: $0) }
-                  try interpreter.copy(inputData, toInputAt: 0)
-                  try interpreter.invoke()
-                  let outTensor = try interpreter.output(at: 0)
-                  let scores: [Float32] = outTensor.data.withUnsafeBytes { raw in
-                    Array(raw.bindMemory(to: Float32.self).prefix(Self.audioEventLabels.count))
-                  }
-                  var bestIdx = 0
-                  var bestScore: Double = -1.0
-                  for (cIdx, s) in scores.enumerated() {
-                    let d = Double(s)
-                    if d > bestScore {
-                      bestScore = d
-                      bestIdx = cIdx
-                    }
-                  }
-                  let label = Self.audioEventLabels[bestIdx]
-                  if label != "ambient_noise" && label != "unknown" && bestScore >= 0.45 {
-                    windowPreds.append((
-                      startMs: patch.startMs,
-                      endMs: patch.endMs,
-                      eventClass: label,
-                      confidence: max(0.0, min(1.0, bestScore))
-                    ))
-                  }
                 }
 
                 let observations = Self.mergeAudioWindowPredictions(
                   predictions: windowPreds,
-                  modelVersion: "coffee_audio_classifier.tflite"
+                  modelVersion: modelVer
                 )
+                let partialAudioReason: Any = failedCount > 0
+                  ? "partial-audio-window-failures:\(failedCount)/\(attemptedCount)"
+                  : NSNull()
                 resolve([
+                  "status": "inferred",
                   "modelAvailable": true,
-                  "modelVersion": "coffee_audio_classifier.tflite",
+                  "modelVersion": modelVer,
+                  "modelProvenance": provCheck.provenance,
                   "observations": observations,
-                  "reason": NSNull(),
+                  "attemptedCount": attemptedCount,
+                  "failedCount": failedCount,
+                  "reason": partialAudioReason,
                 ])
               } catch MediaAnalysisCore.AnalysisCoreError.cancelled(let msg) {
                 reject("media/cancelled", msg, nil)
               } catch {
-                reject("tflite/audio-inference-failed", error.localizedDescription, error)
+                resolve([
+                  "status": "inference-failed",
+                  "modelAvailable": true,
+                  "modelVersion": modelVer,
+                  "modelProvenance": provCheck.provenance,
+                  "observations": [],
+                  "attemptedCount": 0,
+                  "failedCount": 0,
+                  "reason": "audio-inference-error:\(error.localizedDescription)",
+                ])
               }
             }
           }
         }
       #else
         resolve([
+          "status": "model-not-bundled",
           "modelAvailable": false,
           "modelVersion": NSNull(),
+          "modelProvenance": NSNull(),
           "observations": [],
+          "attemptedCount": 0,
+          "failedCount": 0,
           "reason": "tflite-runtime-not-linked",
         ])
       #endif
@@ -701,6 +931,102 @@ final class MediaAnalysisBridge: NSObject {
           }
         }
       }
+    }
+  }
+
+  /**
+   * 人間が確認済みの ROI 画像を SHA-256 検証のうえ学習データ出力先へそのままコピーする（第5回レビュー §5）。
+   */
+  @objc(copyConfirmedImageToExport:destFilePath:expectedSha256:resolve:reject:)
+  func copyConfirmedImageToExport(
+    _ sourcePath: NSString,
+    destFilePath: NSString,
+    expectedSha256: NSString?,
+    resolve: @escaping RCTPromiseResolveBlock,
+    reject: @escaping RCTPromiseRejectBlock
+  ) {
+    let rawSrc = sourcePath as String
+    let cleanSrc = rawSrc.hasPrefix("file://")
+      ? (URL(string: rawSrc)?.path ?? rawSrc)
+      : rawSrc
+    let dstUrl = URL(fileURLWithPath: destFilePath as String)
+    let expected = (expectedSha256 as String?)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+    DispatchQueue.global(qos: .userInitiated).async {
+      let fm = FileManager.default
+      guard fm.fileExists(atPath: cleanSrc) else {
+        resolve(["copied": false, "reason": "source-image-missing", "sha256": NSNull()])
+        return
+      }
+      let srcUrl = URL(fileURLWithPath: cleanSrc)
+      let actualSha = MediaAnalysisCore.sha256Hex(ofFile: srcUrl) ?? ""
+      if let exp = expected, !exp.isEmpty, actualSha.lowercased() != exp {
+        resolve([
+          "copied": false,
+          "reason": "sha256-mismatch",
+          "sha256": actualSha,
+        ])
+        return
+      }
+      do {
+        try fm.createDirectory(at: dstUrl.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fm.fileExists(atPath: dstUrl.path) {
+          try fm.removeItem(at: dstUrl)
+        }
+        try fm.copyItem(at: srcUrl, to: dstUrl)
+        resolve([
+          "copied": true,
+          "copiedPath": dstUrl.path,
+          "sha256": actualSha,
+          "reason": NSNull(),
+        ])
+      } catch {
+        reject("export/confirmed-image-copy-failed", error.localizedDescription, error)
+      }
+    }
+  }
+
+  /**
+   * バンドル済み AI モデル（既存2モデル + 状態/音響2モデル）の配置・SHA-256・マニフェスト状態を取得する（第5回レビュー §10・§15）。
+   */
+  @objc(getBundledModelsStatus:reject:)
+  func getBundledModelsStatus(
+    _ resolve: @escaping RCTPromiseResolveBlock,
+    reject _: @escaping RCTPromiseRejectBlock
+  ) {
+    DispatchQueue.global(qos: .utility).async {
+      let modelNames = [
+        "mill_classifier",
+        "dripper_classifier",
+        "dripper_state_classifier",
+        "coffee_audio_classifier",
+      ]
+      var items: [[String: Any]] = []
+      for name in modelNames {
+        if let path = Self.resolveBundledModelPath(name: name) {
+          let prov = Self.loadBundledModelProvenance(modelName: name, modelPath: path)
+          items.append([
+            "modelName": name,
+            "bundled": true,
+            "compatible": prov.compatible,
+            "incompatibilityReason": prov.incompatibilityReason ?? NSNull(),
+            "provenance": prov.provenance,
+          ])
+        } else {
+          items.append([
+            "modelName": name,
+            "bundled": false,
+            "compatible": false,
+            "incompatibilityReason": "not-bundled",
+            "provenance": NSNull(),
+          ])
+        }
+      }
+      resolve([
+        "platform": "ios",
+        "manifestPresent": Self.resolveBundledModelManifest() != nil,
+        "models": items,
+      ])
     }
   }
 
