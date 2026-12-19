@@ -164,6 +164,40 @@ struct VerifyRunner {
           "cleanedUpFiles": removed,
         ])
 
+      case "zip":
+        guard args.count >= 4 else {
+          fputs("Usage: zip <srcDir> <dstZip>\n", stderr)
+          exit(1)
+        }
+        let res = try MediaAnalysisCore.createZipArchive(
+          sourceDir: URL(fileURLWithPath: args[2], isDirectory: true),
+          destinationZip: URL(fileURLWithPath: args[3], isDirectory: false)
+        )
+        printJson(res)
+
+      case "logmel":
+        guard args.count >= 4 else {
+          fputs("Usage: logmel <mp4Path> <sessionId>\n", stderr)
+          exit(1)
+        }
+        let asset = AVURLAsset(url: URL(fileURLWithPath: args[2]))
+        let res = try MediaAnalysisCore.extractLogMel64Windows(
+          asset: asset,
+          sessionId: args[3]
+        )
+        let firstPatch = res.patches.first
+        let allFinite = res.patches.allSatisfy { p in p.values.allSatisfy { $0.isFinite } }
+        printJson([
+          "audioTrackPresent": res.audioTrackPresent,
+          "durationMs": res.durationMs,
+          "windowCount": res.patches.count,
+          "patchLength": firstPatch?.values.count ?? 0,
+          "firstWindowStartMs": firstPatch?.startMs ?? 0,
+          "firstWindowEndMs": firstPatch?.endMs ?? 0,
+          "lastWindowEndMs": res.patches.last?.endMs ?? 0,
+          "allFinite": allFinite,
+        ])
+
       default:
         fputs("Unknown command: \(cmd)\n", stderr)
         exit(1)

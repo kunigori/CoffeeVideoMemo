@@ -100,13 +100,16 @@ export interface MediaAnalysisAdapter {
   ) => Promise<AudioExtractionResult>;
   classifyVisualStatesFromFrames: (
     frames: readonly SampledVideoFrame[],
+    roiRect?: NormalizedRect | null,
   ) => Promise<VisualStateInferenceResult>;
   classifyAudioWithModel?: (
     spectralFrames: readonly AudioSpectralFrame[],
+    context?: { readonly videoPath?: string; readonly sessionId?: string },
   ) => Promise<AudioModelInferenceResult>;
   cancelMediaExtraction?: (sessionId: string) => Promise<void>;
   cleanupSessionAnalysisTempFiles?: (sessionId: string) => Promise<number>;
   getTrainingExportsRootDirectory?: () => Promise<string | null>;
+  getVerificationBundlesRootDirectory?: () => Promise<string | null>;
   extractTrainingFrameWithRoi?: (
     videoPath: string,
     timestampMs: number,
@@ -125,6 +128,18 @@ export interface MediaAnalysisAdapter {
     filePath: string,
     content: string,
   ) => Promise<string>;
+  createZipArchive?: (
+    sourceDirPath: string,
+    zipFilePath: string,
+  ) => Promise<{ readonly zipPath: string; readonly sizeBytes: number }>;
+  shareLocalFile?: (
+    filePath: string,
+    title: string,
+  ) => Promise<{ readonly shared: boolean; readonly filePath: string }>;
+  copyMediaFileForExport?: (
+    sourceVideoPath: string,
+    destFilePath: string,
+  ) => Promise<{ readonly copiedPath: string }>;
 }
 
 interface NativeMediaAnalysisModule {
@@ -166,13 +181,24 @@ interface NativeMediaAnalysisModule {
   classifyDripperVisualStates?: (
     framePaths: string[],
     timestampsMs: number[],
+    roiRect?: NormalizedRect | null,
   ) => Promise<{
     modelAvailable?: boolean;
     modelVersion?: string | null;
     observations?: VisualStateObservation[];
     reason?: string | null;
   }>;
+  classifyAudioEventsWithTFLite?: (
+    videoPath: string,
+    sessionId: string,
+  ) => Promise<{
+    modelAvailable?: boolean;
+    modelVersion?: string | null;
+    observations?: AudioEventObservation[];
+    reason?: string | null;
+  }>;
   getTrainingExportsRootDirectory?: () => Promise<string>;
+  getVerificationBundlesRootDirectory?: () => Promise<string>;
   extractTrainingFrameWithRoi?: (
     videoPath: string,
     timestampMs: number,
@@ -191,6 +217,18 @@ interface NativeMediaAnalysisModule {
     filePath: string,
     content: string,
   ) => Promise<string>;
+  createZipArchive?: (
+    sourceDirPath: string,
+    zipFilePath: string,
+  ) => Promise<{ zipPath: string; sizeBytes: number }>;
+  shareLocalFile?: (
+    filePath: string,
+    title: string,
+  ) => Promise<{ shared: boolean; filePath: string }>;
+  copyMediaFileForExport?: (
+    sourceVideoPath: string,
+    destFilePath: string,
+  ) => Promise<{ copiedPath: string }>;
 }
 
 function getNativeMediaAnalysisModule(): NativeMediaAnalysisModule | null {
@@ -340,7 +378,7 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
       };
     },
 
-    async classifyVisualStatesFromFrames(frames) {
+    async classifyVisualStatesFromFrames(frames, roiRect = null) {
       if (frames.length === 0) {
         return {
           modelAvailable: false,
@@ -361,6 +399,7 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
       const res = await mod.classifyDripperVisualStates(
         frames.map(f => f.filePath),
         frames.map(f => f.timestampMs),
+        roiRect,
       );
       return {
         modelAvailable: Boolean(res?.modelAvailable),
@@ -370,6 +409,36 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         reason: res?.modelAvailable
           ? null
           : (res?.reason ?? 'visual-state-model-not-bundled'),
+      };
+    },
+
+    async classifyAudioWithModel(_spectralFrames, context) {
+      const mod = getNativeMediaAnalysisModule();
+      if (
+        !mod ||
+        typeof mod.classifyAudioEventsWithTFLite !== 'function' ||
+        !context?.videoPath ||
+        !context?.sessionId
+      ) {
+        return {
+          modelAvailable: false,
+          modelVersion: null,
+          observations: [],
+          reason: 'audio-event-model-not-bundled',
+        };
+      }
+      const res = await mod.classifyAudioEventsWithTFLite(
+        context.videoPath,
+        context.sessionId,
+      );
+      return {
+        modelAvailable: Boolean(res?.modelAvailable),
+        modelVersion:
+          typeof res?.modelVersion === 'string' ? res.modelVersion : null,
+        observations: Array.isArray(res?.observations) ? res.observations : [],
+        reason: res?.modelAvailable
+          ? null
+          : (res?.reason ?? 'audio-event-model-not-bundled'),
       };
     },
 
@@ -393,6 +462,17 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
       const mod = getNativeMediaAnalysisModule();
       if (mod && typeof mod.getTrainingExportsRootDirectory === 'function') {
         return mod.getTrainingExportsRootDirectory();
+      }
+      return null;
+    },
+
+    async getVerificationBundlesRootDirectory() {
+      const mod = getNativeMediaAnalysisModule();
+      if (
+        mod &&
+        typeof mod.getVerificationBundlesRootDirectory === 'function'
+      ) {
+        return mod.getVerificationBundlesRootDirectory();
       }
       return null;
     },
@@ -445,6 +525,36 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         );
       }
       return mod.writeTrainingDatasetFile(filePath, content);
+    },
+
+    async createZipArchive(sourceDirPath, zipFilePath) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.createZipArchive !== 'function') {
+        throw new Error(
+          'ZIP圧縮用ネイティブブリッジ (MediaAnalysisBridge.createZipArchive) が未リンクです。',
+        );
+      }
+      return mod.createZipArchive(sourceDirPath, zipFilePath);
+    },
+
+    async shareLocalFile(filePath, title) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.shareLocalFile !== 'function') {
+        throw new Error(
+          'OSファイル共有用ネイティブブリッジ (MediaAnalysisBridge.shareLocalFile) が未リンクです。',
+        );
+      }
+      return mod.shareLocalFile(filePath, title);
+    },
+
+    async copyMediaFileForExport(sourceVideoPath, destFilePath) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.copyMediaFileForExport !== 'function') {
+        throw new Error(
+          '元メディアコピー用ネイティブブリッジ (MediaAnalysisBridge.copyMediaFileForExport) が未リンクです。',
+        );
+      }
+      return mod.copyMediaFileForExport(sourceVideoPath, destFilePath);
     },
   };
 }

@@ -136,6 +136,11 @@ export interface SessionObservationsBundle {
   readonly audioStatus: AudioAnalysisAvailability;
   readonly audioUnavailableReason?: string | null;
   readonly modelAvailability?: RecognitionModelAvailability;
+  /** 使用したモデル/推論器バージョン（未配置時は null / 第4回レビュー §6） */
+  readonly modelVersions?: {
+    readonly visualStateModelVersion: string | null;
+    readonly audioModelVersion: string | null;
+  };
   readonly equipmentObservations: readonly EquipmentObservation[];
   readonly visualStateObservations: readonly VisualStateObservation[];
   readonly audioObservations: readonly AudioEventObservation[];

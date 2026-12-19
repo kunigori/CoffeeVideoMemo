@@ -10,14 +10,21 @@ import {
 import type { BrewSession } from '../../../domain/brewSession';
 import {
   exportConfirmedSessionsForTraining,
+  shareTrainingDatasetZip,
   TrainingDataLicenseType,
   TrainingExportResult,
 } from '../../analysis/services/trainingDatasetExportService';
+import {
+  exportSessionVerificationBundle,
+  shareVerificationBundleZip,
+  VerificationBundleExportResult,
+} from '../../analysis/services/verificationBundleExportService';
 import { isNativeMediaAnalysisBridgeLinked } from '../../../platform/mediaAnalysisService';
 import {
   checkAvailableStorage,
   StorageCheckResult,
 } from '../../../platform/storageService';
+import { DeveloperAnnotationPanel } from '../components/DeveloperAnnotationPanel';
 import {
   DEFAULT_APP_SETTINGS,
   PersistedAppSettings,
@@ -99,6 +106,19 @@ export function SettingsScreen({
   const [trainingExportError, setTrainingExportError] = useState<string | null>(
     null,
   );
+  const [trainingShareBusy, setTrainingShareBusy] = useState<boolean>(false);
+  const [trainingShareStatus, setTrainingShareStatus] = useState<string | null>(
+    null,
+  );
+  // 第4回レビュー §7: 実機検証資料バンドル一括出力
+  const [verifyIncludeMedia, setVerifyIncludeMedia] = useState<boolean>(false);
+  const [verifyMediaConsent, setVerifyMediaConsent] = useState<boolean>(false);
+  const [verifyExportBusy, setVerifyExportBusy] = useState<boolean>(false);
+  const [verifyBundleResult, setVerifyBundleResult] =
+    useState<VerificationBundleExportResult | null>(null);
+  const [verifyBundleError, setVerifyBundleError] = useState<string | null>(
+    null,
+  );
   const [diagnosticLogs, setDiagnosticLogs] = useState<
     readonly DiagnosticLogEntry[]
   >(() => getDiagnosticLogs());
@@ -121,12 +141,14 @@ export function SettingsScreen({
 
   const handleExportTrainingDataset = async () => {
     setTrainingExportError(null);
+    setTrainingShareStatus(null);
     setTrainingExportBusy(true);
     try {
       const res = await exportConfirmedSessionsForTraining(ownSessions, {
         consentConfirmed: trainingConsentChecked,
         licenseType: trainingLicenseType,
         confirmedOnly: true,
+        createZip: true,
       });
       setTrainingExportResult(res);
     } catch (err) {
@@ -137,6 +159,73 @@ export function SettingsScreen({
       );
     } finally {
       setTrainingExportBusy(false);
+    }
+  };
+
+  const handleShareTrainingZip = async () => {
+    if (!trainingExportResult?.zipPath) {
+      return;
+    }
+    setTrainingShareBusy(true);
+    setTrainingShareStatus(null);
+    try {
+      const res = await shareTrainingDatasetZip(
+        trainingExportResult.zipPath,
+        trainingExportResult.manifest.exportId,
+      );
+      setTrainingShareStatus(
+        res.shared
+          ? 'OS共有／ファイル保存を完了しました'
+          : 'OS共有シートを閉じました',
+      );
+    } catch (err) {
+      setTrainingShareStatus(
+        err instanceof Error ? err.message : 'ZIP共有の起動に失敗しました。',
+      );
+    } finally {
+      setTrainingShareBusy(false);
+    }
+  };
+
+  const handleExportVerificationBundle = async () => {
+    const targetSession = ownSessions[0];
+    if (!targetSession) {
+      setVerifyBundleError('検証対象となる録画済みセッションがありません。');
+      return;
+    }
+    setVerifyBundleError(null);
+    setVerifyExportBusy(true);
+    try {
+      const res = await exportSessionVerificationBundle(targetSession, {
+        includeOriginalMedia: verifyIncludeMedia,
+        explicitMediaConsent: verifyMediaConsent,
+        createZip: true,
+      });
+      setVerifyBundleResult(res);
+    } catch (err) {
+      setVerifyBundleError(
+        err instanceof Error
+          ? err.message
+          : '実機検証資料バンドルの作成に失敗しました。',
+      );
+    } finally {
+      setVerifyExportBusy(false);
+    }
+  };
+
+  const handleShareVerificationZip = async () => {
+    if (!verifyBundleResult?.zipPath) {
+      return;
+    }
+    try {
+      await shareVerificationBundleZip(
+        verifyBundleResult.zipPath,
+        verifyBundleResult.bundleId,
+      );
+    } catch (err) {
+      setVerifyBundleError(
+        err instanceof Error ? err.message : '検証ZIPの共有に失敗しました。',
+      );
     }
   };
 
@@ -596,23 +685,204 @@ export function SettingsScreen({
                   {trainingExportResult ? (
                     <View style={styles.devSuccessBox}>
                       <Text style={styles.devSuccessTitle}>
-                        出力完了: {trainingExportResult.manifest.exportId}
+                        出力完了: {trainingExportResult.manifest.exportId}（相対パス形式）
                       </Text>
                       <Text style={styles.hintText}>
                         対象 {trainingExportResult.manifest.counts.sessions}{' '}
-                        セッション / 工程{' '}
-                        {trainingExportResult.manifest.counts.processSegments}{' '}
-                        / 画像{' '}
-                        {trainingExportResult.manifest.counts.visualFrames} /
-                        音声 {trainingExportResult.manifest.counts.audioClips}
-                        （分割リーク検証:{' '}
+                        セッション / 画像{' '}
+                        {trainingExportResult.manifest.counts.visualFrames}（確定{' '}
+                        {
+                          trainingExportResult.manifest.qualityReport
+                            .visualConfirmedCount
+                        }
+                        ） / 音声{' '}
+                        {trainingExportResult.manifest.counts.audioClips}（確定{' '}
+                        {
+                          trainingExportResult.manifest.qualityReport
+                            .audioConfirmedCount
+                        }
+                        ） / 抽出失敗{' '}
+                        {
+                          trainingExportResult.manifest.qualityReport
+                            .failedExtractions.length
+                        }
+                        件
+                      </Text>
+                      <Text style={styles.hintText}>
+                        分割状況:{' '}
+                        {trainingExportResult.manifest.qualityReport
+                          .splitReadiness === 'ready_3way_split'
+                          ? 'Train / Val / Test 3分割OK'
+                          : `3分割不足（空: ${trainingExportResult.manifest.qualityReport.emptySplits.join(', ')}）`}{' '}
+                        / リーク検証:{' '}
                         {trainingExportResult.manifest.splitLeakVerified
                           ? 'OK'
                           : 'NG'}
-                        ）
                       </Text>
-                      <Text style={styles.hintText} numberOfLines={2}>
-                        出力先: {trainingExportResult.manifest.exportDir}
+                      {trainingExportResult.zipPath ? (
+                        <View style={styles.actionRow}>
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel="学習データZIPをOS共有またはファイル保存する"
+                            disabled={trainingShareBusy}
+                            style={[styles.togglePill, styles.togglePillActive]}
+                            onPress={() => {
+                              handleShareTrainingZip().catch(() => {});
+                            }}>
+                            <Text
+                              style={[
+                                styles.togglePillText,
+                                styles.togglePillTextActive,
+                              ]}>
+                              {trainingShareBusy
+                                ? '共有準備中...'
+                                : `ZIPを共有・PCへ保存 (${Math.max(1, Math.round((trainingExportResult.zipSizeBytes ?? 0) / 1024))} KB)`}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : null}
+                      {trainingShareStatus ? (
+                        <Text style={styles.hintText}>
+                          {trainingShareStatus}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* 開発者専用：個別画像・音声アノテーションワークベンチ（第4回レビュー §2） */}
+                <DeveloperAnnotationPanel sessions={ownSessions} />
+
+                {/* 開発者専用：実機検証資料バンドル一括出力（第4回レビュー §7・外部自動送信なし） */}
+                <View style={styles.devTrainingBox}>
+                  <Text style={styles.devSubTitle}>
+                    実機検証資料バンドル出力（ZIP・ローカル専用）
+                  </Text>
+                  <Text style={styles.hintText}>
+                    最新セッションの session.json・telemetry.jsonl・observations.json・events.json・analysis_job.json・診断ログ・バージョン/コミット/端末/解析所要時間をまとめてZIP化します。
+                  </Text>
+
+                  <View style={styles.kvRow}>
+                    <Text style={styles.kvKey}>元動画・音声を同梱（任意）</Text>
+                    <TouchableOpacity
+                      accessibilityRole="switch"
+                      accessibilityLabel="検証資料への元動画同梱を切替"
+                      accessibilityState={{ checked: verifyIncludeMedia }}
+                      style={[
+                        styles.togglePill,
+                        verifyIncludeMedia && styles.togglePillActive,
+                      ]}
+                      onPress={() => {
+                        setVerifyIncludeMedia(prev => {
+                          if (prev) {
+                            setVerifyMediaConsent(false);
+                          }
+                          return !prev;
+                        });
+                      }}>
+                      <Text
+                        style={[
+                          styles.togglePillText,
+                          verifyIncludeMedia && styles.togglePillTextActive,
+                        ]}>
+                        {verifyIncludeMedia ? '同梱する' : '含めない'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {verifyIncludeMedia ? (
+                    <View style={styles.kvRow}>
+                      <Text style={styles.kvKey}>元動画同梱の本人同意</Text>
+                      <TouchableOpacity
+                        accessibilityRole="switch"
+                        accessibilityLabel="元動画同梱の本人同意を切替"
+                        accessibilityState={{ checked: verifyMediaConsent }}
+                        style={[
+                          styles.togglePill,
+                          verifyMediaConsent && styles.togglePillActive,
+                        ]}
+                        onPress={() =>
+                          setVerifyMediaConsent(prev => !prev)
+                        }>
+                        <Text
+                          style={[
+                            styles.togglePillText,
+                            verifyMediaConsent && styles.togglePillTextActive,
+                          ]}>
+                          {verifyMediaConsent ? '同意済み' : '未同意'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="実機検証資料バンドルをZIP出力"
+                      disabled={
+                        verifyExportBusy ||
+                        ownSessions.length === 0 ||
+                        (verifyIncludeMedia && !verifyMediaConsent)
+                      }
+                      style={[
+                        styles.togglePill,
+                        ownSessions.length > 0 &&
+                          (!verifyIncludeMedia || verifyMediaConsent) &&
+                          styles.togglePillActive,
+                        (verifyExportBusy ||
+                          ownSessions.length === 0 ||
+                          (verifyIncludeMedia && !verifyMediaConsent)) &&
+                          styles.togglePillDisabled,
+                      ]}
+                      onPress={() => {
+                        handleExportVerificationBundle().catch(() => {});
+                      }}>
+                      <Text
+                        style={[
+                          styles.togglePillText,
+                          ownSessions.length > 0 &&
+                            (!verifyIncludeMedia || verifyMediaConsent) &&
+                            styles.togglePillTextActive,
+                        ]}>
+                        {verifyExportBusy
+                          ? 'バンドル作成中...'
+                          : '検証資料ZIPを一括作成'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {verifyBundleResult?.zipPath ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="検証資料ZIPをOS共有・保存"
+                        style={[styles.togglePill, styles.togglePillActive]}
+                        onPress={() => {
+                          handleShareVerificationZip().catch(() => {});
+                        }}>
+                        <Text
+                          style={[
+                            styles.togglePillText,
+                            styles.togglePillTextActive,
+                          ]}>
+                          検証ZIPを共有・保存
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+
+                  {verifyBundleError ? (
+                    <Text style={styles.devErrorText}>
+                      {verifyBundleError}
+                    </Text>
+                  ) : null}
+
+                  {verifyBundleResult ? (
+                    <View style={styles.devSuccessBox}>
+                      <Text style={styles.devSuccessTitle}>
+                        検証バンドル作成完了: {verifyBundleResult.bundleId}
+                      </Text>
+                      <Text style={styles.hintText}>
+                        同梱ファイル ({verifyBundleResult.report.includedFiles.length}件):{' '}
+                        {verifyBundleResult.report.includedFiles.join(', ')}
                       </Text>
                     </View>
                   ) : null}

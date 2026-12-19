@@ -1,7 +1,8 @@
 # CoffeeVideoMemo — 実装・実機検証状況＆残課題（LAUNCH_STATUS.md）
 
-> 最終更新: 2026-12-19（第3回レビュー追加改修反映・基準コミット `08a8d69` 上に構築）  
-> 原則: **根拠のない進捗率（% 表記）を使用しない。** 関数の定義や単体テストの存在だけで機能完了と判断せず、すべての機能を実コードの呼び出し経路・テスト結果・実機検証実績に基づき **実装到達段階（5段階＋未実装/ダミー/確認不能）** と **iOS / Android 実機検証状況**に厳格分離して記録する。
+> 最終更新: 2026-12-19（第4回レビュー修正反映・基準コミット `279ac17` 上に構築）  
+> 原則: **根拠のない進捗率（% 表記）を使用しない。** 関数の定義や単体テストの存在だけで機能完了と判断せず、すべての機能を実コードの呼び出し経路・テスト結果・実機検証実績に基づき **実装到達段階（5段階＋未実装/ダミー/確認不能）** と **iOS / Android 実機検証状況**に厳格分離して記録する。  
+> **運用方針（第4回レビュー §8）:** 今回の改修をもって新規機能開発を一旦停止し、**iOS 実機検証と実キッチンでのコーヒー動画・音声データ収録を最優先**へ移行する。
 
 ---
 
@@ -60,10 +61,11 @@
 | 器具識別 TFLite（`mill` / `dripper` 既存2モデル維持） | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` / `postCaptureAnalysisService.ts` → `equipmentInferenceService.ts` → iOS `EquipmentTFLiteBridge.swift` / Android `CameraViewModule`（SHA-256・Xcode登録検証済） |
 | 初版 TFLite モデルの学習精度・再現性 | **確認不能** | 未検証 | 未検証 | `ml/output/*.tflite` は存在するが初版学習ログ・混同行列・データセット一覧が未保存（再学習時は `ml/runs/` 必須） |
 | 撮影後AI解析パイプライン（12ステップ・進捗/失敗/中断/再試行/再起動再開・競合保護） | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx`・`AppShell.tsx`・`LibraryScreen.tsx` → `postCaptureAnalysisService.ts` → `saveSessionObservationsJson()` + `applyPostCaptureReanalysis()` + `patchBrewSession(requireExistingOnDisk: true)`（適応サンプリングで長時間動画終端までカバー・一時JPEG自動削除・未配置モデル時はダミー生成なし） |
-| ネイティブ動画フレーム抽出・音声スペクトル抽出ブリッジ（iOS / Android） | **統合テスト済み（macOS Swift AVFoundation+vDSP 実MP4検証済 / Android Kotlin 実装・登録済）** | 未検証（Xcode実機ビルド未実施） | 未検証（ローカルJDK未導入のためGradle実ビルド・実機未実施） | iOS: `MediaAnalysisCore.swift` / `MediaAnalysisBridge.swift` / `.m`（`project.pbxproj`登録済、実MP4 160秒・無音・縦90度回転・ROI・WAV・中断・一時削除・ピークRSS 41.6MB検証済）。Android: `MediaAnalysisModule.kt` / `MediaAnalysisPackage.kt`（`MainApplication.kt`登録済）。TS: `mediaAnalysisService.ts` |
-| 開発者モード学習データ収集・Colab互換ローカル書き出し | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード折りたたみ内のみ・通常画面非表示）→ `trainingDatasetExportService.ts` → `MediaAnalysisBridge`（本人同意必須・外部送信ゼロ・状態/工程/音響ラベル分離・`sessionId` グループ分割リーク検証済）＋ `ml/train_coffee_models.py` |
-| 器具・内容物の状態認識（9状態モデル本体） | **データ契約＋学習パイプライン実装（モデル本体未学習）** | 未検証 | 未検証 | `DRIPPER_VISUAL_STATES`・`mediaAnalysisService.ts`・`postCaptureAnalysisService.ts`・`ml/train_coffee_models.py` 実装済。**実機撮影コーヒー動画データ 0 件のため専用 `.tflite` モデル本体は未学習・未配置**（ダミー生成禁止） |
-| 音響イベント認識（8クラス・周波数特徴分類器 / 学習モデル本体） | **統合テスト済み（実MP4+vDSP特徴分類器・パイプライン） / 未学習（専用TFLite/YAMNetモデル本体）** | 未検証 | 未検証 | `MediaAnalysisCore.swift` (vDSP) → `classifyAudioEventsFromSpectralFrames`（帯域比・重心・アクティブ帯域平坦度・周期変調）を実MP4 4種で評価・校正済。**実コーヒー録音データ 0 件のため YAMNet/Log-Mel 専用 `.tflite` モデル本体は未学習** |
+| ネイティブ動画フレーム抽出・音声スペクトル抽出・ZIP共有ブリッジ（iOS / Android） | **統合テスト済み（macOS Swift コア単体での合成MP4検証済 / iOS・Android RNブリッジ実機未検証）** | 未検証（Xcode実機ビルド未実施） | 未検証（JDK未導入のためGradle実ビルド・実機未実施） | iOS: `MediaAnalysisCore.swift` / `MediaAnalysisBridge.swift` / `.m`（`project.pbxproj`登録済、ZIP作成・64-bin Log-Mel抽出・合成MP4 160s検証済）。Android: `MediaAnalysisModule.kt` / `MediaAnalysisPackage.kt`（`MainApplication.kt`登録済）。TS: `mediaAnalysisService.ts` |
+| 開発者モード学習データ収集・個別アノテーション・ポータブルZIP共有 | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード折りたたみ内のみ）→ `DeveloperAnnotationPanel.tsx` / `trainingAnnotationRepository.ts` / `trainingDatasetExportService.ts`（相対パス化・旧v1絶対パス移行・工程確定とサンプル正解確定の分離・一括ラベル/除外/区間調整・抽出失敗除外・ZIP＋OS共有・品質ゲート＋`ml/train_coffee_models.py`） |
+| 開発者モード実機検証資料バンドル一括出力（ZIP・同意付き元動画同梱） | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード内）→ `verificationBundleExportService.ts`（`session.json`/`telemetry.jsonl`/`observations.json`/`events.json`/`analysis_job.json`/`diagnostic_logs.json`/`bundle_report.json` 一括ZIP・外部自動送信ゼロ） |
+| 器具・内容物の状態認識（9状態 TFLite 推論ランタイム / モデル本体） | **推論ランタイム実装済（モック統合テスト済） / モデル本体未学習・未配置** | 未検証 | 未検証 | iOS `MediaAnalysisBridge.swift`・Android `MediaAnalysisModule.kt` に実 `Interpreter` ランタイム実装済（統一前処理: Bilinear 224x224 RGB `(pixel-127.5)/127.5`・`MobileNetV3Small(include_preprocessing=False)` 修正済）。**実キッチン撮影データ 0 件のため `.tflite` モデル本体は未学習・未配置**（未配置時は安全フォールバック） |
+| 音響イベント認識（8クラス TFLite 推論ランタイム / 周波数特徴分類器 / モデル本体） | **推論ランタイム実装済（Log-Mel 64-bin 0.96s/0.48s窓・モック統合テスト済） / 合成MP4 vDSP分類検証済 / モデル本体未学習・未配置** | 未検証 | 未検証 | iOS/Android に `classifyAudioEventsWithTFLite` (`[1, 96, 64, 1]` -> `[1, 8]`・連続窓イベント統合) 実装済。**実キッチン録音データ 0 件のため専用 `.tflite` モデル本体は未学習・未配置**（実環境FPR評価は実録音後に実施） |
 
 ### 2.4 MEDIA / RECORD / MAP / SETTINGS
 

@@ -811,6 +811,302 @@ public final class MediaAnalysisCore {
     return header
   }
 
+  /**
+   * ディレクトリを標準 ZIP アーカイブへまとめる（NSFileCoordinator .forUploading 使用・外部ライブラリ不要）
+   * iOS / macOS 双方で同一動作する。
+   */
+  public static func createZipArchive(sourceDir: URL, destinationZip: URL) throws -> [String: Any] {
+    let fm = FileManager.default
+    var isDir: ObjCBool = false
+    guard fm.fileExists(atPath: sourceDir.path, isDirectory: &isDir), isDir.boolValue else {
+      throw AnalysisCoreError.fileNotFound(sourceDir.path)
+    }
+    try fm.createDirectory(
+      at: destinationZip.deletingLastPathComponent(),
+      withIntermediateDirectories: true
+    )
+    if fm.fileExists(atPath: destinationZip.path) {
+      try fm.removeItem(at: destinationZip)
+    }
+
+    var coordinatorError: NSError?
+    var copyError: Error?
+    let coordinator = NSFileCoordinator()
+    coordinator.coordinate(
+      readingItemAt: sourceDir,
+      options: [.forUploading],
+      error: &coordinatorError
+    ) { zippedTempUrl in
+      do {
+        try fm.copyItem(at: zippedTempUrl, to: destinationZip)
+      } catch {
+        copyError = error
+      }
+    }
+    if let err = coordinatorError {
+      throw err
+    }
+    if let err = copyError {
+      throw err
+    }
+    let attrs = try fm.attributesOfItem(atPath: destinationZip.path)
+    let sizeBytes = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+    return [
+      "zipPath": destinationZip.path,
+      "sizeBytes": sizeBytes,
+    ]
+  }
+
+  /**
+   * 音響 TFLite モデル（coffee_audio_classifier.tflite）向け 64-bin Log-Mel 窓パッチ抽出
+   * 契約（ml/train_coffee_models.py と厳密一致）:
+   * - 16kHz mono Float32 PCM
+   * - 窓長 0.96s (15360 samples = 96 STFT frames), ホップ 0.48s (7680 samples)
+   * - STFT: frame_length = 400 (25ms), frame_step = 160 (10ms), fft_length = 512 (Hann窓)
+   * - 64-bin Mel フィルタバンク (80Hz - 7600Hz), log(mel + 1e-6)
+   * - 出力形状: 各窓 [96 * 64] Float32
+   */
+  public struct LogMelWindowPatch {
+    public let startMs: Int
+    public let endMs: Int
+    public let rmsDb: Double
+    public let values: [Float] // length = 96 * 64 = 6144
+  }
+
+  public static func extractLogMel64Windows(
+    asset: AVAsset,
+    sessionId: String
+  ) throws -> (audioTrackPresent: Bool, patches: [LogMelWindowPatch], durationMs: Int) {
+    clearCancellation(sessionId)
+    let audioTracks = asset.tracks(withMediaType: .audio)
+    guard let audioTrack = audioTracks.first else {
+      return (false, [], 0)
+    }
+
+    let sampleRate = 16000.0
+    let windowSamples = 15360 // 0.96s -> 96 frames of step 160 (with 400 frame_length -> pad/tail)
+    let hopSamples = 7680     // 0.48s (50% overlap)
+
+    let reader = try AVAssetReader(asset: asset)
+    let outputSettings: [String: Any] = [
+      AVFormatIDKey: kAudioFormatLinearPCM,
+      AVSampleRateKey: Int(sampleRate),
+      AVNumberOfChannelsKey: 1,
+      AVLinearPCMBitDepthKey: 32,
+      AVLinearPCMIsFloatKey: true,
+      AVLinearPCMIsBigEndianKey: false,
+      AVLinearPCMIsNonInterleaved: false,
+    ]
+    let trackOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: outputSettings)
+    trackOutput.alwaysCopiesSampleData = false
+    guard reader.canAdd(trackOutput) else {
+      throw AnalysisCoreError.audioReaderFailed("AVAssetReaderTrackOutput 接続失敗")
+    }
+    reader.add(trackOutput)
+    guard reader.startReading() else {
+      throw AnalysisCoreError.audioReaderFailed(reader.error?.localizedDescription ?? "startReading 失敗")
+    }
+
+    let log2n = vDSP_Length(9)
+    guard let fftSetup = vDSP_create_fftsetup(log2n, FFTRadix(kFFTRadix2)) else {
+      throw AnalysisCoreError.audioReaderFailed("vDSP 512-pt FFT 初期化失敗")
+    }
+    defer { vDSP_destroy_fftsetup(fftSetup) }
+
+    var hann400 = [Float](repeating: 0, count: 400)
+    vDSP_hann_window(&hann400, vDSP_Length(400), Int32(vDSP_HANN_NORM))
+    let melBank = buildMelFilterbank(
+      numMelBins: 64,
+      numSpecBins: 257,
+      sampleRate: sampleRate,
+      lowerHz: 80.0,
+      upperHz: 7600.0
+    )
+
+    var pending: [Float] = []
+    pending.reserveCapacity(windowSamples * 2)
+    var totalReadSamples: Int64 = 0
+    var windowStartSample: Int64 = 0
+    var patches: [LogMelWindowPatch] = []
+
+    while reader.status == .reading {
+      if isCancelled(sessionId) {
+        reader.cancelReading()
+        throw AnalysisCoreError.cancelled(sessionId)
+      }
+      var hasBuffer = false
+      autoreleasepool {
+        guard let sampleBuffer = trackOutput.copyNextSampleBuffer(),
+              let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else {
+          return
+        }
+        hasBuffer = true
+        var lengthAtOffset = 0
+        var totalLength = 0
+        var dataPointer: UnsafeMutablePointer<Int8>?
+        if CMBlockBufferGetDataPointer(
+          blockBuffer,
+          atOffset: 0,
+          lengthAtOffsetOut: &lengthAtOffset,
+          totalLengthOut: &totalLength,
+          dataPointerOut: &dataPointer
+        ) == noErr, let ptr = dataPointer, totalLength > 0 {
+          let count = totalLength / MemoryLayout<Float>.size
+          let fPtr = UnsafeRawPointer(ptr).assumingMemoryBound(to: Float.self)
+          pending.append(contentsOf: UnsafeBufferPointer(start: fPtr, count: count))
+          totalReadSamples += Int64(count)
+        }
+      }
+      if !hasBuffer { break }
+
+      while pending.count >= windowSamples + 240 {
+        let slice = Array(pending.prefix(windowSamples + 240))
+        pending.removeFirst(hopSamples)
+        let startMs = Int(round(Double(windowStartSample) * 1000.0 / sampleRate))
+        let endMs = Int(round(Double(windowStartSample + Int64(windowSamples)) * 1000.0 / sampleRate))
+        windowStartSample += Int64(hopSamples)
+        let patch = computeSingleLogMel64Patch(
+          samples: slice,
+          startMs: startMs,
+          endMs: endMs,
+          fftSetup: fftSetup,
+          log2n: log2n,
+          hann400: hann400,
+          melBank: melBank
+        )
+        patches.append(patch)
+      }
+    }
+
+    if pending.count >= 400 {
+      var padded = pending
+      if padded.count < windowSamples + 240 {
+        padded.append(contentsOf: [Float](repeating: 0, count: (windowSamples + 240) - padded.count))
+      }
+      let startMs = Int(round(Double(windowStartSample) * 1000.0 / sampleRate))
+      let endMs = Int(round(Double(totalReadSamples) * 1000.0 / sampleRate))
+      if endMs > startMs {
+        let patch = computeSingleLogMel64Patch(
+          samples: padded,
+          startMs: startMs,
+          endMs: endMs,
+          fftSetup: fftSetup,
+          log2n: log2n,
+          hann400: hann400,
+          melBank: melBank
+        )
+        patches.append(patch)
+      }
+    }
+
+    let durationMs = Int(round(Double(totalReadSamples) * 1000.0 / sampleRate))
+    return (true, patches, durationMs)
+  }
+
+  private static func hzToMel(_ hz: Double) -> Double {
+    return 1127.0 * log(1.0 + hz / 700.0)
+  }
+
+  private static func melToHz(_ mel: Double) -> Double {
+    return 700.0 * (exp(mel / 1127.0) - 1.0)
+  }
+
+  private static func buildMelFilterbank(
+    numMelBins: Int,
+    numSpecBins: Int,
+    sampleRate: Double,
+    lowerHz: Double,
+    upperHz: Double
+  ) -> [[Float]] {
+    let lowMel = hzToMel(lowerHz)
+    let highMel = hzToMel(upperHz)
+    var melPoints = [Double](repeating: 0, count: numMelBins + 2)
+    for i in 0..<(numMelBins + 2) {
+      melPoints[i] = lowMel + (highMel - lowMel) * Double(i) / Double(numMelBins + 1)
+    }
+    let hzPoints = melPoints.map(melToHz)
+    let binFreqStep = (sampleRate / 2.0) / Double(numSpecBins - 1)
+
+    var bank = Array(repeating: [Float](repeating: 0, count: numSpecBins), count: numMelBins)
+    for m in 0..<numMelBins {
+      let fLeft = hzPoints[m]
+      let fCenter = hzPoints[m + 1]
+      let fRight = hzPoints[m + 2]
+      for k in 0..<numSpecBins {
+        let freq = Double(k) * binFreqStep
+        if freq >= fLeft && freq <= fCenter && fCenter > fLeft {
+          bank[m][k] = Float((freq - fLeft) / (fCenter - fLeft))
+        } else if freq > fCenter && freq <= fRight && fRight > fCenter {
+          bank[m][k] = Float((fRight - freq) / (fRight - fCenter))
+        }
+      }
+    }
+    return bank
+  }
+
+  private static func computeSingleLogMel64Patch(
+    samples: [Float],
+    startMs: Int,
+    endMs: Int,
+    fftSetup: FFTSetup,
+    log2n: vDSP_Length,
+    hann400: [Float],
+    melBank: [[Float]]
+  ) -> LogMelWindowPatch {
+    let numFrames = 96
+    let numMelBins = 64
+    let fftSize = 512
+    let halfN = 256
+    let frameLen = 400
+    let frameStep = 160
+
+    var meanSq: Float = 0
+    vDSP_measqv(samples, 1, &meanSq, vDSP_Length(min(samples.count, 15360)))
+    let rms = sqrt(Double(max(meanSq, 0)))
+    let rmsDb = rms > 1e-9 ? 20.0 * log10(rms) : -120.0
+
+    var outValues = [Float](repeating: Float(log(1e-6)), count: numFrames * numMelBins)
+    var paddedFrame = [Float](repeating: 0, count: fftSize)
+    var realPart = [Float](repeating: 0, count: halfN)
+    var imagPart = [Float](repeating: 0, count: halfN)
+    var specPower = [Float](repeating: 0, count: halfN + 1)
+
+    for f in 0..<numFrames {
+      let startIdx = f * frameStep
+      if startIdx + frameLen > samples.count { break }
+      for i in 0..<fftSize { paddedFrame[i] = 0 }
+      for i in 0..<frameLen {
+        paddedFrame[i] = samples[startIdx + i] * hann400[i]
+      }
+      realPart.withUnsafeMutableBufferPointer { rBuf in
+        imagPart.withUnsafeMutableBufferPointer { iBuf in
+          var split = DSPSplitComplex(realp: rBuf.baseAddress!, imagp: iBuf.baseAddress!)
+          paddedFrame.withUnsafeBufferPointer { wBuf in
+            wBuf.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: halfN) { cPtr in
+              vDSP_ctoz(cPtr, 2, &split, 1, vDSP_Length(halfN))
+            }
+          }
+          vDSP_fft_zrip(fftSetup, &split, 1, log2n, FFTDirection(FFT_FORWARD))
+          // vDSP packed real FFT: DC in realp[0], Nyquist in imagp[0]
+          specPower[0] = rBuf[0] * rBuf[0] * 0.25
+          specPower[halfN] = iBuf[0] * iBuf[0] * 0.25
+          for k in 1..<halfN {
+            specPower[k] = (rBuf[k] * rBuf[k] + iBuf[k] * iBuf[k]) * 0.25
+          }
+        }
+      }
+
+      let rowBase = f * numMelBins
+      for m in 0..<numMelBins {
+        var dot: Float = 0
+        vDSP_dotpr(specPower, 1, melBank[m], 1, &dot, vDSP_Length(halfN + 1))
+        outValues[rowBase + m] = logf(max(dot, 0) + 1e-6)
+      }
+    }
+
+    return LogMelWindowPatch(startMs: startMs, endMs: endMs, rmsDb: rmsDb, values: outValues)
+  }
+
   private static func littleEndianBytes<T: FixedWidthInteger>(_ value: T) -> Data {
     var le = value.littleEndian
     return withUnsafeBytes(of: &le) { Data($0) }

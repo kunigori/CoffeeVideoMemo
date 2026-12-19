@@ -643,6 +643,51 @@ export async function readSessionObservationsJson(
   }
 }
 
+export async function saveSessionTrainingAnnotationsJson(
+  sessionId: string,
+  payload: unknown,
+): Promise<string> {
+  if (!activeStorageAdapter.writeSessionAuxFile) {
+    throw new BrewSessionPersistenceError(
+      'persistence/annotations-unavailable',
+      `training_annotations.json (${sessionId}) の保存ブリッジが未リンクのため保存できません。`,
+    );
+  }
+  return enqueueSessionOperation(sessionId, async () =>
+    activeStorageAdapter.writeSessionAuxFile!(
+      sessionId,
+      'training_annotations.json',
+      JSON.stringify(payload, null, 2),
+    ),
+  );
+}
+
+export async function readSessionTrainingAnnotationsJson<T>(
+  sessionId: string,
+): Promise<T | null> {
+  if (!activeStorageAdapter.readSessionAuxFile) {
+    return null;
+  }
+  const raw = await activeStorageAdapter.readSessionAuxFile(
+    sessionId,
+    'training_annotations.json',
+  );
+  if (!raw) {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as T;
+  } catch (err) {
+    logDiagnostic({
+      category: 'session',
+      level: 'warn',
+      code: 'session/annotations-corrupted',
+      message: `training_annotations.json (${sessionId}) の読込に失敗しました: ${err instanceof Error ? err.message : 'parse error'}`,
+    });
+    return null;
+  }
+}
+
 export interface CorruptedSessionEntry {
   readonly index: number;
   readonly reason: string;

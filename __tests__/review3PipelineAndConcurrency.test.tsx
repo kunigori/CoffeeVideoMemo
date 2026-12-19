@@ -19,7 +19,6 @@ import {
   runPostCaptureAnalysisPipeline,
 } from '../src/features/analysis/services/postCaptureAnalysisService';
 import {
-  assignSessionDatasetSplit,
   exportConfirmedSessionsForTraining,
   inferUnambiguousVisualStateLabel,
   verifyNoSessionSplitLeak,
@@ -597,17 +596,20 @@ describe('第3回レビュー改修: ネイティブ抽出・手動レス認識�
 
     const grindSegment = res.processSegments.find(s => s.processEventLabel === 'grinding');
     expect(grindSegment?.visualStateLabel).toBeNull();
-    expect(grindSegment?.audioEventLabel).toBe('hand_grinder');
-    expect(grindSegment?.audioClipPath).toContain('.wav');
+    expect(grindSegment?.candidateVisualStateLabel).toBeNull();
+    // 工程確定のみでは個別音声正解ラベルは確定せず、候補ラベル (candidateAudioEventLabel) として分離保持される（第4回レビュー §2）
+    expect(grindSegment?.audioEventLabel).toBeNull();
+    expect(grindSegment?.candidateAudioEventLabel).toBe('hand_grinder');
+    expect(grindSegment?.audioClipPath).toMatch(/^audio\/.*\.wav$/);
     expect(grindSegment?.roiCropPaths.length).toBeGreaterThan(0);
 
     // 同一 sessionId が複数 split に混在しないこと
-    const expectedSplit = assignSessionDatasetSplit('sess_train_001');
+    const expectedSplit = res.manifest.sessionSplits.sess_train_001;
     expect(res.visualFrames.every(f => f.split === expectedSplit)).toBe(true);
     expect(verifyNoSessionSplitLeak([...res.visualFrames, ...res.audioClips]).leakFree).toBe(true);
-    expect(writtenFiles.has(res.manifest.files.manifest)).toBe(true);
-    expect(writtenFiles.has(res.manifest.files.visualFramesJsonl)).toBe(true);
-    expect(writtenFiles.has(res.manifest.files.audioClipsJsonl)).toBe(true);
+    expect(writtenFiles.has(`${res.exportDirAbsolute}/${res.manifest.files.manifest}`)).toBe(true);
+    expect(writtenFiles.has(`${res.exportDirAbsolute}/${res.manifest.files.visualFramesJsonl}`)).toBe(true);
+    expect(writtenFiles.has(`${res.exportDirAbsolute}/${res.manifest.files.audioClipsJsonl}`)).toBe(true);
 
     // SettingsScreen: 開発者モード折りたたみ時は学習データUIを一切表示しない
     let settingsRenderer!: ReactTestRenderer.ReactTestRenderer;

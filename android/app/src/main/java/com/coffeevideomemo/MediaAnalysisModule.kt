@@ -1,12 +1,16 @@
 package com.coffeevideomemo
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import androidx.exifinterface.media.ExifInterface
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -14,13 +18,19 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import org.tensorflow.lite.Interpreter
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.MappedByteBuffer
+import java.nio.channels.FileChannel
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -467,32 +477,601 @@ class MediaAnalysisModule(
     }
   }
 
+  companion object {
+    private val VISUAL_STATE_LABELS = listOf(
+      "no_dripper",
+      "dripper_only",
+      "dry_paper",
+      "wet_paper",
+      "whole_beans",
+      "dry_grounds",
+      "wet_grounds",
+      "pouring",
+      "unknown",
+    )
+
+    private val AUDIO_EVENT_LABELS = listOf(
+      "electric_grinder",
+      "hand_grinder",
+      "kettle_boiling",
+      "water_pouring",
+      "liquid_discard",
+      "equipment_handling",
+      "ambient_noise",
+      "unknown",
+    )
+  }
+
+  private fun loadAssetModelBuffer(assetName: String): MappedByteBuffer? {
+    return try {
+      val afd = reactContext.assets.openFd(assetName)
+      FileInputStream(afd.fileDescriptor).use { fis ->
+        fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
+      }
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun decodeOrientedBitmap(rawPath: String): Bitmap? {
+    val cleanPath = if (rawPath.startsWith("file://")) {
+      Uri.parse(rawPath).path ?: rawPath.removePrefix("file://")
+    } else {
+      rawPath
+    }
+    val raw = BitmapFactory.decodeFile(cleanPath) ?: return null
+    val orientation = try {
+      ExifInterface(cleanPath).getAttributeInt(
+        ExifInterface.TAG_ORIENTATION,
+        ExifInterface.ORIENTATION_NORMAL,
+      )
+    } catch (_: Throwable) {
+      ExifInterface.ORIENTATION_NORMAL
+    }
+    val matrix = Matrix()
+    when (orientation) {
+      ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+      ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+      ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+      else -> return raw
+    }
+    val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+    if (rotated != raw) {
+      raw.recycle()
+    }
+    return rotated
+  }
+
+  /**
+   * 系統2: 器具・内容物の状態認識 TFLite 推論ランタイム（9状態）
+   * 統一前処理: EXIF正規化 -> 正規化ROIクロップ -> 224x224 Bilinear RGB -> (pixel - 127.5) / 127.5
+   */
   @ReactMethod
   fun classifyDripperVisualStates(
     framePaths: ReadableArray,
-    @Suppress("UNUSED_PARAMETER") timestampsMs: ReadableArray,
+    timestampsMs: ReadableArray,
+    roiRect: ReadableMap?,
     promise: Promise,
   ) {
-    // 専用9状態モデル (dripper_state_classifier.tflite) が未配置時はダミー推論を生成しない
-    val hasModel = try {
-      reactContext.assets.open("dripper_state_classifier.tflite").use { true }
-    } catch (_: Throwable) {
-      false
+    executor.execute {
+      val modelBuffer = loadAssetModelBuffer("dripper_state_classifier.tflite")
+      if (modelBuffer == null) {
+        val res = Arguments.createMap().apply {
+          putBoolean("modelAvailable", false)
+          putNull("modelVersion")
+          putArray("observations", Arguments.createArray())
+          putString("reason", "visual-state-model-not-bundled")
+        }
+        promise.resolve(res)
+        return@execute
+      }
+
+      val count = min(framePaths.size(), timestampsMs.size())
+      if (count == 0) {
+        val res = Arguments.createMap().apply {
+          putBoolean("modelAvailable", true)
+          putString("modelVersion", "dripper_state_classifier.tflite")
+          putArray("observations", Arguments.createArray())
+          putString("reason", "no-video-frames-extracted")
+        }
+        promise.resolve(res)
+        return@execute
+      }
+
+      val rx = if (roiRect != null && roiRect.hasKey("x")) max(0.0, min(1.0, roiRect.getDouble("x"))) else 0.33
+      val ry = if (roiRect != null && roiRect.hasKey("y")) max(0.0, min(1.0, roiRect.getDouble("y"))) else 0.14
+      val rw = if (roiRect != null && roiRect.hasKey("width")) max(0.01, min(1.0 - rx, roiRect.getDouble("width"))) else 0.34
+      val rh = if (roiRect != null && roiRect.hasKey("height")) max(0.01, min(1.0 - ry, roiRect.getDouble("height"))) else 0.64
+
+      var interpreter: Interpreter? = null
+      try {
+        interpreter = Interpreter(modelBuffer)
+        val outShape = interpreter.getOutputTensor(0).shape()
+        val outClasses = outShape.lastOrNull() ?: 0
+        if (outClasses != VISUAL_STATE_LABELS.size) {
+          promise.reject(
+            "tflite/visual-state-shape-mismatch",
+            "視覚状態モデルの出力クラス数($outClasses)が契約(${VISUAL_STATE_LABELS.size})と一致しません。",
+          )
+          return@execute
+        }
+
+        val inputBuffer = ByteBuffer.allocateDirect(1 * 224 * 224 * 3 * 4).order(ByteOrder.nativeOrder())
+        val pixels = IntArray(224 * 224)
+        val outputScores = Array(1) { FloatArray(VISUAL_STATE_LABELS.size) }
+        val preds = ArrayList<Triple<Long, String, Double>>(count)
+
+        for (i in 0 until count) {
+          val path = framePaths.getString(i) ?: continue
+          val ts = timestampsMs.getDouble(i).toLong()
+          val full = decodeOrientedBitmap(path) ?: continue
+          var cropped: Bitmap? = null
+          var resized: Bitmap? = null
+          try {
+            val left = max(0, min(full.width - 1, floor(rx * full.width).toInt()))
+            val top = max(0, min(full.height - 1, floor(ry * full.height).toInt()))
+            val cropW = max(1, min(full.width - left, floor(rw * full.width).toInt()))
+            val cropH = max(1, min(full.height - top, floor(rh * full.height).toInt()))
+            cropped = Bitmap.createBitmap(full, left, top, cropW, cropH)
+            resized = Bitmap.createScaledBitmap(cropped, 224, 224, true)
+            resized.getPixels(pixels, 0, 224, 0, 0, 224, 224)
+            inputBuffer.rewind()
+            for (px in pixels) {
+              val r = ((px shr 16) and 0xFF).toFloat()
+              val g = ((px shr 8) and 0xFF).toFloat()
+              val b = (px and 0xFF).toFloat()
+              inputBuffer.putFloat((r - 127.5f) / 127.5f)
+              inputBuffer.putFloat((g - 127.5f) / 127.5f)
+              inputBuffer.putFloat((b - 127.5f) / 127.5f)
+            }
+            interpreter.run(inputBuffer, outputScores)
+            var bestIdx = 0
+            var bestScore = -1.0
+            for (c in VISUAL_STATE_LABELS.indices) {
+              val s = outputScores[0][c].toDouble()
+              if (s > bestScore) {
+                bestScore = s
+                bestIdx = c
+              }
+            }
+            preds.add(Triple(ts, VISUAL_STATE_LABELS[bestIdx], max(0.0, min(1.0, bestScore))))
+          } finally {
+            resized?.recycle()
+            cropped?.recycle()
+            full.recycle()
+          }
+        }
+
+        // 連続同一状態フレームを VisualStateObservation[] へ統合
+        preds.sortBy { it.first }
+        data class VisualSeg(val state: String, val startMs: Long, var endMs: Long, var confSum: Double, var n: Int)
+        val merged = ArrayList<VisualSeg>()
+        for ((ts, st, conf) in preds) {
+          val last = merged.lastOrNull()
+          if (last != null && last.state == st) {
+            last.endMs = max(last.endMs, ts)
+            last.confSum += conf
+            last.n += 1
+          } else {
+            merged.add(VisualSeg(st, ts, ts, conf, 1))
+          }
+        }
+
+        val obsArray = Arguments.createArray()
+        merged.forEachIndexed { idx, seg ->
+          obsArray.pushMap(
+            Arguments.createMap().apply {
+              putString("observationId", "obs_vis_${seg.state}_${idx + 1}_${seg.startMs}")
+              putDouble("startMs", seg.startMs.toDouble())
+              putDouble("endMs", max(seg.startMs, seg.endMs).toDouble())
+              putString("state", seg.state)
+              putDouble("confidence", round((seg.confSum / seg.n) * 100.0) / 100.0)
+              putString("modelVersion", "dripper_state_classifier.tflite")
+            },
+          )
+        }
+
+        val res = Arguments.createMap().apply {
+          putBoolean("modelAvailable", true)
+          putString("modelVersion", "dripper_state_classifier.tflite")
+          putArray("observations", obsArray)
+          putNull("reason")
+        }
+        promise.resolve(res)
+      } catch (e: Throwable) {
+        promise.reject("tflite/visual-state-inference-failed", e.message ?: "視覚状態推論に失敗しました。", e)
+      } finally {
+        try {
+          interpreter?.close()
+        } catch (_: Throwable) {
+        }
+      }
     }
-    val res = Arguments.createMap().apply {
-      putBoolean("modelAvailable", false)
-      putNull("modelVersion")
-      putArray("observations", Arguments.createArray())
-      putString(
-        "reason",
-        if (hasModel && framePaths.size() > 0) {
-          "visual-state-inference-runtime-pending"
+  }
+
+  /**
+   * 系統3: 音響イベント認識 TFLite 推論ランタイム（8クラス / 64-bin Log-Mel [1, 96, 64, 1]）
+   */
+  @ReactMethod
+  fun classifyAudioEventsWithTFLite(
+    videoPath: String,
+    sessionId: String,
+    promise: Promise,
+  ) {
+    cancelledSessions.remove(sessionId)
+    executor.execute {
+      val modelBuffer = loadAssetModelBuffer("coffee_audio_classifier.tflite")
+      if (modelBuffer == null) {
+        val res = Arguments.createMap().apply {
+          putBoolean("modelAvailable", false)
+          putNull("modelVersion")
+          putArray("observations", Arguments.createArray())
+          putString("reason", "audio-event-model-not-bundled")
+        }
+        promise.resolve(res)
+        return@execute
+      }
+
+      val extractor = MediaExtractor()
+      var codec: MediaCodec? = null
+      var interpreter: Interpreter? = null
+      try {
+        setExtractorSource(extractor, videoPath)
+        var audioTrackIdx = -1
+        var audioFormat: MediaFormat? = null
+        for (i in 0 until extractor.trackCount) {
+          val f = extractor.getTrackFormat(i)
+          if ((f.getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")) {
+            audioTrackIdx = i
+            audioFormat = f
+            break
+          }
+        }
+        if (audioTrackIdx < 0 || audioFormat == null) {
+          val res = Arguments.createMap().apply {
+            putBoolean("modelAvailable", true)
+            putString("modelVersion", "coffee_audio_classifier.tflite")
+            putArray("observations", Arguments.createArray())
+            putString("reason", "no-audio-track")
+          }
+          promise.resolve(res)
+          return@execute
+        }
+
+        interpreter = Interpreter(modelBuffer)
+        val inShape = interpreter.getInputTensor(0).shape()
+        val outShape = interpreter.getOutputTensor(0).shape()
+        if (!inShape.contentEquals(intArrayOf(1, 96, 64, 1)) || outShape.lastOrNull() != AUDIO_EVENT_LABELS.size) {
+          promise.reject(
+            "tflite/audio-shape-mismatch",
+            "音響モデルの入出力形状(${inShape.contentToString()} -> ${outShape.contentToString()})が契約([1,96,64,1] -> [1,8])と一致しません。",
+          )
+          return@execute
+        }
+
+        extractor.selectTrack(audioTrackIdx)
+        val mime = audioFormat.getString(MediaFormat.KEY_MIME) ?: "audio/mp4a-latm"
+        var srcRate = audioFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var chCount = if (audioFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) max(1, audioFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)) else 1
+        codec = MediaCodec.createDecoderByType(mime)
+        codec.configure(audioFormat, null, null, 0)
+        codec.start()
+
+        val targetRate = 16000.0
+        val melBank = buildMelFilterbank(64, 257, targetRate, 80.0, 7600.0)
+        val hann400 = DoubleArray(400) { n -> 0.5 * (1.0 - cos(2.0 * PI * n / 399.0)) }
+        val inputBuffer = ByteBuffer.allocateDirect(1 * 96 * 64 * 1 * 4).order(ByteOrder.nativeOrder())
+        val outputScores = Array(1) { FloatArray(AUDIO_EVENT_LABELS.size) }
+
+        val pending16k = ArrayList<Float>(32000)
+        var windowStartSample = 0L
+        data class AudPred(val startMs: Long, val endMs: Long, val eventClass: String, val confidence: Double)
+        val windowPreds = ArrayList<AudPred>()
+
+        val info = MediaCodec.BufferInfo()
+        var inEos = false
+        var outEos = false
+        var resamplePhase = 0.0
+
+        while (!outEos) {
+          if (cancelledSessions.contains(sessionId)) {
+            promise.reject("media/cancelled", "音響TFLite推論が中断されました (sessionId=$sessionId)")
+            return@execute
+          }
+          if (!inEos) {
+            val inIdx = codec.dequeueInputBuffer(10_000L)
+            if (inIdx >= 0) {
+              val inBuf = codec.getInputBuffer(inIdx)
+              if (inBuf != null) {
+                val sz = extractor.readSampleData(inBuf, 0)
+                if (sz < 0) {
+                  codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                  inEos = true
+                } else {
+                  codec.queueInputBuffer(inIdx, 0, sz, extractor.sampleTime, 0)
+                  extractor.advance()
+                }
+              }
+            }
+          }
+          val outIdx = codec.dequeueOutputBuffer(info, 10_000L)
+          if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+            val f = codec.outputFormat
+            if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) srcRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            if (f.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) chCount = max(1, f.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+          } else if (outIdx >= 0) {
+            val outBuf = codec.getOutputBuffer(outIdx)
+            if (outBuf != null && info.size > 0) {
+              outBuf.position(info.offset)
+              outBuf.limit(info.offset + info.size)
+              val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+              val nFrames = shortBuf.remaining() / chCount
+              val step = srcRate.toDouble() / targetRate
+              val mono = FloatArray(nFrames) {
+                var s = 0f
+                for (c in 0 until chCount) s += shortBuf.get().toFloat() / 32768f
+                s / chCount.toFloat()
+              }
+              while (resamplePhase < nFrames.toDouble()) {
+                val idx0 = resamplePhase.toInt().coerceIn(0, max(0, nFrames - 1))
+                pending16k.add(mono[idx0])
+                resamplePhase += step
+              }
+              resamplePhase -= nFrames.toDouble()
+            }
+            codec.releaseOutputBuffer(outIdx, false)
+            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outEos = true
+
+            while (pending16k.size >= 15360 + 240) {
+              val slice = FloatArray(15360 + 240) { i -> pending16k[i] }
+              pending16k.subList(0, 7680).clear()
+              val startMs = round(windowStartSample * 1000.0 / targetRate).toLong()
+              val endMs = round((windowStartSample + 15360L) * 1000.0 / targetRate).toLong()
+              windowStartSample += 7680L
+
+              var sq = 0.0
+              for (k in 0 until 15360) sq += slice[k] * slice[k]
+              val rmsDb = if (sq > 1e-18) 20.0 * log10(sqrt(sq / 15360.0)) else -120.0
+              if (rmsDb <= -48.0) continue
+
+              val patch = computeLogMel64Patch(slice, hann400, melBank)
+              inputBuffer.rewind()
+              for (v in patch) inputBuffer.putFloat(v)
+              interpreter.run(inputBuffer, outputScores)
+              var bestIdx = 0
+              var bestScore = -1.0
+              for (c in AUDIO_EVENT_LABELS.indices) {
+                val s = outputScores[0][c].toDouble()
+                if (s > bestScore) {
+                  bestScore = s
+                  bestIdx = c
+                }
+              }
+              val label = AUDIO_EVENT_LABELS[bestIdx]
+              if (label != "ambient_noise" && label != "unknown" && bestScore >= 0.45) {
+                windowPreds.add(AudPred(startMs, endMs, label, max(0.0, min(1.0, bestScore))))
+              }
+            }
+          }
+        }
+
+        // 連続同一クラス窓を AudioEventObservation[] へ統合
+        windowPreds.sortBy { it.startMs }
+        data class AudSeg(val eventClass: String, val startMs: Long, var endMs: Long, var confSum: Double, var n: Int)
+        val merged = ArrayList<AudSeg>()
+        for (p in windowPreds) {
+          val last = merged.lastOrNull()
+          if (last != null && last.eventClass == p.eventClass && p.startMs <= last.endMs + 600L) {
+            last.endMs = max(last.endMs, p.endMs)
+            last.confSum += p.confidence
+            last.n += 1
+          } else {
+            merged.add(AudSeg(p.eventClass, p.startMs, p.endMs, p.confidence, 1))
+          }
+        }
+
+        val obsArray = Arguments.createArray()
+        merged.forEachIndexed { idx, seg ->
+          obsArray.pushMap(
+            Arguments.createMap().apply {
+              putString("observationId", "obs_aud_tflite_${seg.eventClass}_${idx + 1}_${seg.startMs}")
+              putDouble("startMs", seg.startMs.toDouble())
+              putDouble("endMs", seg.endMs.toDouble())
+              putString("eventClass", seg.eventClass)
+              putString("featureMethod", "mel_spectrogram_classifier")
+              putDouble("confidence", round((seg.confSum / seg.n) * 100.0) / 100.0)
+              putString("modelVersion", "coffee_audio_classifier.tflite")
+            },
+          )
+        }
+
+        val res = Arguments.createMap().apply {
+          putBoolean("modelAvailable", true)
+          putString("modelVersion", "coffee_audio_classifier.tflite")
+          putArray("observations", obsArray)
+          putNull("reason")
+        }
+        promise.resolve(res)
+      } catch (e: Throwable) {
+        promise.reject("tflite/audio-inference-failed", e.message ?: "音響TFLite推論に失敗しました。", e)
+      } finally {
+        try {
+          interpreter?.close()
+        } catch (_: Throwable) {
+        }
+        try {
+          codec?.stop()
+          codec?.release()
+        } catch (_: Throwable) {
+        }
+        try {
+          extractor.release()
+        } catch (_: Throwable) {
+        }
+      }
+    }
+  }
+
+  private fun buildMelFilterbank(
+    numMelBins: Int,
+    numSpecBins: Int,
+    sampleRate: Double,
+    lowerHz: Double,
+    upperHz: Double,
+  ): Array<DoubleArray> {
+    fun hzToMel(hz: Double) = 1127.0 * ln(1.0 + hz / 700.0)
+    fun melToHz(mel: Double) = 700.0 * (exp(mel / 1127.0) - 1.0)
+    val lowMel = hzToMel(lowerHz)
+    val highMel = hzToMel(upperHz)
+    val hzPts = DoubleArray(numMelBins + 2) { i ->
+      melToHz(lowMel + (highMel - lowMel) * i.toDouble() / (numMelBins + 1).toDouble())
+    }
+    val binStep = (sampleRate / 2.0) / (numSpecBins - 1).toDouble()
+    return Array(numMelBins) { m ->
+      val fL = hzPts[m]; val fC = hzPts[m + 1]; val fR = hzPts[m + 2]
+      DoubleArray(numSpecBins) { k ->
+        val freq = k * binStep
+        when {
+          freq in fL..fC && fC > fL -> (freq - fL) / (fC - fL)
+          freq > fC && freq <= fR && fR > fC -> (fR - freq) / (fR - fC)
+          else -> 0.0
+        }
+      }
+    }
+  }
+
+  private fun computeLogMel64Patch(
+    samples: FloatArray,
+    hann400: DoubleArray,
+    melBank: Array<DoubleArray>,
+  ): FloatArray {
+    val out = FloatArray(96 * 64) { ln(1e-6).toFloat() }
+    val re = DoubleArray(512)
+    val im = DoubleArray(512)
+    val power = DoubleArray(257)
+    for (f in 0 until 96) {
+      val base = f * 160
+      if (base + 400 > samples.size) break
+      for (i in 0 until 512) {
+        re[i] = if (i < 400) samples[base + i].toDouble() * hann400[i] else 0.0
+        im[i] = 0.0
+      }
+      fftRadix2(re, im)
+      for (k in 0..256) {
+        power[k] = re[k] * re[k] + im[k] * im[k]
+      }
+      val row = f * 64
+      for (m in 0 until 64) {
+        var dot = 0.0
+        val w = melBank[m]
+        for (k in 0..256) dot += power[k] * w[k]
+        out[row + m] = ln(max(dot, 0.0) + 1e-6).toFloat()
+      }
+    }
+    return out
+  }
+
+  @ReactMethod
+  fun getVerificationBundlesRootDirectory(promise: Promise) {
+    try {
+      val root = File(reactContext.filesDir, "VerificationBundles")
+      if (!root.exists()) root.mkdirs()
+      promise.resolve(root.absolutePath)
+    } catch (e: Throwable) {
+      promise.reject("verification/dir-failed", e.message ?: "検証バンドル出力先作成に失敗しました。", e)
+    }
+  }
+
+  @ReactMethod
+  fun createZipArchive(sourceDirPath: String, zipFilePath: String, promise: Promise) {
+    executor.execute {
+      try {
+        val srcDir = File(sourceDirPath)
+        if (!srcDir.exists() || !srcDir.isDirectory) {
+          promise.reject("export/zip-source-missing", "ZIP対象ディレクトリが見つかりません: $sourceDirPath")
+          return@execute
+        }
+        val zipFile = File(zipFilePath)
+        zipFile.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        if (zipFile.exists()) zipFile.delete()
+
+        val rootPath = srcDir.canonicalPath
+        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+          srcDir.walkTopDown().forEach { file ->
+            if (file.isFile) {
+              val relPath = file.canonicalPath
+                .removePrefix(rootPath)
+                .trimStart(File.separatorChar)
+                .replace(File.separatorChar, '/')
+              zos.putNextEntry(ZipEntry(relPath))
+              FileInputStream(file).use { fis -> fis.copyTo(zos) }
+              zos.closeEntry()
+            }
+          }
+        }
+        val res = Arguments.createMap().apply {
+          putString("zipPath", zipFile.absolutePath)
+          putDouble("sizeBytes", zipFile.length().toDouble())
+        }
+        promise.resolve(res)
+      } catch (e: Throwable) {
+        promise.reject("export/zip-failed", e.message ?: "ZIPアーカイブ作成に失敗しました。", e)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun shareLocalFile(filePath: String, title: String, promise: Promise) {
+    try {
+      val file = File(filePath)
+      if (!file.exists()) {
+        promise.reject("export/share-file-missing", "共有対象ファイルが見つかりません: $filePath")
+        return
+      }
+      val uri = Uri.fromFile(file)
+      val intent = Intent(Intent.ACTION_SEND).apply {
+        type = if (filePath.endsWith(".zip", ignoreCase = true)) "application/zip" else "*/*"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      val chooser = Intent.createChooser(intent, title).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(chooser)
+      val res = Arguments.createMap().apply {
+        putBoolean("shared", true)
+        putString("filePath", file.absolutePath)
+      }
+      promise.resolve(res)
+    } catch (e: Throwable) {
+      promise.reject("export/share-failed", e.message ?: "ファイル共有の起動に失敗しました。", e)
+    }
+  }
+
+  @ReactMethod
+  fun copyMediaFileForExport(sourceVideoPath: String, destFilePath: String, promise: Promise) {
+    executor.execute {
+      try {
+        val dst = File(destFilePath)
+        dst.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        val trimmed = sourceVideoPath.trim()
+        if (trimmed.startsWith("content://")) {
+          reactContext.contentResolver.openInputStream(Uri.parse(trimmed))?.use { input ->
+            FileOutputStream(dst).use { output -> input.copyTo(output) }
+          } ?: throw IllegalStateException("content:// ストリームを開けません: $trimmed")
         } else {
-          "visual-state-model-not-bundled"
-        },
-      )
+          val clean = if (trimmed.startsWith("file://")) Uri.parse(trimmed).path ?: trimmed.removePrefix("file://") else trimmed
+          File(clean).copyTo(dst, overwrite = true)
+        }
+        val res = Arguments.createMap().apply {
+          putString("copiedPath", dst.absolutePath)
+        }
+        promise.resolve(res)
+      } catch (e: Throwable) {
+        promise.reject("export/media-copy-failed", e.message ?: "メディアコピーに失敗しました。", e)
+      }
     }
-    promise.resolve(res)
   }
 
   @ReactMethod

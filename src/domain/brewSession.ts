@@ -274,6 +274,14 @@ export interface SessionAnalysisMeta {
   readonly startedAtIso: string | null;
   readonly updatedAtIso: string | null;
   readonly completedAtIso: string | null;
+  /** 解析所要時間（ms、第4回レビュー §7 検証資料出力用） */
+  readonly durationMs?: number | null;
+  /** 実行に使用したオンデバイスモデルバージョン記録（第4回レビュー §6・§7） */
+  readonly modelVersions?: {
+    readonly visualState: string | null;
+    readonly audioEvent: string | null;
+    readonly multimodal: string | null;
+  };
   readonly errorMessage: string | null;
   /** analysis_job.json の永続化が成功しており再起動後に復旧可能か（第3回レビュー §5） */
   readonly recoverable?: boolean;

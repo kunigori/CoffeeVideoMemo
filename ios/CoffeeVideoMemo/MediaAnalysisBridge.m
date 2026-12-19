@@ -29,11 +29,22 @@ RCT_EXTERN_METHOD(cleanupSessionAnalysisTempFiles
 
 RCT_EXTERN_METHOD(classifyDripperVisualStates
                   : (nonnull NSArray *)framePaths timestampsMs
-                  : (nonnull NSArray *)timestampsMs resolve
+                  : (nonnull NSArray *)timestampsMs roiRect
+                  : (nullable NSDictionary *)roiRect resolve
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(classifyAudioEventsWithTFLite
+                  : (nonnull NSString *)videoPath sessionId
+                  : (nonnull NSString *)sessionId resolve
                   : (RCTPromiseResolveBlock)resolve reject
                   : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(getTrainingExportsRootDirectory
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(getVerificationBundlesRootDirectory
                   : (RCTPromiseResolveBlock)resolve reject
                   : (RCTPromiseRejectBlock)reject)
 
@@ -58,6 +69,24 @@ RCT_EXTERN_METHOD(extractTrainingAudioClipWav
 RCT_EXTERN_METHOD(writeTrainingDatasetFile
                   : (nonnull NSString *)filePath content
                   : (nonnull NSString *)content resolve
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(createZipArchive
+                  : (nonnull NSString *)sourceDirPath zipFilePath
+                  : (nonnull NSString *)zipFilePath resolve
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(shareLocalFile
+                  : (nonnull NSString *)filePath title
+                  : (nonnull NSString *)title resolve
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(copyMediaFileForExport
+                  : (nonnull NSString *)sourceVideoPath destFilePath
+                  : (nonnull NSString *)destFilePath resolve
                   : (RCTPromiseResolveBlock)resolve reject
                   : (RCTPromiseRejectBlock)reject)
 

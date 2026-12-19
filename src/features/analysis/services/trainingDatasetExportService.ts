@@ -4,9 +4,11 @@ import type {
   ConfirmationStatus,
   ProcessEvent,
 } from '../../../domain/brewSession';
-import type {
+import {
+  AUDIO_EVENT_CLASSES,
   AudioEventClass,
   AudioSpectralFrame,
+  DRIPPER_VISUAL_STATES,
   DripperVisualState,
 } from '../../../domain/recognitionObservations';
 import type { TelemetryRecord } from '../../../domain/timemoreScaleProtocol';
@@ -15,6 +17,14 @@ import {
   MediaAnalysisAdapter,
 } from '../../../platform/mediaAnalysisService';
 import { readSessionTelemetryJsonl } from '../../../repositories/brewSessionRepository';
+import {
+  AudioNegativeCategory,
+  buildAudioSampleKey,
+  buildVisualSampleKey,
+  loadSessionTrainingAnnotations,
+  SampleAnnotationStatus,
+  SessionTrainingAnnotations,
+} from '../../../repositories/trainingAnnotationRepository';
 import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
 import {
   NormalizedRect,
@@ -23,18 +33,21 @@ import {
 } from '../../camera/constants';
 
 /**
- * 開発者モード専用：学習データ収集・Colab互換エクスポートサービス（第3回レビュー §3）
+ * 開発者モード専用：学習データ収集・ポータブル相対パス・ZIP共有サービス（第3回 §3 / 第4回 §1・§2・§3）
  *
  * 厳守ルール:
- * - 通常ユーザー画面には一切表示せず、SETTINGS の「開発者モード」配下からのみ実行する。
- * - 本人の明示的同意確認 (`consentConfirmed: true`) がない限りエクスポートを実行しない。
- * - すべて端末ローカル (`TrainingExports/<exportId>/`) へ書き出し、外部サーバー・クラウドへ送信しない。
- * - ドリッパー状態ラベル (`visualStateLabel`: 画像単位9状態) と工程ラベル (`processEventLabel`: 区間単位24種)
- *   および音響イベントラベル (`audioEventLabel`: 8クラス) を厳格に分離し、混同しない。
- * - 同一 `sessionId` 由来のデータが Train / Validation / Test に跨らないことを保証・検証する。
+ * - すべてのファイルパス（framePath / roiCropPath / audioClipPath / manifest.files）は
+ *   エクスポートルートからの相対 POSIX パスで保存し、端末固有絶対パスをJSONへ焼き込まない。
+ * - 工程イベントの確定と、個別の画像/音声の正解ラベル確定を厳格に区別する。
+ *   工程から推定したラベルは候補 (`candidateLabel`) として扱い、開発者が個別確定したラベルのみ
+ *   `groundTruthConfirmed: true` として扱う。
+ * - 一度確定したアノテーション（`training_annotations.json`）は次回エクスポート時に自動再利用する。
+ * - 同一 `sessionId` の Train / Validation / Test 混在を禁止し、再エクスポートによるサンプル重複・
+ *   抽出失敗サンプルの有効計上・少数セッション時の空分割を品質レポートで厳密管理する。
+ * - 外部送信は一切行わず、ZIP 化＋OS 共有/ファイル保存によりユーザー操作で PC へ移動する。
  */
 
-export const TRAINING_DATASET_SCHEMA_VERSION = '1.0.0' as const;
+export const TRAINING_DATASET_SCHEMA_VERSION = '2.0.0' as const;
 
 export type DatasetSplit = 'train' | 'val' | 'test';
 
@@ -76,19 +89,26 @@ export interface TrainingSensorWindow {
 
 export interface ExportedVisualFrameRecord {
   readonly sampleId: string;
+  readonly sampleKey: string;
   readonly sessionId: string;
   readonly split: DatasetSplit;
   readonly timestampMs: number;
-  readonly framePath: string | null;
+  /** エクスポートルートからの相対パス（例: `frames/xxx_full.jpg`） */
+  readonly framePath: string;
   readonly roiZone: PlacementZoneId;
   readonly roiRect: NormalizedRect;
+  /** エクスポートルートからの相対パス（例: `frames/xxx_roi.jpg`） */
   readonly roiCropPath: string | null;
-  /** 画像単位のドリッパー状態ラベル（工程範囲ラベルとは明確に分離。確定不能・対象外は null） */
+  /** 個別確定済みの画像状態ラベル（未確定時は null — 工程確定のみでは埋めない） */
   readonly visualStateLabel: DripperVisualState | null;
-  /** 参照元の工程区間ラベル（状態ラベルと混同禁止） */
+  /** 工程から参考推定された候補ラベル（正解ラベルとは明確に分離） */
+  readonly candidateVisualStateLabel: DripperVisualState | null;
+  readonly annotationStatus: SampleAnnotationStatus;
+  readonly groundTruthConfirmed: boolean;
+  readonly occludedByHandOrKettle: boolean;
   readonly sourceProcessEventId: string;
   readonly processEventLabel: BrewProcessEventType;
-  readonly confirmationStatus: ConfirmationStatus;
+  readonly processConfirmationStatus: ConfirmationStatus;
   readonly equipment: TrainingSampleEquipmentMeta;
   readonly captureConditions: TrainingCaptureConditionsMeta;
   readonly licenseInfo: TrainingDataLicenseInfo;
@@ -96,18 +116,25 @@ export interface ExportedVisualFrameRecord {
 
 export interface ExportedAudioClipRecord {
   readonly sampleId: string;
+  readonly sampleKey: string;
   readonly sessionId: string;
   readonly split: DatasetSplit;
   readonly startMs: number;
   readonly endMs: number;
-  readonly audioClipPath: string | null;
+  /** エクスポートルートからの相対パス（例: `audio/xxx.wav`） */
+  readonly audioClipPath: string;
   readonly sampleRateHz: number | null;
   readonly audioSpectralFeatures: readonly AudioSpectralFrame[];
-  /** 音響イベント8クラスラベル（工程ラベルとは分離） */
+  /** 個別確定済みの音響8クラスラベル（未確定時は null） */
   readonly audioEventLabel: AudioEventClass | null;
+  /** 工程から参考推定された候補ラベル */
+  readonly candidateAudioEventLabel: AudioEventClass | null;
+  readonly negativeCategory: AudioNegativeCategory | null;
+  readonly annotationStatus: SampleAnnotationStatus;
+  readonly groundTruthConfirmed: boolean;
   readonly sourceProcessEventId: string;
   readonly processEventLabel: BrewProcessEventType;
-  readonly confirmationStatus: ConfirmationStatus;
+  readonly processConfirmationStatus: ConfirmationStatus;
   readonly equipment: TrainingSampleEquipmentMeta;
   readonly captureConditions: TrainingCaptureConditionsMeta;
   readonly licenseInfo: TrainingDataLicenseInfo;
@@ -120,10 +147,13 @@ export interface ExportedProcessSegmentRecord {
   readonly eventId: string;
   readonly processEventLabel: BrewProcessEventType;
   readonly visualStateLabel: DripperVisualState | null;
+  readonly candidateVisualStateLabel: DripperVisualState | null;
   readonly audioEventLabel: AudioEventClass | null;
+  readonly candidateAudioEventLabel: AudioEventClass | null;
   readonly startMs: number;
   readonly endMs: number;
   readonly confirmationStatus: ConfirmationStatus;
+  /** エクスポートルートからの相対パス配列 */
   readonly framePaths: readonly string[];
   readonly roiCropPaths: readonly string[];
   readonly audioClipPath: string | null;
@@ -134,10 +164,48 @@ export interface ExportedProcessSegmentRecord {
   readonly licenseInfo: TrainingDataLicenseInfo;
 }
 
+export interface SplitClassStat {
+  readonly samples: number;
+  readonly sessions: number;
+}
+
+export interface FailedExtractionEntry {
+  readonly sampleId: string;
+  readonly sessionId: string;
+  readonly mediaType: 'visual_frame' | 'audio_clip';
+  readonly reason: string;
+}
+
+export interface TrainingDatasetQualityReport {
+  readonly splitReadiness:
+    | 'ready_3way_split'
+    | 'insufficient_sessions_for_3way_split';
+  readonly emptySplits: readonly DatasetSplit[];
+  readonly splitSessionCounts: Readonly<Record<DatasetSplit, number>>;
+  readonly visualConfirmedCount: number;
+  readonly visualCandidateOnlyCount: number;
+  readonly visualExcludedCount: number;
+  readonly audioConfirmedCount: number;
+  readonly audioCandidateOnlyCount: number;
+  readonly audioExcludedCount: number;
+  readonly deduplicatedCount: number;
+  readonly failedExtractions: readonly FailedExtractionEntry[];
+  readonly visualByClassAndSplit: Readonly<
+    Record<string, Readonly<Record<DatasetSplit, SplitClassStat>>>
+  >;
+  readonly audioByClassAndSplit: Readonly<
+    Record<string, Readonly<Record<DatasetSplit, SplitClassStat>>>
+  >;
+  readonly missingVisualClasses: readonly DripperVisualState[];
+  readonly missingAudioClasses: readonly AudioEventClass[];
+}
+
 export interface TrainingDatasetManifest {
   readonly schemaVersion: typeof TRAINING_DATASET_SCHEMA_VERSION;
   readonly exportId: string;
-  readonly exportDir: string;
+  /** ポータブル相対パス基準（常に '.'） */
+  readonly exportDir: '.';
+  readonly pathMode: 'relative_to_export_root';
   readonly createdAtIso: string;
   readonly colabCompatible: true;
   readonly licenseInfo: TrainingDataLicenseInfo;
@@ -155,11 +223,12 @@ export interface TrainingDatasetManifest {
     readonly visualState: Readonly<Record<string, number>>;
     readonly audioEvent: Readonly<Record<string, number>>;
   };
+  readonly qualityReport: TrainingDatasetQualityReport;
   readonly files: {
-    readonly manifest: string;
-    readonly visualFramesJsonl: string;
-    readonly audioClipsJsonl: string;
-    readonly processSegmentsJsonl: string;
+    readonly manifest: 'dataset_manifest.json';
+    readonly visualFramesJsonl: 'visual_frames.jsonl';
+    readonly audioClipsJsonl: 'audio_clips.jsonl';
+    readonly processSegmentsJsonl: 'process_segments.jsonl';
   };
 }
 
@@ -170,21 +239,30 @@ export interface TrainingExportOptions {
   readonly ownerLabel?: string;
   /** 既定 true: RECORD でユーザー確定・修正済み (`confirmed` / `edited`) イベントのみ対象 */
   readonly confirmedOnly?: boolean;
-  /** 特定イベントに対する明示的なドリッパー状態ラベル上書き（画像単位9状態） */
+  /** セッション単位の事前ロード済みアノテーション（省略時は端末ストアから自動読込・再利用） */
+  readonly annotationsBySession?: Readonly<
+    Record<string, SessionTrainingAnnotations>
+  >;
+  /** テスト・明示確認用の上書きマップ（渡されたキーは確定済みラベルとして扱う） */
   readonly visualStateOverrides?: Readonly<
     Record<string, DripperVisualState | null>
   >;
-  /** 特定イベントに対する明示的な音響クラス上書き（8クラス） */
   readonly audioEventOverrides?: Readonly<
     Record<string, AudioEventClass | null>
   >;
   /** セッション単位の分割を明示指定する場合のマップ（同一sessionIdリーク防止） */
   readonly explicitSessionSplits?: Readonly<Record<string, DatasetSplit>>;
+  /** ZIP アーカイブを自動生成するか（既定 true） */
+  readonly createZip?: boolean;
   readonly adapter?: MediaAnalysisAdapter;
 }
 
 export interface TrainingExportResult {
   readonly manifest: TrainingDatasetManifest;
+  /** 端末上の実エクスポートルート（共有・ZIP作成用、JSON内には書き込まない） */
+  readonly exportDirAbsolute: string;
+  readonly zipPath: string | null;
+  readonly zipSizeBytes: number | null;
   readonly visualFrames: readonly ExportedVisualFrameRecord[];
   readonly audioClips: readonly ExportedAudioClipRecord[];
   readonly processSegments: readonly ExportedProcessSegmentRecord[];
@@ -192,8 +270,91 @@ export interface TrainingExportResult {
 }
 
 /**
- * sessionId から決定論的に Train (70%) / Validation (15%) / Test (15%) を割り当てる。
- * 同一 sessionId のサンプルは必ず同一分割に入り、データリークを構造的に防止する。
+ * 端末固有の絶対パスからエクスポートルート基準の相対 POSIX パスへ変換する（第4回レビュー §1）。
+ */
+export function toExportRelativePath(
+  rawPath: string | null | undefined,
+  exportDirAbsolute: string,
+): string | null {
+  if (!rawPath || !rawPath.trim()) {
+    return null;
+  }
+  const normRaw = rawPath.trim().replace(/^file:\/\//, '').replace(/\\/g, '/');
+  const normRoot = exportDirAbsolute
+    .trim()
+    .replace(/^file:\/\//, '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '');
+
+  if (normRoot && normRaw.startsWith(`${normRoot}/`)) {
+    return normRaw.slice(normRoot.length + 1);
+  }
+  // 既に相対パスの場合（frames/... や audio/...）
+  if (!normRaw.startsWith('/') && !normRaw.includes('://')) {
+    return normRaw.replace(/^\.\//, '');
+  }
+  // 旧形式や別端末パスから frames/ または audio/ 以下を安全抽出
+  for (const sub of ['/frames/', '/audio/']) {
+    const idx = normRaw.lastIndexOf(sub);
+    if (idx >= 0) {
+      return normRaw.slice(idx + 1);
+    }
+  }
+  const lastSlash = normRaw.lastIndexOf('/');
+  return lastSlash >= 0 ? normRaw.slice(lastSlash + 1) : normRaw;
+}
+
+/**
+ * 旧形式（v1.0.0 端末絶対パス保存）の JSON / JSONL レコードをポータブル相対パス（v2.0.0）へ安全移行する。
+ */
+export function migrateLegacyTrainingExportRecord<
+  T extends {
+    readonly framePath?: string | null;
+    readonly roiCropPath?: string | null;
+    readonly audioClipPath?: string | null;
+    readonly framePaths?: readonly string[];
+    readonly roiCropPaths?: readonly string[];
+  },
+>(record: T, legacyExportDir: string): T {
+  const migrated: Record<string, unknown> = { ...record };
+  if ('framePath' in record && typeof record.framePath === 'string') {
+    migrated.framePath = toExportRelativePath(record.framePath, legacyExportDir);
+  }
+  if ('roiCropPath' in record && typeof record.roiCropPath === 'string') {
+    migrated.roiCropPath = toExportRelativePath(
+      record.roiCropPath,
+      legacyExportDir,
+    );
+  }
+  if ('audioClipPath' in record && typeof record.audioClipPath === 'string') {
+    migrated.audioClipPath = toExportRelativePath(
+      record.audioClipPath,
+      legacyExportDir,
+    );
+  }
+  if (Array.isArray(record.framePaths)) {
+    migrated.framePaths = record.framePaths
+      .map(p => toExportRelativePath(p, legacyExportDir))
+      .filter((p): p is string => Boolean(p));
+  }
+  if (Array.isArray(record.roiCropPaths)) {
+    migrated.roiCropPaths = record.roiCropPaths
+      .map(p => toExportRelativePath(p, legacyExportDir))
+      .filter((p): p is string => Boolean(p));
+  }
+  return migrated as T;
+}
+
+function deterministicSessionHash(sessionId: string): number {
+  let hash = 17;
+  for (let i = 0; i < sessionId.length; i++) {
+    hash = (hash * 31 + sessionId.charCodeAt(i)) % 1000003;
+  }
+  return Math.abs(hash);
+}
+
+/**
+ * 単一 sessionId の決定論的分割（後方互換API）。
  */
 export function assignSessionDatasetSplit(
   sessionId: string,
@@ -202,11 +363,7 @@ export function assignSessionDatasetSplit(
   if (explicitSplits && explicitSplits[sessionId]) {
     return explicitSplits[sessionId]!;
   }
-  let hash = 17;
-  for (let i = 0; i < sessionId.length; i++) {
-    hash = (hash * 31 + sessionId.charCodeAt(i)) % 1000003;
-  }
-  const bucket = Math.abs(hash) % 100;
+  const bucket = deterministicSessionHash(sessionId) % 100;
   if (bucket < 70) {
     return 'train';
   }
@@ -214,6 +371,75 @@ export function assignSessionDatasetSplit(
     return 'val';
   }
   return 'test';
+}
+
+/**
+ * セッション集合全体に対するリークゼロ分割（第4回レビュー §3）。
+ * - 3セッション以上ある場合: 決定論的ハッシュ順で val / test が空にならないよう最低1セッションずつ割当て。
+ * - 3セッション未満の場合: 同一セッションを分割せず train 中心に配置し `insufficient_sessions_for_3way_split` を明示。
+ */
+export function assignDatasetSplitsForSessions(
+  sessionIds: readonly string[],
+  explicitSplits?: Readonly<Record<string, DatasetSplit>>,
+): {
+  readonly splits: Readonly<Record<string, DatasetSplit>>;
+  readonly splitReadiness:
+    | 'ready_3way_split'
+    | 'insufficient_sessions_for_3way_split';
+  readonly emptySplits: readonly DatasetSplit[];
+} {
+  const uniqueIds = Array.from(new Set(sessionIds));
+  const splits: Record<string, DatasetSplit> = {};
+
+  if (explicitSplits) {
+    for (const sid of uniqueIds) {
+      if (explicitSplits[sid]) {
+        splits[sid] = explicitSplits[sid]!;
+      }
+    }
+  }
+
+  const unassigned = uniqueIds
+    .filter(sid => !splits[sid])
+    .sort((a, b) => deterministicSessionHash(a) - deterministicSessionHash(b));
+
+  if (uniqueIds.length < 3) {
+    for (const sid of unassigned) {
+      splits[sid] = 'train';
+    }
+  } else {
+    // まずハッシュ比率で割り当て、val / test が空なら末尾の未明示セッションを再割当
+    const valCountTarget = Math.max(1, Math.round(uniqueIds.length * 0.15));
+    const testCountTarget = Math.max(1, Math.round(uniqueIds.length * 0.15));
+    let assignedVal = Object.values(splits).filter(s => s === 'val').length;
+    let assignedTest = Object.values(splits).filter(s => s === 'test').length;
+
+    for (let i = unassigned.length - 1; i >= 0; i--) {
+      const sid = unassigned[i]!;
+      if (assignedTest < testCountTarget) {
+        splits[sid] = 'test';
+        assignedTest += 1;
+      } else if (assignedVal < valCountTarget) {
+        splits[sid] = 'val';
+        assignedVal += 1;
+      } else {
+        splits[sid] = 'train';
+      }
+    }
+  }
+
+  const allSplits: DatasetSplit[] = ['train', 'val', 'test'];
+  const present = new Set(Object.values(splits));
+  const emptySplits = allSplits.filter(s => !present.has(s));
+
+  return {
+    splits,
+    splitReadiness:
+      emptySplits.length === 0
+        ? 'ready_3way_split'
+        : 'insufficient_sessions_for_3way_split',
+    emptySplits,
+  };
 }
 
 /**
@@ -241,7 +467,7 @@ export function verifyNoSessionSplitLeak(
 }
 
 /**
- * 工程ラベルから画像単位のドリッパー状態ラベルを「曖昧さのない場合のみ」参考推定する。
+ * 工程ラベルから画像単位のドリッパー状態「候補ラベル」を参考推定する（正解確定ではない）。
  * grinding（グラインド区間）等の工程範囲ラベルをドリッパー状態ラベルへ混同させず必ず null を返す。
  */
 export function inferUnambiguousVisualStateLabel(
@@ -260,15 +486,13 @@ export function inferUnambiguousVisualStateLabel(
       return 'wet_grounds';
     case 'remove_dripper':
       return 'no_dripper';
-    // grinding / weigh_beans / add_grounds / paper_rinse / tare / serve / tasting 等は
-    // 単一静止画のドリッパー状態と1対1対応しない（区間内で状態遷移する、またはミル側作業）ため null（要明示アノテーション）
     default:
       return null;
   }
 }
 
 /**
- * 工程ラベルから音響イベントクラス（8クラス）の対応を返す（無音・視覚主体の工程は null）。
+ * 工程ラベルから音響イベントクラス（8クラス）の「候補ラベル」を参考推定する。
  */
 export function inferAudioEventLabelForProcess(
   eventType: BrewProcessEventType,
@@ -284,7 +508,7 @@ export function inferAudioEventLabelForProcess(
       ) {
         return 'hand_grinder';
       }
-      return null; // 電動/手挽きが未確定な場合は誤ラベル防止のため null
+      return null;
     }
     case 'heat_water':
       return 'kettle_boiling';
@@ -324,7 +548,7 @@ function selectTargetZoneForProcess(
   return 'center-dripper';
 }
 
-function buildSampleTimestampsForEvent(
+export function buildSampleTimestampsForEvent(
   event: ProcessEvent,
   videoDurationMs: number,
 ): number[] {
@@ -339,7 +563,6 @@ function buildSampleTimestampsForEvent(
   if (duration < 1500) {
     return [start];
   }
-  // 区間の開始付近・中央・終了手前の最大3点をサンプリング（過度な連続フレーム重複を抑制）
   const mid = Math.round((start + end) / 2);
   if (duration < 5000) {
     return [start + Math.round(duration * 0.25), mid];
@@ -358,10 +581,47 @@ function incrementCount(map: Record<string, number>, key: string | null): void {
   map[key] = (map[key] ?? 0) + 1;
 }
 
+function buildClassSplitStats(
+  records: readonly {
+    readonly label: string | null;
+    readonly split: DatasetSplit;
+    readonly sessionId: string;
+  }[],
+): Record<string, Record<DatasetSplit, SplitClassStat>> {
+  const sampleMap: Record<string, Record<DatasetSplit, number>> = {};
+  const sessionMap: Record<string, Record<DatasetSplit, Set<string>>> = {};
+
+  for (const r of records) {
+    if (!r.label) {
+      continue;
+    }
+    if (!sampleMap[r.label]) {
+      sampleMap[r.label] = { train: 0, val: 0, test: 0 };
+      sessionMap[r.label] = {
+        train: new Set(),
+        val: new Set(),
+        test: new Set(),
+      };
+    }
+    sampleMap[r.label]![r.split] += 1;
+    sessionMap[r.label]![r.split].add(r.sessionId);
+  }
+
+  const out: Record<string, Record<DatasetSplit, SplitClassStat>> = {};
+  for (const [label, counts] of Object.entries(sampleMap)) {
+    const sets = sessionMap[label]!;
+    out[label] = {
+      train: { samples: counts.train, sessions: sets.train.size },
+      val: { samples: counts.val, sessions: sets.val.size },
+      test: { samples: counts.test, sessions: sets.test.size },
+    };
+  }
+  return out;
+}
+
 /**
- * ユーザーが RECORD 画面で確定・編集した工程タイムラインから、
- * 画像フレーム・ROIクロップ・音声クリップ・音響特徴・BLEセンサー窓を含む
- * Colab 互換の学習データセットを端末ローカルへ書き出す。
+ * 確定済み工程と個別アノテーションから、ポータブル相対パス＆品質レポート＆ZIP付きの
+ * Colab互換学習データセットを端末ローカルへ書き出す。
  */
 export async function exportConfirmedSessionsForTraining(
   sessions: readonly BrewSession[],
@@ -389,22 +649,24 @@ export async function exportConfirmedSessionsForTraining(
   const rootDir =
     (await adapter.getTrainingExportsRootDirectory?.()) ??
     '/TrainingExports';
-  const exportDir = `${rootDir.replace(/\/+$/, '')}/${exportId}`;
-  const framesDir = `${exportDir}/frames`;
-  const audioDir = `${exportDir}/audio`;
+  const exportDirAbsolute = `${rootDir.replace(/\/+$/, '')}/${exportId}`;
+  const framesDirAbsolute = `${exportDirAbsolute}/frames`;
+  const audioDirAbsolute = `${exportDirAbsolute}/audio`;
 
-  const visualFrames: ExportedVisualFrameRecord[] = [];
-  const audioClips: ExportedAudioClipRecord[] = [];
-  const processSegments: ExportedProcessSegmentRecord[] = [];
-  const sessionSplits: Record<string, DatasetSplit> = {};
-  const warnings: string[] = [];
+  // 重複セッションを排除し、対象イベントを持つセッション集合を確定
+  const uniqueSessionsById = new Map<string, BrewSession>();
+  for (const s of sessions) {
+    if (!uniqueSessionsById.has(s.sessionId)) {
+      uniqueSessionsById.set(s.sessionId, s);
+    }
+  }
 
-  const processEventCounts: Record<string, number> = {};
-  const visualStateCounts: Record<string, number> = {};
-  const audioEventCounts: Record<string, number> = {};
-
-  for (const session of sessions) {
-    const eligibleEvents = (session.processEvents ?? []).filter(ev => {
+  const eligibleSessions: Array<{
+    readonly session: BrewSession;
+    readonly events: readonly ProcessEvent[];
+  }> = [];
+  for (const session of uniqueSessionsById.values()) {
+    const evs = (session.processEvents ?? []).filter(ev => {
       if (ev.deletedByUser) {
         return false;
       }
@@ -416,16 +678,47 @@ export async function exportConfirmedSessionsForTraining(
       }
       return true;
     });
-
-    if (eligibleEvents.length === 0) {
-      continue;
+    if (evs.length > 0) {
+      eligibleSessions.push({ session, events: evs });
     }
+  }
 
-    const split = assignSessionDatasetSplit(
-      session.sessionId,
-      options.explicitSessionSplits,
+  const splitPlan = assignDatasetSplitsForSessions(
+    eligibleSessions.map(x => x.session.sessionId),
+    options.explicitSessionSplits,
+  );
+  const sessionSplits = splitPlan.splits;
+
+  const visualFrames: ExportedVisualFrameRecord[] = [];
+  const audioClips: ExportedAudioClipRecord[] = [];
+  const processSegments: ExportedProcessSegmentRecord[] = [];
+  const failedExtractions: FailedExtractionEntry[] = [];
+  const warnings: string[] = [];
+
+  if (splitPlan.splitReadiness === 'insufficient_sessions_for_3way_split') {
+    warnings.push(
+      `対象セッション数が ${eligibleSessions.length} 件のため Train/Val/Test の3分割を満たせません（空分割: ${splitPlan.emptySplits.join(', ')}）。最低3セッション以上収集してください。`,
     );
-    sessionSplits[session.sessionId] = split;
+  }
+
+  const seenVisualIds = new Set<string>();
+  const seenAudioIds = new Set<string>();
+  const seenSegmentIds = new Set<string>();
+  let deduplicatedCount = 0;
+  let visualExcludedCount = 0;
+  let audioExcludedCount = 0;
+
+  const processEventCounts: Record<string, number> = {};
+  const visualStateCounts: Record<string, number> = {};
+  const audioEventCounts: Record<string, number> = {};
+
+  for (const { session, events } of eligibleSessions) {
+    const split = sessionSplits[session.sessionId] ?? 'train';
+    const savedAnnotations =
+      options.annotationsBySession?.[session.sessionId] ??
+      (await loadSessionTrainingAnnotations(session.sessionId).catch(
+        () => null,
+      ));
 
     const equipment: TrainingSampleEquipmentMeta = {
       millName:
@@ -453,7 +746,6 @@ export async function exportConfirmedSessionsForTraining(
       session.sessionId,
     ).catch(() => [] as TelemetryRecord[]);
 
-    // セッション全体の音響スペクトル特徴を取得可能なら1回だけ抽出
     let sessionSpectralFrames: readonly AudioSpectralFrame[] = [];
     if (session.recordingSync?.audioRecorded !== false) {
       const audioFeatRes = await adapter
@@ -472,30 +764,18 @@ export async function exportConfirmedSessionsForTraining(
       }
     }
 
-    for (const ev of eligibleEvents) {
-      const evStart = Math.max(0, Math.round(ev.startMs));
-      const evEnd =
-        ev.endMs !== null && ev.endMs > evStart
+    for (const ev of events) {
+      const defaultStart = Math.max(0, Math.round(ev.startMs));
+      const defaultEnd =
+        ev.endMs !== null && ev.endMs > defaultStart
           ? Math.round(ev.endMs)
-          : evStart + 1000;
+          : defaultStart + 1000;
 
-      const visualStateLabel =
-        options.visualStateOverrides &&
-        Object.prototype.hasOwnProperty.call(
-          options.visualStateOverrides,
-          ev.eventId,
-        )
-          ? (options.visualStateOverrides[ev.eventId] ?? null)
-          : inferUnambiguousVisualStateLabel(ev.eventType);
-
-      const audioEventLabel =
-        options.audioEventOverrides &&
-        Object.prototype.hasOwnProperty.call(
-          options.audioEventOverrides,
-          ev.eventId,
-        )
-          ? (options.audioEventOverrides[ev.eventId] ?? null)
-          : inferAudioEventLabelForProcess(ev.eventType, equipment.millName);
+      const candidateVisual = inferUnambiguousVisualStateLabel(ev.eventType);
+      const candidateAudio = inferAudioEventLabelForProcess(
+        ev.eventType,
+        equipment.millName,
+      );
 
       const roiZone = selectTargetZoneForProcess(ev.eventType);
       const roiRect = getZoneRoiRect(roiZone);
@@ -504,102 +784,231 @@ export async function exportConfirmedSessionsForTraining(
         session.video.durationMs,
       );
 
-      const extractedFramePaths: string[] = [];
-      const extractedRoiPaths: string[] = [];
+      const extractedFrameRelPaths: string[] = [];
+      const extractedRoiRelPaths: string[] = [];
+      let segmentConfirmedVisual: DripperVisualState | null = null;
 
-      for (let idx = 0; idx < timestamps.length; idx++) {
-        const tsMs = timestamps[idx]!;
-        const baseName = `${session.sessionId}_${ev.eventId}_f${idx}_${tsMs}ms`;
+      for (const tsMs of timestamps) {
+        const sampleKey = buildVisualSampleKey(
+          session.sessionId,
+          ev.eventId,
+          tsMs,
+        );
+        const sampleId = `vis_${session.sessionId}_${ev.eventId}_t${tsMs}`;
+        if (seenVisualIds.has(sampleId)) {
+          deduplicatedCount += 1;
+          continue;
+        }
+        seenVisualIds.add(sampleId);
+
+        const savedVis = savedAnnotations?.visualAnnotations[sampleKey];
+        if (savedVis?.status === 'excluded') {
+          visualExcludedCount += 1;
+          continue;
+        }
+
+        const hasExplicitOverride =
+          options.visualStateOverrides !== undefined &&
+          Object.prototype.hasOwnProperty.call(
+            options.visualStateOverrides,
+            ev.eventId,
+          );
+        const annotationStatus: SampleAnnotationStatus = hasExplicitOverride
+          ? 'confirmed'
+          : (savedVis?.status ?? 'candidate');
+        // 工程確定のみでは visualStateLabel を確定済みにしない（個別確定または明示上書き時のみ設定）
+        const confirmedVisualLabel: DripperVisualState | null =
+          hasExplicitOverride
+            ? (options.visualStateOverrides![ev.eventId] ?? null)
+            : savedVis?.status === 'confirmed'
+              ? savedVis.confirmedLabel
+              : null;
+        if (confirmedVisualLabel && !segmentConfirmedVisual) {
+          segmentConfirmedVisual = confirmedVisualLabel;
+        }
+
+        const baseName = `${session.sessionId}_${ev.eventId}_t${tsMs}`;
         const frameRes = await adapter
           .extractTrainingFrameWithRoi?.(
             session.video.localPath,
             tsMs,
-            framesDir,
+            framesDirAbsolute,
             baseName,
             roiRect,
           )
           .catch(err => {
-            warnings.push(
-              `フレーム抽出失敗 (${session.sessionId} @ ${tsMs}ms): ${err instanceof Error ? err.message : 'unknown'}`,
-            );
+            failedExtractions.push({
+              sampleId,
+              sessionId: session.sessionId,
+              mediaType: 'visual_frame',
+              reason: err instanceof Error ? err.message : 'frame-extract-error',
+            });
             return null;
           });
 
-        if (frameRes?.framePath) {
-          extractedFramePaths.push(frameRes.framePath);
+        const relFramePath = toExportRelativePath(
+          frameRes?.framePath,
+          exportDirAbsolute,
+        );
+        const relRoiPath = toExportRelativePath(
+          frameRes?.roiCropPath,
+          exportDirAbsolute,
+        );
+
+        // 第4回レビュー §3: 抽出失敗したサンプルを有効な学習データとして集計しない
+        if (!relFramePath) {
+          if (!failedExtractions.some(f => f.sampleId === sampleId)) {
+            failedExtractions.push({
+              sampleId,
+              sessionId: session.sessionId,
+              mediaType: 'visual_frame',
+              reason: 'frame-extractor-returned-null',
+            });
+          }
+          continue;
         }
-        if (frameRes?.roiCropPath) {
-          extractedRoiPaths.push(frameRes.roiCropPath);
+
+        extractedFrameRelPaths.push(relFramePath);
+        if (relRoiPath) {
+          extractedRoiRelPaths.push(relRoiPath);
         }
 
         visualFrames.push({
-          sampleId: `vis_${baseName}`,
+          sampleId,
+          sampleKey,
           sessionId: session.sessionId,
           split,
           timestampMs: frameRes?.timestampMs ?? tsMs,
-          framePath: frameRes?.framePath ?? null,
+          framePath: relFramePath,
           roiZone,
           roiRect,
-          roiCropPath: frameRes?.roiCropPath ?? null,
-          visualStateLabel,
+          roiCropPath: relRoiPath,
+          visualStateLabel: confirmedVisualLabel,
+          candidateVisualStateLabel: savedVis?.candidateLabel ?? candidateVisual,
+          annotationStatus,
+          groundTruthConfirmed:
+            annotationStatus === 'confirmed' && confirmedVisualLabel !== null,
+          occludedByHandOrKettle: savedVis?.occludedByHandOrKettle ?? false,
           sourceProcessEventId: ev.eventId,
           processEventLabel: ev.eventType,
-          confirmationStatus: ev.confirmationStatus,
+          processConfirmationStatus: ev.confirmationStatus,
           equipment,
           captureConditions,
           licenseInfo,
         });
-        incrementCount(visualStateCounts, visualStateLabel);
+        incrementCount(visualStateCounts, confirmedVisualLabel);
       }
 
-      // 区間内の音響クリップ WAV + 重複するスペクトル特徴フレームを紐付け
+      // 音声クリップ抽出（保存済みアノテーションの開始・終了調整値を再利用）
+      const audioSampleKey = buildAudioSampleKey(session.sessionId, ev.eventId);
+      const audioSampleId = `aud_${session.sessionId}_${ev.eventId}`;
+      const savedAud = savedAnnotations?.audioAnnotations[audioSampleKey];
+      const evStart = savedAud?.adjustedStartMs ?? defaultStart;
+      const evEnd = savedAud?.adjustedEndMs ?? defaultEnd;
+
       const overlappingSpectral = sessionSpectralFrames.filter(
         sf => sf.endMs >= evStart && sf.startMs <= evEnd,
       );
-      let audioClipPath: string | null = null;
-      let sampleRateHz: number | null = null;
-      if (session.recordingSync?.audioRecorded !== false && evEnd > evStart) {
-        const audioBase = `${session.sessionId}_${ev.eventId}_${evStart}_${evEnd}ms`;
-        const clipRes = await adapter
-          .extractTrainingAudioClipWav?.(
-            session.video.localPath,
-            evStart,
-            evEnd,
-            audioDir,
-            audioBase,
-          )
-          .catch(err => {
-            warnings.push(
-              `音声クリップ抽出失敗 (${session.sessionId} ${evStart}-${evEnd}ms): ${err instanceof Error ? err.message : 'unknown'}`,
+
+      let relAudioClipPath: string | null = null;
+      let confirmedAudioLabel: AudioEventClass | null = null;
+
+      if (savedAud?.status === 'excluded') {
+        audioExcludedCount += 1;
+      } else if (seenAudioIds.has(audioSampleId)) {
+        deduplicatedCount += 1;
+      } else {
+        seenAudioIds.add(audioSampleId);
+
+        const hasAudioOverride =
+          options.audioEventOverrides !== undefined &&
+          Object.prototype.hasOwnProperty.call(
+            options.audioEventOverrides,
+            ev.eventId,
+          );
+        const audioAnnotationStatus: SampleAnnotationStatus = hasAudioOverride
+          ? 'confirmed'
+          : (savedAud?.status ?? 'candidate');
+        confirmedAudioLabel = hasAudioOverride
+          ? (options.audioEventOverrides![ev.eventId] ?? null)
+          : savedAud?.status === 'confirmed'
+            ? savedAud.confirmedLabel
+            : null;
+
+        if (session.recordingSync?.audioRecorded !== false && evEnd > evStart) {
+          const audioBase = `${session.sessionId}_${ev.eventId}_${evStart}_${evEnd}ms`;
+          const clipRes = await adapter
+            .extractTrainingAudioClipWav?.(
+              session.video.localPath,
+              evStart,
+              evEnd,
+              audioDirAbsolute,
+              audioBase,
+            )
+            .catch(err => {
+              failedExtractions.push({
+                sampleId: audioSampleId,
+                sessionId: session.sessionId,
+                mediaType: 'audio_clip',
+                reason:
+                  err instanceof Error ? err.message : 'audio-extract-error',
+              });
+              return null;
+            });
+
+          if (clipRes && clipRes.audioTrackPresent && clipRes.audioClipPath) {
+            relAudioClipPath = toExportRelativePath(
+              clipRes.audioClipPath,
+              exportDirAbsolute,
             );
-            return null;
-          });
-        if (clipRes && clipRes.audioTrackPresent) {
-          audioClipPath = clipRes.audioClipPath;
-          sampleRateHz = clipRes.sampleRateHz;
+            if (relAudioClipPath) {
+              audioClips.push({
+                sampleId: audioSampleId,
+                sampleKey: audioSampleKey,
+                sessionId: session.sessionId,
+                split,
+                startMs: evStart,
+                endMs: evEnd,
+                audioClipPath: relAudioClipPath,
+                sampleRateHz: clipRes.sampleRateHz,
+                audioSpectralFeatures: overlappingSpectral,
+                audioEventLabel: confirmedAudioLabel,
+                candidateAudioEventLabel:
+                  savedAud?.candidateLabel ?? candidateAudio,
+                negativeCategory: savedAud?.negativeCategory ?? null,
+                annotationStatus: audioAnnotationStatus,
+                groundTruthConfirmed:
+                  audioAnnotationStatus === 'confirmed' &&
+                  confirmedAudioLabel !== null,
+                sourceProcessEventId: ev.eventId,
+                processEventLabel: ev.eventType,
+                processConfirmationStatus: ev.confirmationStatus,
+                equipment,
+                captureConditions,
+                licenseInfo,
+              });
+              incrementCount(audioEventCounts, confirmedAudioLabel);
+            }
+          } else if (
+            !failedExtractions.some(f => f.sampleId === audioSampleId)
+          ) {
+            failedExtractions.push({
+              sampleId: audioSampleId,
+              sessionId: session.sessionId,
+              mediaType: 'audio_clip',
+              reason: clipRes?.reason ?? 'audio-clip-unavailable',
+            });
+          }
         }
       }
 
-      audioClips.push({
-        sampleId: `aud_${session.sessionId}_${ev.eventId}`,
-        sessionId: session.sessionId,
-        split,
-        startMs: evStart,
-        endMs: evEnd,
-        audioClipPath,
-        sampleRateHz,
-        audioSpectralFeatures: overlappingSpectral,
-        audioEventLabel,
-        sourceProcessEventId: ev.eventId,
-        processEventLabel: ev.eventType,
-        confirmationStatus: ev.confirmationStatus,
-        equipment,
-        captureConditions,
-        licenseInfo,
-      });
-      incrementCount(audioEventCounts, audioEventLabel);
+      const segmentSampleId = `seg_${session.sessionId}_${ev.eventId}`;
+      if (seenSegmentIds.has(segmentSampleId)) {
+        deduplicatedCount += 1;
+        continue;
+      }
+      seenSegmentIds.add(segmentSampleId);
 
-      // 該当区間のBLEセンサーデータ窓
       const sensorData: TrainingSensorWindow = {
         weightSamples: session.weightSamples.filter(
           w => w.t >= evStart - 500 && w.t <= evEnd + 500,
@@ -621,19 +1030,21 @@ export async function exportConfirmedSessionsForTraining(
       };
 
       processSegments.push({
-        sampleId: `seg_${session.sessionId}_${ev.eventId}`,
+        sampleId: segmentSampleId,
         sessionId: session.sessionId,
         split,
         eventId: ev.eventId,
         processEventLabel: ev.eventType,
-        visualStateLabel,
-        audioEventLabel,
+        visualStateLabel: segmentConfirmedVisual,
+        candidateVisualStateLabel: candidateVisual,
+        audioEventLabel: confirmedAudioLabel,
+        candidateAudioEventLabel: candidateAudio,
         startMs: evStart,
         endMs: evEnd,
         confirmationStatus: ev.confirmationStatus,
-        framePaths: extractedFramePaths,
-        roiCropPaths: extractedRoiPaths,
-        audioClipPath,
+        framePaths: extractedFrameRelPaths,
+        roiCropPaths: extractedRoiRelPaths,
+        audioClipPath: relAudioClipPath,
         audioSpectralFeatures: overlappingSpectral,
         sensorData,
         equipment,
@@ -656,17 +1067,71 @@ export async function exportConfirmedSessionsForTraining(
     );
   }
 
-  const files = {
-    manifest: `${exportDir}/dataset_manifest.json`,
-    visualFramesJsonl: `${exportDir}/visual_frames.jsonl`,
-    audioClipsJsonl: `${exportDir}/audio_clips.jsonl`,
-    processSegmentsJsonl: `${exportDir}/process_segments.jsonl`,
+  const confirmedVisualFrames = visualFrames.filter(v => v.groundTruthConfirmed);
+  const confirmedAudioClips = audioClips.filter(a => a.groundTruthConfirmed);
+
+  const visualByClassAndSplit = buildClassSplitStats(
+    confirmedVisualFrames.map(v => ({
+      label: v.visualStateLabel,
+      split: v.split,
+      sessionId: v.sessionId,
+    })),
+  );
+  const audioByClassAndSplit = buildClassSplitStats(
+    confirmedAudioClips.map(a => ({
+      label: a.audioEventLabel,
+      split: a.split,
+      sessionId: a.sessionId,
+    })),
+  );
+
+  const missingVisualClasses = DRIPPER_VISUAL_STATES.filter(
+    cls => !visualByClassAndSplit[cls],
+  );
+  const missingAudioClasses = AUDIO_EVENT_CLASSES.filter(
+    cls => !audioByClassAndSplit[cls],
+  );
+
+  const splitSessionCounts: Record<DatasetSplit, number> = {
+    train: 0,
+    val: 0,
+    test: 0,
+  };
+  for (const sp of Object.values(sessionSplits)) {
+    splitSessionCounts[sp] += 1;
+  }
+
+  const qualityReport: TrainingDatasetQualityReport = {
+    splitReadiness: splitPlan.splitReadiness,
+    emptySplits: splitPlan.emptySplits,
+    splitSessionCounts,
+    visualConfirmedCount: confirmedVisualFrames.length,
+    visualCandidateOnlyCount:
+      visualFrames.length - confirmedVisualFrames.length,
+    visualExcludedCount,
+    audioConfirmedCount: confirmedAudioClips.length,
+    audioCandidateOnlyCount: audioClips.length - confirmedAudioClips.length,
+    audioExcludedCount,
+    deduplicatedCount,
+    failedExtractions,
+    visualByClassAndSplit,
+    audioByClassAndSplit,
+    missingVisualClasses,
+    missingAudioClasses,
+  };
+
+  const relFiles = {
+    manifest: 'dataset_manifest.json' as const,
+    visualFramesJsonl: 'visual_frames.jsonl' as const,
+    audioClipsJsonl: 'audio_clips.jsonl' as const,
+    processSegmentsJsonl: 'process_segments.jsonl' as const,
   };
 
   const manifest: TrainingDatasetManifest = {
     schemaVersion: TRAINING_DATASET_SCHEMA_VERSION,
     exportId,
-    exportDir,
+    exportDir: '.',
+    pathMode: 'relative_to_export_root',
     createdAtIso: exportedAtIso,
     colabCompatible: true,
     licenseInfo,
@@ -684,28 +1149,28 @@ export async function exportConfirmedSessionsForTraining(
       visualState: visualStateCounts,
       audioEvent: audioEventCounts,
     },
-    files,
+    qualityReport,
+    files: relFiles,
   };
 
-  // JSONL およびマニフェストをローカル書き出し（ネイティブブリッジ利用時）
   if (adapter.writeTrainingDatasetFile) {
     await adapter.writeTrainingDatasetFile(
-      files.visualFramesJsonl,
+      `${exportDirAbsolute}/${relFiles.visualFramesJsonl}`,
       visualFrames.map(r => JSON.stringify(r)).join('\n') +
         (visualFrames.length > 0 ? '\n' : ''),
     );
     await adapter.writeTrainingDatasetFile(
-      files.audioClipsJsonl,
+      `${exportDirAbsolute}/${relFiles.audioClipsJsonl}`,
       audioClips.map(r => JSON.stringify(r)).join('\n') +
         (audioClips.length > 0 ? '\n' : ''),
     );
     await adapter.writeTrainingDatasetFile(
-      files.processSegmentsJsonl,
+      `${exportDirAbsolute}/${relFiles.processSegmentsJsonl}`,
       processSegments.map(r => JSON.stringify(r)).join('\n') +
         (processSegments.length > 0 ? '\n' : ''),
     );
     await adapter.writeTrainingDatasetFile(
-      files.manifest,
+      `${exportDirAbsolute}/${relFiles.manifest}`,
       JSON.stringify(manifest, null, 2),
     );
   } else {
@@ -714,18 +1179,53 @@ export async function exportConfirmedSessionsForTraining(
     );
   }
 
+  let zipPath: string | null = null;
+  let zipSizeBytes: number | null = null;
+  if (options.createZip !== false && adapter.createZipArchive) {
+    try {
+      const zipDest = `${rootDir.replace(/\/+$/, '')}/${exportId}.zip`;
+      const zipRes = await adapter.createZipArchive(exportDirAbsolute, zipDest);
+      zipPath = zipRes.zipPath;
+      zipSizeBytes = zipRes.sizeBytes;
+    } catch (err) {
+      warnings.push(
+        `ZIPアーカイブ作成に失敗しました: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+    }
+  }
+
   logDiagnostic({
     category: 'session',
     level: 'info',
     code: 'training/dataset-exported',
-    message: `学習データをローカル書き出ししました: ${exportId} (sessions=${manifest.counts.sessions}, frames=${manifest.counts.visualFrames}, audio=${manifest.counts.audioClips}, segments=${manifest.counts.processSegments})`,
+    message: `学習データをポータブル相対パス形式で出力: ${exportId} (sessions=${manifest.counts.sessions}, vis=${manifest.counts.visualFrames}[confirmed=${qualityReport.visualConfirmedCount}], aud=${manifest.counts.audioClips}[confirmed=${qualityReport.audioConfirmedCount}], failed=${failedExtractions.length}, zip=${zipPath ? 'yes' : 'no'})`,
   });
 
   return {
     manifest,
+    exportDirAbsolute,
+    zipPath,
+    zipSizeBytes,
     visualFrames,
     audioClips,
     processSegments,
     warnings,
   };
+}
+
+/**
+ * 書き出した学習データ ZIP を OS の共有シート（AirDrop / ファイルに保存 / PC 転送）で引き渡す（第4回レビュー §1）。
+ */
+export async function shareTrainingDatasetZip(
+  zipPath: string,
+  exportId: string,
+  adapter?: MediaAnalysisAdapter,
+): Promise<{ readonly shared: boolean; readonly filePath: string }> {
+  const active = adapter ?? getMediaAnalysisAdapter();
+  if (!active.shareLocalFile) {
+    throw new Error(
+      'OSファイル共有ブリッジ (MediaAnalysisBridge.shareLocalFile) が未リンクです。',
+    );
+  }
+  return active.shareLocalFile(zipPath, `CoffeeVideoMemo Dataset ${exportId}`);
 }

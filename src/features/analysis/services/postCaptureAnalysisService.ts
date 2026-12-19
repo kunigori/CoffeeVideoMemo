@@ -34,8 +34,10 @@ import {
   classifyAudioEventsFromSpectralFrames,
   DEFAULT_ADAPTIVE_MAX_FRAMES,
   getMediaAnalysisAdapter,
+  SPECTRAL_AUDIO_HEURISTIC_VERSION,
   verifyTimelineSynchronization,
 } from '../../../platform/mediaAnalysisService';
+import { PLACEMENT_GUIDE_ZONES } from '../../camera/constants';
 import {
   BrewSessionPersistenceError,
   patchBrewSession,
@@ -373,7 +375,8 @@ async function executePostCaptureAnalysisInternal(
   }
   activeAnalysisControllers.set(sessionId, internalController);
 
-  const startedAtIso = new Date().toISOString();
+  const startedAtEpochMs = Date.now();
+  const startedAtIso = new Date(startedAtEpochMs).toISOString();
   const previousAttempts = initialSession.analysisMeta?.attemptCount ?? 0;
   const attemptCount = previousAttempts + 1;
   const jobId = `job_${sessionId}_${attemptCount}`;
@@ -610,8 +613,11 @@ async function executePostCaptureAnalysisInternal(
       }
     }
 
+    const centerDripperRoi =
+      PLACEMENT_GUIDE_ZONES.find(z => z.id === 'center-dripper')
+        ?.normalizedRect ?? { x: 0.33, y: 0.14, width: 0.34, height: 0.64 };
     const visualStateRes = await adapter
-      .classifyVisualStatesFromFrames(frameExtraction.frames)
+      .classifyVisualStatesFromFrames(frameExtraction.frames, centerDripperRoi)
       .catch(err => ({
         modelAvailable: false,
         modelVersion: null,
@@ -624,25 +630,33 @@ async function executePostCaptureAnalysisInternal(
 
     checkAbortedOrDeleted(sessionId, internalController.signal);
 
-    // ステップ 5: 音響イベント認識（音声取得時のみスペクトル分類/モデル実行、ダミー禁止）
+    // ステップ 5: 音響イベント認識（TFLiteモデル優先、未配置時は音声取得時のみスペクトル分類、ダミー禁止）
     await reportStage('analyzing_audio', '音響イベントを解析中', 0.6);
     let audioObservations: readonly AudioEventObservation[] = [];
     let audioModelAvailable = false;
+    let audioModelVersion: string | null = null;
 
-    if (
-      audioExtraction.available &&
-      audioExtraction.spectralFrames.length > 0
-    ) {
+    if (audioRecorded) {
       if (adapter.classifyAudioWithModel) {
         const modelRes = await adapter
-          .classifyAudioWithModel(audioExtraction.spectralFrames)
+          .classifyAudioWithModel(audioExtraction.spectralFrames, {
+            videoPath,
+            sessionId,
+          })
           .catch(() => null);
         if (modelRes && modelRes.modelAvailable) {
           audioModelAvailable = true;
+          audioModelVersion =
+            modelRes.modelVersion ?? 'coffee_audio_classifier.tflite';
           audioObservations = modelRes.observations;
         }
       }
-      if (!audioModelAvailable) {
+      if (
+        !audioModelAvailable &&
+        audioExtraction.available &&
+        audioExtraction.spectralFrames.length > 0
+      ) {
+        audioModelVersion = SPECTRAL_AUDIO_HEURISTIC_VERSION;
         audioObservations = classifyAudioEventsFromSpectralFrames(
           audioExtraction.spectralFrames,
         );
@@ -705,6 +719,12 @@ async function executePostCaptureAnalysisInternal(
         audioClassifierBundled: audioModelAvailable,
         audioExtractorAvailable: audioExtraction.available,
         videoFrameExtractorAvailable: frameExtraction.available,
+      },
+      modelVersions: {
+        visualStateModelVersion: visualStateRes.modelAvailable
+          ? (visualStateRes.modelVersion ?? 'dripper_state_classifier.tflite')
+          : null,
+        audioModelVersion,
       },
       equipmentObservations,
       visualStateObservations: visualStateRes.observations,
@@ -780,7 +800,12 @@ async function executePostCaptureAnalysisInternal(
 
     const finalStatus: PostCaptureAnalysisStatus =
       missingComponents.length === 0 ? 'completed' : 'partial';
-    const completedAtIso = new Date().toISOString();
+    const completedAtEpochMs = Date.now();
+    const completedAtIso = new Date(completedAtEpochMs).toISOString();
+    const analysisDurationMs = Math.max(
+      0,
+      completedAtEpochMs - startedAtEpochMs,
+    );
 
     const updatedSession = await patchBrewSession(
       sessionId,
@@ -809,6 +834,15 @@ async function executePostCaptureAnalysisInternal(
           startedAtIso,
           updatedAtIso: completedAtIso,
           completedAtIso,
+          durationMs: analysisDurationMs,
+          modelVersions: {
+            visualState: visualStateRes.modelAvailable
+              ? (visualStateRes.modelVersion ??
+                'dripper_state_classifier.tflite')
+              : null,
+            audioEvent: audioModelVersion,
+            multimodal: MULTIMODAL_ENGINE_VERSION,
+          },
           errorMessage: syncVerification.driftWarning,
           recoverable: jobPersisted,
           jobPersistenceError,
