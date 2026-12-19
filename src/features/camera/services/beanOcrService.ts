@@ -1,8 +1,11 @@
 import { NativeModules } from 'react-native';
 import {
+  aggregateMultiFrameOcrAndMatch,
   MatchCoffeeBeanResult,
   matchCoffeeBeanFromOcr,
 } from '../../../domain/beanMatcher';
+import { deleteTempFileSafe } from '../../../platform/storageService';
+import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
 import { NormalizedRect, PLACEMENT_GUIDE_ZONES } from '../constants';
 
 export interface PhotoCaptureCapable {
@@ -38,8 +41,11 @@ export interface BeanOcrSessionResult {
   state: BeanRecognitionState;
   engine: string | null;
   photoPath: string | null;
+  capturedPhotoPaths?: readonly string[];
   rawLines: string[];
   matchOutput: MatchCoffeeBeanResult | null;
+  frameCount?: number;
+  needsManualConfirmation?: boolean;
   errorMessage: string | null;
 }
 
@@ -118,6 +124,8 @@ export async function captureAndRecognizeBeanInfo(
       photoPath: null,
       rawLines: [],
       matchOutput: null,
+      frameCount: 0,
+      needsManualConfirmation: true,
       errorMessage: '静止画撮影用のカメラ参照が有効ではありません。',
     };
   }
@@ -133,6 +141,8 @@ export async function captureAndRecognizeBeanInfo(
         photoPath: null,
         rawLines: [],
         matchOutput: null,
+        frameCount: 0,
+        needsManualConfirmation: true,
         errorMessage: '静止画ファイルパスの取得に失敗しました。',
       };
     }
@@ -150,6 +160,8 @@ export async function captureAndRecognizeBeanInfo(
         photoPath: photo.path,
         rawLines: [],
         matchOutput: null,
+        frameCount: 1,
+        needsManualConfirmation: true,
         errorMessage:
           '右枠（豆袋エリア）から文字を検出できませんでした。豆袋を右枠内に配置してください。',
       };
@@ -164,6 +176,8 @@ export async function captureAndRecognizeBeanInfo(
         photoPath: photo.path,
         rawLines: ocrResult.lines,
         matchOutput,
+        frameCount: 1,
+        needsManualConfirmation: matchOutput.bestMatch.confidence < 0.72,
         errorMessage: null,
       };
     }
@@ -174,6 +188,8 @@ export async function captureAndRecognizeBeanInfo(
       photoPath: photo.path,
       rawLines: ocrResult.lines,
       matchOutput,
+      frameCount: 1,
+      needsManualConfirmation: true,
       errorMessage:
         'OCR文字列は抽出できましたが、登録済みカタログと一致する豆が特定できませんでした。',
     };
@@ -188,7 +204,147 @@ export async function captureAndRecognizeBeanInfo(
       photoPath: null,
       rawLines: [],
       matchOutput: null,
+      frameCount: 0,
+      needsManualConfirmation: true,
       errorMessage: message,
     };
   }
+}
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * 複数フレーム（デフォルト3枚）の静止画から右枠OCRを集約し、光の反射・ブレによる誤読を抑制する
+ * （設計書 §04.2「複数フレームから文字情報を取得→認識結果の集約」準拠）。
+ */
+export async function captureMultiFrameAndRecognizeBeanInfo(
+  camera: PhotoCaptureCapable | null,
+  options?: {
+    frameCount?: number;
+    intervalMs?: number;
+    customRegion?: NormalizedRect;
+  },
+): Promise<BeanOcrSessionResult> {
+  if (!camera || typeof camera.takePhoto !== 'function') {
+    return {
+      state: 'error',
+      engine: null,
+      photoPath: null,
+      rawLines: [],
+      matchOutput: null,
+      frameCount: 0,
+      needsManualConfirmation: true,
+      errorMessage: '静止画撮影用のカメラ参照が有効ではありません。',
+    };
+  }
+
+  const targetFrames = Math.max(1, Math.min(5, options?.frameCount ?? 3));
+  const intervalMs = Math.max(0, options?.intervalMs ?? 240);
+  const region = options?.customRegion ?? getRightBeansZoneRect();
+
+  const frameLinesList: string[][] = [];
+  const capturedPaths: string[] = [];
+  let lastPhotoPath: string | null = null;
+  let lastEngine: string | null = null;
+  let lastError: string | null = null;
+
+  for (let i = 0; i < targetFrames; i++) {
+    if (i > 0 && intervalMs > 0) {
+      await delayMs(intervalMs);
+    }
+    try {
+      const photo = await camera.takePhoto({ enableShutterSound: false });
+      if (!photo || typeof photo.path !== 'string' || !photo.path.trim()) {
+        continue;
+      }
+      const prevPath = lastPhotoPath;
+      lastPhotoPath = photo.path;
+      capturedPaths.push(photo.path);
+
+      // 直前のフレームが不要になった時点で一時JPEGを順次クリーンアップ（最終フレームのみTFLite推論用に残す）
+      if (prevPath && prevPath !== photo.path) {
+        deleteTempFileSafe(prevPath).catch(() => {});
+      }
+
+      const ocr = await activeBeanOcrAdapter.recognizeTextInRegion(
+        photo.path,
+        region,
+      );
+      lastEngine = ocr.engine;
+      if (ocr.lines.length > 0) {
+        frameLinesList.push(ocr.lines);
+      }
+    } catch (err) {
+      lastError =
+        err instanceof Error ? err.message : '静止画OCRフレーム取得エラー';
+      logDiagnostic({
+        category: 'ocr',
+        level: 'warn',
+        code: 'ocr/frame-failed',
+        message: lastError,
+      });
+    }
+  }
+
+  if (frameLinesList.length === 0) {
+    if (lastError && !lastPhotoPath) {
+      return {
+        state: 'error',
+        engine: lastEngine,
+        photoPath: null,
+        capturedPhotoPaths: capturedPaths,
+        rawLines: [],
+        matchOutput: null,
+        frameCount: 0,
+        needsManualConfirmation: true,
+        errorMessage: lastError,
+      };
+    }
+    return {
+      state: 'no-text',
+      engine: lastEngine,
+      photoPath: lastPhotoPath,
+      capturedPhotoPaths: capturedPaths,
+      rawLines: [],
+      matchOutput: null,
+      frameCount: targetFrames,
+      needsManualConfirmation: true,
+      errorMessage:
+        '複数フレームの右枠（豆袋エリア）から文字を検出できませんでした。豆袋の角度を調整してください。',
+    };
+  }
+
+  const aggregated = aggregateMultiFrameOcrAndMatch(frameLinesList);
+  const mergedUniqueLines = Array.from(new Set(frameLinesList.flat()));
+
+  if (aggregated.bestMatch) {
+    return {
+      state: 'matched',
+      engine: lastEngine,
+      photoPath: lastPhotoPath,
+      capturedPhotoPaths: capturedPaths,
+      rawLines: mergedUniqueLines,
+      matchOutput: aggregated,
+      frameCount: aggregated.frameCount,
+      needsManualConfirmation: aggregated.needsManualConfirmation,
+      errorMessage: null,
+    };
+  }
+
+  return {
+    state: 'unmatched',
+    engine: lastEngine,
+    photoPath: lastPhotoPath,
+    capturedPhotoPaths: capturedPaths,
+    rawLines: mergedUniqueLines,
+    matchOutput: aggregated,
+    frameCount: aggregated.frameCount,
+    needsManualConfirmation: true,
+    errorMessage:
+      '複数フレームから文字は抽出できましたが、一致する豆が特定できませんでした（RECORD画面で手動選択可能）。',
+  };
 }

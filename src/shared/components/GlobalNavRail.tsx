@@ -1,0 +1,297 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { APP_THEME } from '../theme';
+
+/**
+ * アプリケーションの4つの主要画面（設計書 §02.1 準拠）
+ * - camera: 撮影・器具認識・抽出データ計測
+ * - library: MEDIA / RECORD（撮影動画・抽出記録の閲覧と管理を同一画面内で切替）
+ * - map: ロースター・農園・公開記録の探索
+ * - settings: カメラ・スケール・公開設定などの管理
+ */
+export type GlobalNavTab = 'camera' | 'library' | 'map' | 'settings';
+
+export interface GlobalNavRailProps {
+  activeTab: GlobalNavTab;
+  onSelectTab: (tab: GlobalNavTab) => void;
+  /** CAMERA 画面時のみ差し込む下部コントロール群（MODE / BRIGHT / FLICKER / REC） */
+  bottomSlot?: React.ReactNode;
+}
+
+const GLOBAL_TABS: readonly { id: GlobalNavTab; label: string }[] = [
+  { id: 'camera', label: 'CAMERA' },
+  { id: 'library', label: 'MEDIA/REC' },
+  { id: 'map', label: 'MAP' },
+  { id: 'settings', label: 'SETTINGS' },
+] as const;
+
+function NavTabIcon({
+  id,
+  active,
+}: {
+  id: GlobalNavTab;
+  active: boolean;
+}): React.JSX.Element {
+  const strokeColor = active ? APP_THEME.ivory : APP_THEME.textMuted;
+
+  switch (id) {
+    case 'camera':
+      return (
+        <View style={styles.iconCanvas}>
+          <View
+            style={[styles.cameraTopBump, { borderColor: strokeColor }]}
+          />
+          <View style={[styles.cameraBody, { borderColor: strokeColor }]}>
+            <View style={[styles.cameraLens, { borderColor: strokeColor }]} />
+          </View>
+        </View>
+      );
+    case 'library':
+      return (
+        <View style={styles.iconCanvas}>
+          <View style={[styles.mediaFrame, { borderColor: strokeColor }]}>
+            <View
+              style={[styles.mediaTopBar, { backgroundColor: strokeColor }]}
+            />
+            <View
+              style={[
+                styles.mediaLeftColDivider,
+                { backgroundColor: strokeColor },
+              ]}
+            />
+          </View>
+        </View>
+      );
+    case 'map':
+      return (
+        <View style={styles.iconCanvas}>
+          <View style={[styles.mapFrame, { borderColor: strokeColor }]}>
+            <View
+              style={[styles.mapFoldLeft, { backgroundColor: strokeColor }]}
+            />
+            <View
+              style={[styles.mapFoldRight, { backgroundColor: strokeColor }]}
+            />
+          </View>
+        </View>
+      );
+    case 'settings':
+      return (
+        <View style={styles.iconCanvas}>
+          <View
+            style={[
+              styles.gearToothVertical,
+              { backgroundColor: strokeColor },
+            ]}
+          />
+          <View
+            style={[
+              styles.gearToothHorizontal,
+              { backgroundColor: strokeColor },
+            ]}
+          />
+          <View style={[styles.gearOuterRing, { borderColor: strokeColor }]}>
+            <View
+              style={[styles.gearInnerHole, { borderColor: strokeColor }]}
+            />
+          </View>
+        </View>
+      );
+  }
+}
+
+/**
+ * 全画面共通の横向き左端縦型シングルレール（設計書 §02.2 / §03.4）
+ */
+export function GlobalNavRail({
+  activeTab,
+  onSelectTab,
+  bottomSlot,
+}: GlobalNavRailProps): React.JSX.Element {
+  return (
+    <View style={styles.rail}>
+      <View style={styles.navTabsGroup}>
+        {GLOBAL_TABS.map(tab => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              accessibilityRole="button"
+              accessibilityLabel={tab.label}
+              activeOpacity={0.78}
+              style={[styles.railTab, isSelected && styles.railTabActive]}
+              onPress={() => onSelectTab(tab.id)}>
+              <NavTabIcon id={tab.id} active={isSelected} />
+              <Text
+                style={[
+                  styles.railTabLabel,
+                  isSelected && styles.railTabLabelActive,
+                ]}
+                numberOfLines={1}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {bottomSlot ? (
+        <>
+          <View style={styles.railRule} />
+          <View style={styles.bottomSlotContainer}>{bottomSlot}</View>
+        </>
+      ) : (
+        <View style={styles.emptySpacer} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  rail: {
+    width: 82,
+    backgroundColor: APP_THEME.surface0,
+    borderRightWidth: 1,
+    borderRightColor: APP_THEME.edge,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  navTabsGroup: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  railTab: {
+    width: 68,
+    height: 36,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  railTabActive: {
+    backgroundColor: APP_THEME.cobalt,
+  },
+  iconCanvas: {
+    width: 16,
+    height: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  cameraTopBump: {
+    width: 6,
+    height: 2.5,
+    borderTopWidth: 1.4,
+    borderLeftWidth: 1.4,
+    borderRightWidth: 1.4,
+    borderTopLeftRadius: 1.5,
+    borderTopRightRadius: 1.5,
+    marginBottom: -1,
+  },
+  cameraBody: {
+    width: 14,
+    height: 10,
+    borderWidth: 1.4,
+    borderRadius: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraLens: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    borderWidth: 1.3,
+  },
+  mediaFrame: {
+    width: 13,
+    height: 12,
+    borderWidth: 1.4,
+    borderRadius: 1.5,
+    position: 'relative',
+  },
+  mediaTopBar: {
+    position: 'absolute',
+    top: 3,
+    left: 0,
+    right: 0,
+    height: 1.3,
+  },
+  mediaLeftColDivider: {
+    position: 'absolute',
+    top: 3,
+    bottom: 0,
+    left: 4,
+    width: 1.3,
+  },
+  mapFrame: {
+    width: 14,
+    height: 11,
+    borderWidth: 1.4,
+    borderRadius: 1.5,
+    position: 'relative',
+  },
+  mapFoldLeft: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 4,
+    width: 1.2,
+  },
+  mapFoldRight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 4,
+    width: 1.2,
+  },
+  gearOuterRing: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    borderWidth: 1.5,
+    backgroundColor: APP_THEME.surface0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gearInnerHole: {
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.5,
+    borderWidth: 1.3,
+  },
+  gearToothVertical: {
+    position: 'absolute',
+    width: 2,
+    height: 14,
+    borderRadius: 1,
+  },
+  gearToothHorizontal: {
+    position: 'absolute',
+    width: 14,
+    height: 2,
+    borderRadius: 1,
+  },
+  railTabLabel: {
+    color: APP_THEME.textMuted,
+    fontSize: 7.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  railTabLabelActive: {
+    color: APP_THEME.ivory,
+  },
+  railRule: {
+    width: 40,
+    height: 1,
+    backgroundColor: APP_THEME.edge,
+    marginVertical: 6,
+  },
+  bottomSlotContainer: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+  },
+  emptySpacer: {
+    flex: 1,
+  },
+});

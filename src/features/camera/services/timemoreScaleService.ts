@@ -9,6 +9,7 @@ import {
   TIMEMORE_SERVICE_UUID,
   TIMEMORE_WRITE_CHAR_UUID,
 } from '../../../domain/timemoreScaleProtocol';
+import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
 
 export type TimemoreScaleConnectionState =
   | 'disconnected'
@@ -16,9 +17,23 @@ export type TimemoreScaleConnectionState =
   | 'connecting'
   | 'handshaking'
   | 'connected'
+  | 'reconnecting'
+  | 'bluetooth-off'
   | 'ble-unavailable'
   | 'permission-denied'
   | 'error';
+
+export type BlePowerState =
+  | 'PoweredOn'
+  | 'PoweredOff'
+  | 'Unauthorized'
+  | 'Unsupported'
+  | 'Resetting'
+  | 'Unknown';
+
+export const DEFAULT_RECONNECT_BACKOFF_MS: readonly number[] = [
+  1500, 3000, 6000,
+];
 
 export interface DiscoveredBleScaleDevice {
   readonly id: string;
@@ -29,6 +44,10 @@ export interface DiscoveredBleScaleDevice {
 
 export interface TimemoreScaleBleAdapter {
   isAvailable: () => boolean;
+  getBlePowerState?: () => Promise<BlePowerState>;
+  onPowerStateChange?: (
+    listener: (state: BlePowerState) => void,
+  ) => { remove: () => void };
   startScan: (
     onDeviceFound: (device: DiscoveredBleScaleDevice) => void,
     onError: (error: Error) => void,
@@ -107,6 +126,11 @@ interface DynamicBlePlxDevice {
 }
 
 interface DynamicBlePlxManager {
+  state?: () => Promise<string>;
+  onStateChange?: (
+    listener: (state: string) => void,
+    emitCurrentState?: boolean,
+  ) => { remove: () => void };
   startDeviceScan: (
     uuids: string[] | null,
     options: { allowDuplicates?: boolean } | null,
@@ -162,6 +186,46 @@ export function createDefaultBlePlxScaleAdapter(): TimemoreScaleBleAdapter {
   return {
     isAvailable(): boolean {
       return getManager() !== null;
+    },
+
+    async getBlePowerState(): Promise<BlePowerState> {
+      const mgr = getManager();
+      if (!mgr || typeof mgr.state !== 'function') {
+        return 'Unknown';
+      }
+      try {
+        const s = await mgr.state();
+        if (
+          s === 'PoweredOn' ||
+          s === 'PoweredOff' ||
+          s === 'Unauthorized' ||
+          s === 'Unsupported' ||
+          s === 'Resetting'
+        ) {
+          return s;
+        }
+        return 'Unknown';
+      } catch {
+        return 'Unknown';
+      }
+    },
+
+    onPowerStateChange(listener): { remove: () => void } {
+      const mgr = getManager();
+      if (!mgr || typeof mgr.onStateChange !== 'function') {
+        return { remove: () => {} };
+      }
+      return mgr.onStateChange(raw => {
+        const mapped: BlePowerState =
+          raw === 'PoweredOn' ||
+          raw === 'PoweredOff' ||
+          raw === 'Unauthorized' ||
+          raw === 'Unsupported' ||
+          raw === 'Resetting'
+            ? raw
+            : 'Unknown';
+        listener(mapped);
+      }, false);
     },
 
     startScan(onDeviceFound, onError): void {
@@ -297,38 +361,117 @@ export interface TimemoreScaleSessionCallbacks {
   onPacketDecoded: (packet: DecodedScalePacket) => void;
 }
 
+export interface TimemoreReconnectOptions {
+  readonly backoffDelaysMs?: readonly number[];
+}
+
 /**
- * Timemore Black Mirror Dot (TES017) のスキャン・接続・ハンドシェイク・Tare送信を管理するセッションコントローラ
+ * Timemore Black Mirror Dot (TES017) のスキャン・接続・ハンドシェイク・Tare送信・
+ * Bluetooth PoweredOff検知・予期せぬ切断時の指数バックオフ自動再接続を管理するセッションコントローラ
  */
 export class TimemoreScaleSessionController {
   private connectedDeviceId: string | null = null;
   private connectedDeviceName: string | null = null;
+  private lastKnownDeviceId: string | null = null;
+  private lastKnownDeviceName: string | null = null;
   private scanTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private reconnectTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private powerStateSub: { remove: () => void } | null = null;
   private isConnecting = false;
+  private manualDisconnectRequested = false;
+  private reconnectAttempt = 0;
+  private readonly backoffDelaysMs: readonly number[];
+
+  constructor(options?: TimemoreReconnectOptions) {
+    this.backoffDelaysMs =
+      options?.backoffDelaysMs ?? DEFAULT_RECONNECT_BACKOFF_MS;
+  }
 
   public async scanAndConnect(
     callbacks: TimemoreScaleSessionCallbacks,
     scanTimeoutMs: number = 10000,
   ): Promise<boolean> {
     const adapter = getTimemoreScaleBleAdapter();
+    this.manualDisconnectRequested = false;
+    this.clearReconnectTimeout();
+    this.reconnectAttempt = 0;
 
     if (!adapter.isAvailable()) {
-      callbacks.onStateChange(
-        'ble-unavailable',
-        null,
-        'BLE未リンク (npm i react-native-ble-plx 要) / 底面3秒長押しで白LED高速点滅',
-      );
+      const msg =
+        'BLE未リンク (npm i react-native-ble-plx 要) / 底面3秒長押しで白LED高速点滅';
+      callbacks.onStateChange('ble-unavailable', null, msg);
+      logDiagnostic({
+        category: 'ble',
+        level: 'warn',
+        code: 'ble/unavailable',
+        message: msg,
+      });
       return false;
+    }
+
+    // Bluetooth 電源状態確認（PoweredOff 検知）
+    if (typeof adapter.getBlePowerState === 'function') {
+      const powerState = await adapter.getBlePowerState();
+      if (powerState === 'PoweredOff') {
+        const msg =
+          'BluetoothがOFFです。端末の設定からBluetoothをONにしてから再試行してください。';
+        callbacks.onStateChange('bluetooth-off', null, msg);
+        logDiagnostic({
+          category: 'ble',
+          level: 'warn',
+          code: 'ble/powered-off',
+          message: msg,
+        });
+        return false;
+      }
+      if (powerState === 'Unauthorized') {
+        const msg =
+          'Bluetooth権限が許可されていません。端末の設定から許可してください。';
+        callbacks.onStateChange('permission-denied', null, msg);
+        logDiagnostic({
+          category: 'ble',
+          level: 'warn',
+          code: 'ble/unauthorized',
+          message: msg,
+        });
+        return false;
+      }
     }
 
     const granted = await requestBleRuntimePermissions();
     if (!granted) {
-      callbacks.onStateChange(
-        'permission-denied',
-        null,
-        'Bluetooth権限が拒否されました。設定から許可してください。',
-      );
+      const msg = 'Bluetooth権限が拒否されました。設定から許可してください。';
+      callbacks.onStateChange('permission-denied', null, msg);
+      logDiagnostic({
+        category: 'ble',
+        level: 'warn',
+        code: 'ble/permission-denied',
+        message: msg,
+      });
       return false;
+    }
+
+    // Bluetooth 電源OFFへの動的変化を監視
+    this.powerStateSub?.remove();
+    if (typeof adapter.onPowerStateChange === 'function') {
+      this.powerStateSub = adapter.onPowerStateChange(nextPower => {
+        if (nextPower === 'PoweredOff') {
+          this.clearScanTimeout();
+          this.clearReconnectTimeout();
+          this.connectedDeviceId = null;
+          this.connectedDeviceName = null;
+          adapter.stopScan();
+          const msg =
+            'BluetoothがOFFになりました。設定でBluetoothをONにして再接続してください。';
+          callbacks.onStateChange('bluetooth-off', null, msg);
+          logDiagnostic({
+            category: 'ble',
+            level: 'warn',
+            code: 'ble/powered-off-runtime',
+            message: msg,
+          });
+        }
+      });
     }
 
     this.clearScanTimeout();
@@ -369,65 +512,168 @@ export class TimemoreScaleSessionController {
           this.clearScanTimeout();
 
           const displayName = device.name ?? 'Timemore TES017';
-          callbacks.onStateChange(
-            'connecting',
+          this.connectDeviceWithHandshake(
+            device.id,
             displayName,
-            `${displayName} へ接続中...`,
-          );
-
-          const handshake = buildTimemoreHandshakeCommand();
-          callbacks.onStateChange(
-            'handshaking',
-            displayName,
-            `${displayName} とハンドシェイク中 (0xFFF2 / 0xFFF1)...`,
-          );
-
-          adapter
-            .connectAndHandshake(
-              device.id,
-              handshake.base64,
-              base64Payload => {
-                const decoded = decodeTimemoreScalePacket(base64Payload);
-                if (decoded) {
-                  callbacks.onPacketDecoded(decoded);
-                }
-              },
-              () => {
-                this.connectedDeviceId = null;
-                this.connectedDeviceName = null;
-                callbacks.onStateChange(
-                  'disconnected',
-                  null,
-                  'スケールとのBLE接続が切断されました。',
-                );
-              },
-            )
-            .then(() => {
-              this.connectedDeviceId = device.id;
-              this.connectedDeviceName = displayName;
-              callbacks.onStateChange(
-                'connected',
-                displayName,
-                `${displayName} 接続完了 (タップで 0.0g Tare リセット)`,
-              );
-              finish(true);
+            callbacks,
+          )
+            .then(ok => {
+              finish(ok);
             })
-            .catch(err => {
-              this.connectedDeviceId = null;
-              this.connectedDeviceName = null;
-              const msg =
-                err instanceof Error ? err.message : 'BLE接続に失敗しました。';
-              callbacks.onStateChange('error', null, msg);
+            .catch(() => {
               finish(false);
             });
         },
         err => {
           adapter.stopScan();
           callbacks.onStateChange('error', null, err.message);
+          logDiagnostic({
+            category: 'ble',
+            level: 'error',
+            code: 'ble/scan-error',
+            message: err.message,
+          });
           finish(false);
         },
       );
     });
+  }
+
+  private async connectDeviceWithHandshake(
+    deviceId: string,
+    displayName: string,
+    callbacks: TimemoreScaleSessionCallbacks,
+  ): Promise<boolean> {
+    const adapter = getTimemoreScaleBleAdapter();
+    callbacks.onStateChange(
+      'connecting',
+      displayName,
+      `${displayName} へ接続中...`,
+    );
+
+    const handshake = buildTimemoreHandshakeCommand();
+    callbacks.onStateChange(
+      'handshaking',
+      displayName,
+      `${displayName} とハンドシェイク中 (0xFFF2 / 0xFFF1)...`,
+    );
+
+    try {
+      await adapter.connectAndHandshake(
+        deviceId,
+        handshake.base64,
+        base64Payload => {
+          const decoded = decodeTimemoreScalePacket(base64Payload);
+          if (decoded) {
+            callbacks.onPacketDecoded(decoded);
+          }
+        },
+        () => {
+          this.connectedDeviceId = null;
+          this.connectedDeviceName = null;
+          if (this.manualDisconnectRequested) {
+            callbacks.onStateChange(
+              'disconnected',
+              null,
+              'スケールとのBLE接続を切断しました。',
+            );
+            return;
+          }
+          this.scheduleAutoReconnect(callbacks);
+        },
+      );
+
+      this.connectedDeviceId = deviceId;
+      this.connectedDeviceName = displayName;
+      this.lastKnownDeviceId = deviceId;
+      this.lastKnownDeviceName = displayName;
+      this.reconnectAttempt = 0;
+      this.clearReconnectTimeout();
+
+      callbacks.onStateChange(
+        'connected',
+        displayName,
+        `${displayName} 接続完了 (タップで 0.0g Tare リセット)`,
+      );
+      logDiagnostic({
+        category: 'ble',
+        level: 'info',
+        code: 'ble/connected',
+        message: `${displayName} 接続完了`,
+      });
+      return true;
+    } catch (err) {
+      this.connectedDeviceId = null;
+      this.connectedDeviceName = null;
+      const msg =
+        err instanceof Error ? err.message : 'BLE接続に失敗しました。';
+      callbacks.onStateChange('error', null, msg);
+      logDiagnostic({
+        category: 'ble',
+        level: 'error',
+        code: 'ble/connect-failed',
+        message: msg,
+      });
+      return false;
+    }
+  }
+
+  private scheduleAutoReconnect(
+    callbacks: TimemoreScaleSessionCallbacks,
+  ): void {
+    const targetId = this.lastKnownDeviceId;
+    const targetName = this.lastKnownDeviceName ?? 'Timemore TES017';
+    if (
+      this.manualDisconnectRequested ||
+      !targetId ||
+      this.reconnectAttempt >= this.backoffDelaysMs.length
+    ) {
+      callbacks.onStateChange(
+        'disconnected',
+        null,
+        'スケールとのBLE接続が切断されました（タップで再接続）。',
+      );
+      logDiagnostic({
+        category: 'ble',
+        level: 'warn',
+        code: 'ble/reconnect-exhausted',
+        message: 'TES017 の自動再接続上限に達しました。',
+      });
+      return;
+    }
+
+    const delayMs = this.backoffDelaysMs[this.reconnectAttempt] ?? 3000;
+    this.reconnectAttempt += 1;
+    const attemptNo = this.reconnectAttempt;
+    const maxAttempts = this.backoffDelaysMs.length;
+
+    callbacks.onStateChange(
+      'reconnecting',
+      targetName,
+      `BLE切断検知: ${targetName} へ自動再接続中 (${attemptNo}/${maxAttempts})...`,
+    );
+    logDiagnostic({
+      category: 'ble',
+      level: 'warn',
+      code: 'ble/reconnecting',
+      message: `TES017 自動再接続 (${attemptNo}/${maxAttempts}, ${delayMs}ms後)`,
+    });
+
+    this.clearReconnectTimeout();
+    this.reconnectTimeoutId = setTimeout(async () => {
+      this.reconnectTimeoutId = null;
+      if (this.manualDisconnectRequested) {
+        return;
+      }
+      const ok = await this.connectDeviceWithHandshake(
+        targetId,
+        targetName,
+        callbacks,
+      );
+      if (!ok && !this.manualDisconnectRequested) {
+        this.scheduleAutoReconnect(callbacks);
+      }
+    }, delayMs);
   }
 
   /**
@@ -444,7 +690,11 @@ export class TimemoreScaleSessionController {
   }
 
   public async disconnect(): Promise<void> {
+    this.manualDisconnectRequested = true;
     this.clearScanTimeout();
+    this.clearReconnectTimeout();
+    this.powerStateSub?.remove();
+    this.powerStateSub = null;
     const adapter = getTimemoreScaleBleAdapter();
     adapter.stopScan();
     if (this.connectedDeviceId) {
@@ -467,6 +717,13 @@ export class TimemoreScaleSessionController {
     if (this.scanTimeoutId !== null) {
       clearTimeout(this.scanTimeoutId);
       this.scanTimeoutId = null;
+    }
+  }
+
+  private clearReconnectTimeout(): void {
+    if (this.reconnectTimeoutId !== null) {
+      clearTimeout(this.reconnectTimeoutId);
+      this.reconnectTimeoutId = null;
     }
   }
 }

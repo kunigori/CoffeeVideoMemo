@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coffeevideomemo.app/schemas/id_redirects.schema.json",
+  "title": "Coffee Master — ID Redirects",
+  "description": "統合・重複解消された旧マスタIDから正規マスタIDへのリダイレクトマップ",
+  "type": "object",
+  "additionalProperties": {
+    "type": "string",
+    "pattern": "^(roaster|location|origin|coffee)-[a-z0-9]+(?:-[a-z0-9]+)*$"
+  }
+}

@@ -2,22 +2,125 @@ import { NativeModules } from 'react-native';
 import { NormalizedRect, PLACEMENT_GUIDE_ZONES } from '../constants';
 
 /**
- * パターンA（2モデル構成）のクラス定義
- * - モデル1（左領域: ミル有無判定）: mill_classifier.tflite
- * - モデル2（中央領域: ドリッパー状態3クラス判定）: dripper_classifier.tflite
+ * パターンA（2モデル・機種識別構成）のクラス定義
+ * - モデル1（左領域: ミル機種識別 4クラス）: mill_classifier.tflite
+ * - モデル2（中央領域: ドリッパー機種識別 7クラス）: dripper_classifier.tflite
+ *
+ * 注意: 配列のインデックス順序は ml/labels.json・iOS Swift・Android Kotlin と厳密一致させること。
  */
-export type MillClassifierLabel = 'mill_present' | 'mill_absent';
+export const MILL_CLASSIFIER_LABELS = [
+  'comandante',
+  'timemore',
+  '1zpresso',
+  'none_or_other',
+] as const;
+
+export type MillClassifierLabel = (typeof MILL_CLASSIFIER_LABELS)[number];
+
+export const DRIPPER_CLASSIFIER_LABELS = [
+  'hario_v60',
+  'hario_switch',
+  'kalita_wave',
+  'timemore_b75',
+  'cafec_flower',
+  'april_plastic_brewer',
+  'none_or_other',
+] as const;
 
 export type DripperClassifierLabel =
-  | 'dripper_empty_or_none'
-  | 'dripper_paper_only'
-  | 'dripper_with_grounds';
+  (typeof DRIPPER_CLASSIFIER_LABELS)[number];
+
+export interface MillDisplayMeta {
+  readonly label: MillClassifierLabel;
+  readonly displayName: string | null;
+}
+
+export interface DripperDisplayMeta {
+  readonly label: DripperClassifierLabel;
+  readonly displayName: string | null;
+  readonly shape: string | null;
+}
+
+export const MILL_DISPLAY_MAP: Record<MillClassifierLabel, MillDisplayMeta> = {
+  comandante: { label: 'comandante', displayName: 'Comandante' },
+  timemore: { label: 'timemore', displayName: 'TIMEMORE' },
+  '1zpresso': { label: '1zpresso', displayName: '1Zpresso' },
+  none_or_other: { label: 'none_or_other', displayName: null },
+};
+
+export const DRIPPER_DISPLAY_MAP: Record<
+  DripperClassifierLabel,
+  DripperDisplayMeta
+> = {
+  hario_v60: {
+    label: 'hario_v60',
+    displayName: 'HARIO V60',
+    shape: '円錐',
+  },
+  hario_switch: {
+    label: 'hario_switch',
+    displayName: 'HARIO V60 Immersion Switch',
+    shape: '円錐（浸漬）',
+  },
+  kalita_wave: {
+    label: 'kalita_wave',
+    displayName: 'Kalita Wave',
+    shape: 'フラットボトム',
+  },
+  timemore_b75: {
+    label: 'timemore_b75',
+    displayName: 'TIMEMORE B75',
+    shape: 'フラットボトム',
+  },
+  cafec_flower: {
+    label: 'cafec_flower',
+    displayName: 'CAFEC フラワードリッパー',
+    shape: '円錐',
+  },
+  april_plastic_brewer: {
+    label: 'april_plastic_brewer',
+    displayName: 'April Plastic Brewer',
+    shape: 'フラットボトム',
+  },
+  none_or_other: {
+    label: 'none_or_other',
+    displayName: null,
+    shape: null,
+  },
+};
 
 export type EquipmentModelReadiness =
   | 'checking'
   | 'model-not-bundled'
+  | 'runtime-not-linked'
   | 'ready'
+  | 'inferred'
   | 'error';
+
+export const DEFAULT_EQUIPMENT_CONFIDENCE_THRESHOLD = 0.6 as const;
+
+export interface NativeEquipmentInferenceResponse {
+  status?: 'model-not-bundled' | 'runtime-not-linked' | 'inferred' | string;
+  millModelBundled?: boolean;
+  dripperModelBundled?: boolean;
+  runtimeLinked?: boolean;
+  millLabel?: string;
+  millConfidence?: number;
+  dripperLabel?: string;
+  dripperConfidence?: number;
+}
+
+export interface EquipmentInferenceAdapter {
+  getEquipmentModelStatus: () => Promise<{
+    millModelBundled?: boolean;
+    dripperModelBundled?: boolean;
+  }>;
+  classifyEquipmentInRegions: (
+    filePath: string,
+    leftRegion: NormalizedRect,
+    centerRegion: NormalizedRect,
+  ) => Promise<NativeEquipmentInferenceResponse>;
+}
 
 export interface EquipmentInferenceSnapshot {
   readiness: EquipmentModelReadiness;
@@ -31,6 +134,10 @@ export interface EquipmentInferenceSnapshot {
   millConfidence: number | null;
   dripperLabel: DripperClassifierLabel | null;
   dripperConfidence: number | null;
+  /** BrewSession.equipment へ自動反映するための表示名称（未判定・none_or_other 時は null） */
+  resolvedMillName: string | null;
+  resolvedDripperName: string | null;
+  resolvedDripperShape: string | null;
   diagnosticMessage: string;
 }
 
@@ -39,6 +146,11 @@ interface NativeEquipmentModelModule {
     millModelBundled?: boolean;
     dripperModelBundled?: boolean;
   }>;
+  classifyEquipmentInRegions?: (
+    filePath: string,
+    leftRegion: NormalizedRect,
+    centerRegion: NormalizedRect,
+  ) => Promise<NativeEquipmentInferenceResponse>;
 }
 
 function getNativeEquipmentModule(): NativeEquipmentModelModule | null {
@@ -51,13 +163,46 @@ function getNativeEquipmentModule(): NativeEquipmentModelModule | null {
   return (candidate as NativeEquipmentModelModule | null) ?? null;
 }
 
+export function createNativeEquipmentInferenceAdapter(): EquipmentInferenceAdapter {
+  return {
+    async getEquipmentModelStatus() {
+      const mod = getNativeEquipmentModule();
+      if (!mod || typeof mod.getEquipmentModelStatus !== 'function') {
+        return { millModelBundled: false, dripperModelBundled: false };
+      }
+      return mod.getEquipmentModelStatus();
+    },
+    async classifyEquipmentInRegions(filePath, leftRegion, centerRegion) {
+      const mod = getNativeEquipmentModule();
+      if (!mod || typeof mod.classifyEquipmentInRegions !== 'function') {
+        return {
+          status: 'model-not-bundled',
+          millModelBundled: false,
+          dripperModelBundled: false,
+          runtimeLinked: false,
+        };
+      }
+      return mod.classifyEquipmentInRegions(filePath, leftRegion, centerRegion);
+    },
+  };
+}
+
+let activeEquipmentAdapter: EquipmentInferenceAdapter =
+  createNativeEquipmentInferenceAdapter();
+
+export function setEquipmentInferenceAdapter(
+  adapter: EquipmentInferenceAdapter | null,
+): void {
+  activeEquipmentAdapter = adapter ?? createNativeEquipmentInferenceAdapter();
+}
+
 export function getLeftMillZoneRect(): NormalizedRect {
   const leftZone = PLACEMENT_GUIDE_ZONES.find(z => z.id === 'left-mill');
   return (
     leftZone?.normalizedRect ?? {
       x: 0.03,
       y: 0.14,
-      width: 0.27,
+      width: 0.28,
       height: 0.64,
     }
   );
@@ -67,10 +212,10 @@ export function getCenterDripperZoneRect(): NormalizedRect {
   const centerZone = PLACEMENT_GUIDE_ZONES.find(z => z.id === 'center-dripper');
   return (
     centerZone?.normalizedRect ?? {
-      x: 0.32,
-      y: 0.12,
-      width: 0.35,
-      height: 0.68,
+      x: 0.33,
+      y: 0.14,
+      width: 0.34,
+      height: 0.64,
     }
   );
 }
@@ -88,8 +233,11 @@ export function createInitialEquipmentSnapshot(): EquipmentInferenceSnapshot {
     millConfidence: null,
     dripperLabel: null,
     dripperConfidence: null,
+    resolvedMillName: null,
+    resolvedDripperName: null,
+    resolvedDripperShape: null,
     diagnosticMessage:
-      'TFLiteモデル待機中 (mill_classifier.tflite / dripper_classifier.tflite 未配置)',
+      'TFLiteモデル待機中 (mill_classifier.tflite[4クラス] / dripper_classifier.tflite[7クラス] 未配置)',
   };
 }
 
@@ -100,57 +248,72 @@ export function hasNativeEquipmentStatusBridge(): boolean {
   );
 }
 
+export function parseMillLabel(
+  raw: string | undefined,
+): MillClassifierLabel | null {
+  if (
+    raw &&
+    (MILL_CLASSIFIER_LABELS as readonly string[]).includes(raw)
+  ) {
+    return raw as MillClassifierLabel;
+  }
+  return null;
+}
+
+export function parseDripperLabel(
+  raw: string | undefined,
+): DripperClassifierLabel | null {
+  if (
+    raw &&
+    (DRIPPER_CLASSIFIER_LABELS as readonly string[]).includes(raw)
+  ) {
+    return raw as DripperClassifierLabel;
+  }
+  return null;
+}
+
+export function formatEquipmentDisplayNames(params: {
+  millLabel: MillClassifierLabel | null;
+  dripperLabel: DripperClassifierLabel | null;
+}): {
+  millName: string | null;
+  dripperName: string | null;
+  dripperShape: string | null;
+} {
+  const millMeta = params.millLabel ? MILL_DISPLAY_MAP[params.millLabel] : null;
+  const dripperMeta = params.dripperLabel
+    ? DRIPPER_DISPLAY_MAP[params.dripperLabel]
+    : null;
+
+  return {
+    millName: millMeta?.displayName ?? null,
+    dripperName: dripperMeta?.displayName ?? null,
+    dripperShape: dripperMeta?.shape ?? null,
+  };
+}
+
 /**
- * パターンAの2つのTFLiteモデルファイル（mill_classifier.tflite / dripper_classifier.tflite）が
- * アプリバンドル内に配置されているかを検査し、現在の推論パイプライン状態を返す。
- * AGENTS.md §1-8 に従い、モデル未配置時はダミーの推論成功を返さず `model-not-bundled` を明示する。
+ * パターンAの2つのTFLiteモデルファイルがアプリバンドル内に配置されているかを検査する。
  */
 export async function checkPatternAEquipmentModels(): Promise<EquipmentInferenceSnapshot> {
   const leftMillZone = getLeftMillZoneRect();
   const centerDripperZone = getCenterDripperZoneRect();
 
-  const nativeModule = getNativeEquipmentModule();
-  if (
-    !nativeModule ||
-    typeof nativeModule.getEquipmentModelStatus !== 'function'
-  ) {
-    return {
-      readiness: 'model-not-bundled',
-      millModelFile: 'mill_classifier.tflite',
-      dripperModelFile: 'dripper_classifier.tflite',
-      millModelBundled: false,
-      dripperModelBundled: false,
-      leftMillZone,
-      centerDripperZone,
-      millLabel: null,
-      millConfidence: null,
-      dripperLabel: null,
-      dripperConfidence: null,
-      diagnosticMessage:
-        'TFLiteモデル待機中 (mill_classifier.tflite / dripper_classifier.tflite 未配置)',
-    };
-  }
-
   try {
-    const status = await nativeModule.getEquipmentModelStatus();
+    const status = await activeEquipmentAdapter.getEquipmentModelStatus();
     const millBundled = Boolean(status?.millModelBundled);
     const dripperBundled = Boolean(status?.dripperModelBundled);
 
     if (millBundled && dripperBundled) {
       return {
+        ...createInitialEquipmentSnapshot(),
         readiness: 'ready',
-        millModelFile: 'mill_classifier.tflite',
-        dripperModelFile: 'dripper_classifier.tflite',
         millModelBundled: true,
         dripperModelBundled: true,
         leftMillZone,
         centerDripperZone,
-        millLabel: null,
-        millConfidence: null,
-        dripperLabel: null,
-        dripperConfidence: null,
         diagnosticMessage:
-          'パターンA 2モデル検出済み（左:ミル判定 / 中央:ドリッパー3状態）',
+          'TFLite 2モデル準備完了（ミル3機種 / ドリッパー6機種 識別対応）',
       };
     }
 
@@ -163,34 +326,133 @@ export async function checkPatternAEquipmentModels(): Promise<EquipmentInference
     }
 
     return {
+      ...createInitialEquipmentSnapshot(),
       readiness: 'model-not-bundled',
-      millModelFile: 'mill_classifier.tflite',
-      dripperModelFile: 'dripper_classifier.tflite',
       millModelBundled: millBundled,
       dripperModelBundled: dripperBundled,
       leftMillZone,
       centerDripperZone,
-      millLabel: null,
-      millConfidence: null,
-      dripperLabel: null,
-      dripperConfidence: null,
       diagnosticMessage: `TFLite学習モデル待機中（未配置: ${missing.join(', ')}）`,
     };
   } catch (err) {
     const msg =
       err instanceof Error ? err.message : 'TFLiteモデル状態確認エラー';
     return {
+      ...createInitialEquipmentSnapshot(),
       readiness: 'error',
-      millModelFile: 'mill_classifier.tflite',
-      dripperModelFile: 'dripper_classifier.tflite',
-      millModelBundled: false,
-      dripperModelBundled: false,
+      diagnosticMessage: msg,
+    };
+  }
+}
+
+/**
+ * 撮影済み静止画から左領域（ミル）・中央領域（ドリッパー）をクロップして
+ * ネイティブ TFLite 推論を実行する。
+ * 設計書 §04.3 に従い、信頼度がしきい値未満または none_or_other の結果は無理に分類せず未判定（null）とする。
+ */
+export async function runPatternAEquipmentInference(
+  filePath: string,
+  confidenceThreshold: number = DEFAULT_EQUIPMENT_CONFIDENCE_THRESHOLD,
+): Promise<EquipmentInferenceSnapshot> {
+  const leftMillZone = getLeftMillZoneRect();
+  const centerDripperZone = getCenterDripperZoneRect();
+
+  if (!filePath || filePath.trim() === '') {
+    return {
+      ...createInitialEquipmentSnapshot(),
+      readiness: 'error',
+      diagnosticMessage: 'TFLite推論対象の画像パスが無効です。',
+    };
+  }
+
+  try {
+    const res = await activeEquipmentAdapter.classifyEquipmentInRegions(
+      filePath,
       leftMillZone,
       centerDripperZone,
-      millLabel: null,
-      millConfidence: null,
-      dripperLabel: null,
-      dripperConfidence: null,
+    );
+
+    if (res.status === 'model-not-bundled') {
+      return {
+        ...createInitialEquipmentSnapshot(),
+        readiness: 'model-not-bundled',
+        millModelBundled: Boolean(res.millModelBundled),
+        dripperModelBundled: Boolean(res.dripperModelBundled),
+        diagnosticMessage:
+          'TFLiteモデル未配置 (mill_classifier.tflite / dripper_classifier.tflite をバンドルへ追加してください)',
+      };
+    }
+
+    if (res.status === 'runtime-not-linked') {
+      return {
+        ...createInitialEquipmentSnapshot(),
+        readiness: 'runtime-not-linked',
+        millModelBundled: Boolean(res.millModelBundled),
+        dripperModelBundled: Boolean(res.dripperModelBundled),
+        diagnosticMessage:
+          'TFLiteモデル検出済み・ネイティブランタイム未リンク（TensorFlowLiteSwift / tensorflow-lite をリンクしてください）',
+      };
+    }
+
+    const rawMillConf =
+      typeof res.millConfidence === 'number' ? res.millConfidence : null;
+    const rawDripperConf =
+      typeof res.dripperConfidence === 'number' ? res.dripperConfidence : null;
+
+    // 設計書 §04.3: 低信頼度は無理に分類せず未判定（null）として扱う
+    const acceptedMillLabel =
+      rawMillConf !== null && rawMillConf >= confidenceThreshold
+        ? parseMillLabel(res.millLabel)
+        : null;
+    const acceptedDripperLabel =
+      rawDripperConf !== null && rawDripperConf >= confidenceThreshold
+        ? parseDripperLabel(res.dripperLabel)
+        : null;
+
+    const { millName, dripperName, dripperShape } = formatEquipmentDisplayNames(
+      {
+        millLabel: acceptedMillLabel,
+        dripperLabel: acceptedDripperLabel,
+      },
+    );
+
+    const summaryParts: string[] = [];
+    if (millName && rawMillConf !== null) {
+      summaryParts.push(`ミル: ${millName} (${Math.round(rawMillConf * 100)}%)`);
+    } else {
+      summaryParts.push('ミル: 未判定');
+    }
+    if (dripperName && rawDripperConf !== null) {
+      summaryParts.push(
+        `ドリッパー: ${dripperName} (${Math.round(rawDripperConf * 100)}%)`,
+      );
+    } else {
+      summaryParts.push('ドリッパー: 未判定');
+    }
+
+    return {
+      readiness: 'inferred',
+      millModelFile: 'mill_classifier.tflite',
+      dripperModelFile: 'dripper_classifier.tflite',
+      millModelBundled: true,
+      dripperModelBundled: true,
+      leftMillZone,
+      centerDripperZone,
+      millLabel: acceptedMillLabel,
+      millConfidence: acceptedMillLabel ? rawMillConf : null,
+      dripperLabel: acceptedDripperLabel,
+      dripperConfidence: acceptedDripperLabel ? rawDripperConf : null,
+      resolvedMillName: millName,
+      resolvedDripperName: dripperName,
+      resolvedDripperShape: dripperShape,
+      diagnosticMessage: summaryParts.join(' / '),
+    };
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : 'TFLite器具推論に失敗しました。';
+    return {
+      ...createInitialEquipmentSnapshot(),
+      readiness: 'error',
       diagnosticMessage: msg,
     };
   }

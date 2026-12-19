@@ -189,4 +189,85 @@ describe('timemoreScaleProtocol & timemoreScaleService (TES017)', () => {
       buildTimemoreTareCommand().base64,
     );
   });
+
+  it('Bluetooth が PoweredOff の場合はスキャンを開始せず bluetooth-off 状態を返す', async () => {
+    const startScanSpy = jest.fn();
+    setTimemoreScaleBleAdapter({
+      isAvailable: () => true,
+      getBlePowerState: jest.fn().mockResolvedValue('PoweredOff'),
+      startScan: startScanSpy,
+      stopScan: jest.fn(),
+      connectAndHandshake: jest.fn().mockResolvedValue(undefined),
+      writeCommandBase64: jest.fn().mockResolvedValue(undefined),
+      disconnectDevice: jest.fn().mockResolvedValue(undefined),
+    });
+
+    const controller = new TimemoreScaleSessionController();
+    const states: string[] = [];
+    const ok = await controller.scanAndConnect({
+      onStateChange: state => states.push(state),
+      onPacketDecoded: jest.fn(),
+    });
+
+    expect(ok).toBe(false);
+    expect(states).toEqual(['bluetooth-off']);
+    expect(startScanSpy).not.toHaveBeenCalled();
+  });
+
+  it('予期せぬBLE切断時は指数バックオフで自動再接続し、手動disconnect時は再接続をキャンセルする', async () => {
+    jest.useFakeTimers();
+    const disconnectRef: { current: ((err: Error | null) => void) | null } = {
+      current: null,
+    };
+    const connectSpy = jest.fn(
+      async (
+        _id: string,
+        _hs: string,
+        _onNotify: (b64: string) => void,
+        onDisconnected: (err: Error | null) => void,
+      ) => {
+        disconnectRef.current = onDisconnected;
+      },
+    );
+
+    setTimemoreScaleBleAdapter({
+      isAvailable: () => true,
+      getBlePowerState: jest.fn().mockResolvedValue('PoweredOn'),
+      startScan: onFound => {
+        onFound({ id: 'tes017-reconn', name: 'Timemore TES017' });
+      },
+      stopScan: jest.fn(),
+      connectAndHandshake: connectSpy,
+      writeCommandBase64: jest.fn().mockResolvedValue(undefined),
+      disconnectDevice: jest.fn().mockResolvedValue(undefined),
+    });
+
+    const controller = new TimemoreScaleSessionController({
+      backoffDelaysMs: [100, 200],
+    });
+    const states: string[] = [];
+
+    const ok = await controller.scanAndConnect({
+      onStateChange: state => states.push(state),
+      onPacketDecoded: jest.fn(),
+    });
+    expect(ok).toBe(true);
+    expect(connectSpy).toHaveBeenCalledTimes(1);
+
+    // 予期せぬ切断を発生させる → reconnecting に遷移し 100ms 後に自動再接続
+    disconnectRef.current?.(new Error('Link lost'));
+    expect(states).toContain('reconnecting');
+
+    await jest.advanceTimersByTimeAsync(120);
+    expect(connectSpy).toHaveBeenCalledTimes(2);
+    expect(states[states.length - 1]).toBe('connected');
+
+    // 手動切断後は再接続タイマーが走らないこと
+    await controller.disconnect();
+    disconnectRef.current?.(null);
+    await jest.advanceTimersByTimeAsync(500);
+    expect(connectSpy).toHaveBeenCalledTimes(2);
+
+    jest.useRealTimers();
+  });
 });

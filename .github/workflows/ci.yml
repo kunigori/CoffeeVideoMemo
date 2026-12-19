@@ -1,0 +1,43 @@
+name: Quality Check CI (Free Tier Linux)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+# 連続push時に古いジョブを自動キャンセルし、GitHub Actions無料枠（Linux 2,000分/月）を節約する
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-lint-test:
+    name: TypeScript / ESLint / Jest (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 with npm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies and verify native patches
+        run: npm ci
+
+      - name: Validate coffee-master schemas & referential integrity
+        run: npm run validate:master
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Jest unit & screen integration tests
+        run: npm test -- --watchAll=false

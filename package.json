@@ -6,15 +6,21 @@
     "android": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",
+    "postinstall": "node scripts/apply-patches.js",
     "start": "react-native start",
-    "test": "jest"
+    "test": "jest",
+    "typecheck": "tsc --noEmit",
+    "validate:master": "node scripts/validate-coffee-master.js"
   },
   "dependencies": {
     "@react-native/new-app-screen": "0.88.0",
     "react": "19.3.0",
     "react-native": "0.88.0",
+    "react-native-ble-plx": "^3.5.1",
+    "react-native-maps": "^1.29.11",
     "react-native-nitro-modules": "^0.37.1",
     "react-native-safe-area-context": "^5.5.2",
+    "react-native-video": "^6.20.0",
     "react-native-vision-camera": "^4.5.3"
   },
   "devDependencies": {

@@ -1,4 +1,5 @@
 import {
+  aggregateMultiFrameOcrAndMatch,
   calculateStringSimilarity,
   matchCoffeeBeanFromOcr,
   normalizeOcrToken,
@@ -18,7 +19,7 @@ describe('domain / beanMatcher（OCRあいまい検索・2段階豆推論）', (
 
     expect(result.identifiedRoaster).toBe('GLITCH COFFEE & ROASTERS');
     expect(result.bestMatch).not.toBeNull();
-    expect(result.bestMatch?.bean.id).toBe('glitch-ethiopia-tamiru');
+    expect(result.bestMatch?.bean.id).toBe('coffee-glitch-ethiopia-tamiru');
     expect(result.bestMatch?.bean.displaySummary).toContain(
       'Glitch / エチオピア・タミル',
     );
@@ -29,7 +30,7 @@ describe('domain / beanMatcher（OCRあいまい検索・2段階豆推論）', (
     const result = matchCoffeeBeanFromOcr(['GLITGH', 'ETHIOPLA', 'TAMIRO']);
 
     expect(result.identifiedRoaster).toBe('GLITCH COFFEE & ROASTERS');
-    expect(result.bestMatch?.bean.id).toBe('glitch-ethiopia-tamiru');
+    expect(result.bestMatch?.bean.id).toBe('coffee-glitch-ethiopia-tamiru');
     expect(result.bestMatch?.confidence).toBeGreaterThanOrEqual(0.75);
   });
 
@@ -43,21 +44,39 @@ describe('domain / beanMatcher（OCRあいまい検索・2段階豆推論）', (
     ]);
 
     expect(result.identifiedRoaster).toBe('LEAVES COFFEE ROASTERS');
-    expect(result.bestMatch?.bean.id).toBe('leaves-colombia-el-paraiso');
+    expect(result.bestMatch?.bean.id).toBe('coffee-leaves-colombia-el-paraiso');
   });
 
   test('日本語表記（カタカナ）のOCRトークンでもロースターと豆を特定できる', () => {
     const result = matchCoffeeBeanFromOcr(['グリッチ', 'エチオピア', 'タミル']);
 
     expect(result.identifiedRoaster).toBe('GLITCH COFFEE & ROASTERS');
-    expect(result.bestMatch?.bean.id).toBe('glitch-ethiopia-tamiru');
+    expect(result.bestMatch?.bean.id).toBe('coffee-glitch-ethiopia-tamiru');
   });
 
   test('ロースター名が袋の折れ等で読めなかった場合でも、国名と農園名からフォールバック推論できる', () => {
     const result = matchCoffeeBeanFromOcr(['ETH10P1A', 'TAMIRU', 'TADESSE']);
 
     expect(result.identifiedRoaster).toBeNull();
-    expect(result.bestMatch?.bean.id).toBe('glitch-ethiopia-tamiru');
+    expect(result.bestMatch?.bean.id).toBe('coffee-glitch-ethiopia-tamiru');
+  });
+
+  test('coffees.json 未登録の組み合わせ（例: PHILOCOFFEA × Inmaculada）でも coffee-master/ から合成推論できる', () => {
+    const result = matchCoffeeBeanFromOcr([
+      'PHILOCOFFEA',
+      'COLOMBIA',
+      'INMACULADA',
+    ]);
+
+    expect(result.identifiedRoaster).toBe('PHILOCOFFEA');
+    expect(result.bestMatch).not.toBeNull();
+    expect(result.bestMatch?.bean.roasterId).toBe('roaster-philocoffea');
+    expect(result.bestMatch?.bean.roasterLocationId).toBe(
+      'location-philocoffea-201',
+    );
+    expect(result.bestMatch?.bean.farmId).toBe('origin-colombia-inmaculada');
+    expect(result.bestMatch?.bean.farmLocation?.country).toBe('Colombia');
+    expect(result.bestMatch?.bean.farmLocation?.precision).toBe('region');
   });
 
   test('無関係な文字列や空配列の場合は偽のマッチを返さず bestMatch: null とする', () => {
@@ -72,5 +91,22 @@ describe('domain / beanMatcher（OCRあいまい検索・2段階豆推論）', (
     expect(
       calculateStringSimilarity('TAMIRO', 'TAMIRU TADESSE'),
     ).toBeGreaterThan(0.8);
+  });
+
+  test('aggregateMultiFrameOcrAndMatch は3フレームから単発反射ノイズを除去して高精度に豆を特定する', () => {
+    const frames = [
+      ['GL1TCH', 'ETH10P1A', 'RANDOM_GLARE_99'],
+      ['GLITCH', 'TAMIRU', 'ETHIOPIA'],
+      ['GL1TCH', 'TAMIRU', 'NOISE_XYZ'],
+    ];
+
+    const res = aggregateMultiFrameOcrAndMatch(frames);
+    expect(res.frameCount).toBe(3);
+    expect(res.consensusTokens).toEqual(
+      expect.arrayContaining(['GLITCH', 'ETHIOPIA', 'TAMIRU']),
+    );
+    expect(res.bestMatch?.bean.id).toBe('coffee-glitch-ethiopia-tamiru');
+    expect(res.bestMatch?.confidence).toBeGreaterThan(0.85);
+    expect(res.needsManualConfirmation).toBe(false);
   });
 });

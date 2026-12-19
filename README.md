@@ -69,6 +69,13 @@ npx react-native run-ios
 - 実機向けの署名・Xcode設定・Android権限は、ローカルのプロジェクト設定と対象OSで確認してください。
 - 新しいネイティブ依存の追加後は、必要な `pod install`、Gradle同期、ネイティブ再ビルドを実施してください。
 
+## Google Maps（MAP画面）および動画再生（MEDIA画面）のネイティブ設定
+
+- **動画再生**: `react-native-video` v6（`^6.20.0`）を導入済み。iOSでは `pod install` 後に実機ビルドで利用可能です。
+- **Google Maps (`react-native-maps` `^1.29.11` / `PROVIDER_GOOGLE`)**:
+  - **iOS**: `ios/Podfile` に `pod 'react-native-maps/Google'` を追加済みです。`ios/CoffeeVideoMemo/Info.plist` の `GOOGLE_MAPS_API_KEY` へ Google Cloud Console で発行した **Maps SDK for iOS** のAPIキーを設定し、`cd ios && pod install && cd ..` 後にXcodeで再ビルドしてください（`AppDelegate.swift` が自動読み込みします）。
+  - **Android**: `android/gradle.properties`（またはローカルの `~/.gradle/gradle.properties`）へ `GOOGLE_MAPS_API_KEY=YOUR_KEY` を設定し、Gradle再ビルドしてください（`AndroidManifest.xml` の `com.google.android.geo.API_KEY` へ自動注入されます）。
+
 ## カメラ権限
 
 - Androidではカメラ権限をManifestおよびランタイムで管理します。音声録音機能を使用する場合はマイク権限も必要です。

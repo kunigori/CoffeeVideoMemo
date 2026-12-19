@@ -1,0 +1,4349 @@
+[
+  {
+    "id": "roaster-glitch",
+    "name": "GLITCH COFFEE & ROASTERS",
+    "nameJa": "グリッチコーヒー",
+    "aliases": [
+      "GLITCH",
+      "GLITCH COFFEE",
+      "グリッチ",
+      "グリッチコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://glitchcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://glitchcoffee.com/",
+      "https://shop.glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-leaves",
+    "name": "LEAVES COFFEE ROASTERS",
+    "nameJa": "リーブスコーヒーロースターズ",
+    "aliases": [
+      "LEAVES",
+      "LEAVES COFFEE",
+      "リーブス",
+      "リーブスコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://leavescoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://leavescoffee.jp/",
+      "https://store.leavescoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kurasu",
+    "name": "Kurasu Kyoto",
+    "nameJa": "クラス京都",
+    "aliases": [
+      "KURASU",
+      "KURASU KYOTO",
+      "クラス",
+      "クラス京都"
+    ],
+    "countryCode": "JP",
+    "website": "https://jp.kurasu.kyoto/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://jp.kurasu.kyoto/",
+      "https://kurasu.kyoto/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-weekenders",
+    "name": "WEEKENDERS COFFEE",
+    "nameJa": "ウィークエンダーズコーヒー",
+    "aliases": [
+      "WEEKENDERS",
+      "ウィークエンダーズ",
+      "ウィークエンダーズコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.weekenderscoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.weekenderscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-light-up",
+    "name": "LIGHT UP COFFEE",
+    "nameJa": "ライトアップコーヒー",
+    "aliases": [
+      "LIGHT UP",
+      "ライトアップ",
+      "ライトアップコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://lightupcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lightupcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-onibus",
+    "name": "ONIBUS COFFEE",
+    "nameJa": "オニバスコーヒー",
+    "aliases": [
+      "ONIBUS",
+      "オニバス",
+      "オニバスコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://onibuscoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://onibuscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-fuglen-tokyo",
+    "name": "FUGLEN COFFEE ROASTERS",
+    "nameJa": "フグレンコーヒーロースターズ",
+    "aliases": [
+      "FUGLEN",
+      "FUGLEN TOKYO",
+      "フグレン",
+      "フグレン東京"
+    ],
+    "countryCode": "JP",
+    "website": "https://fuglencoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://fuglencoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-maruyama",
+    "name": "MARUYAMA COFFEE",
+    "nameJa": "丸山珈琲",
+    "aliases": [
+      "MARUYAMA",
+      "丸山珈琲",
+      "マルヤマコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://shop.maruyamacoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shop.maruyamacoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-mel",
+    "name": "MEL COFFEE ROASTERS",
+    "nameJa": "メルコーヒーロースターズ",
+    "aliases": [
+      "MEL COFFEE",
+      "メルコーヒー",
+      "メルコーヒーロースターズ"
+    ],
+    "countryCode": "JP",
+    "website": "https://mel.coffee/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://mel.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-lilo",
+    "name": "LILO COFFEE ROASTERS",
+    "nameJa": "リロコーヒーロースターズ",
+    "aliases": [
+      "LILO",
+      "LILO COFFEE",
+      "リロコーヒー",
+      "リロ"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee.liloinveve.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee.liloinveve.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-county",
+    "name": "COFFEE COUNTY",
+    "nameJa": "コーヒーカウンティ",
+    "aliases": [
+      "COFFEE COUNTY",
+      "コーヒーカウンティ"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeecounty.cc/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeecounty.cc/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-trunk",
+    "name": "TRUNK COFFEE",
+    "nameJa": "トランクコーヒー",
+    "aliases": [
+      "TRUNK",
+      "トランク",
+      "トランクコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://international.trunkcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://international.trunkcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-philocoffea",
+    "name": "PHILOCOFFEA",
+    "nameJa": "フィロコフィア",
+    "aliases": [
+      "PHILOCOFFEA",
+      "フィロコフィア"
+    ],
+    "countryCode": "JP",
+    "website": "https://philocoffea.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://philocoffea.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-raw-sugar-roast",
+    "name": "Raw Sugar Roast",
+    "nameJa": "ローシュガーロースト",
+    "aliases": [
+      "RAW SUGAR ROAST",
+      "RSR",
+      "ローシュガーロースト"
+    ],
+    "countryCode": "JP",
+    "website": "https://rawsugarroast.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rawsugarroast.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-passage",
+    "name": "PASSAGE COFFEE",
+    "nameJa": "パッセージコーヒー",
+    "aliases": [
+      "PASSAGE",
+      "パッセージ",
+      "パッセージコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://passagecoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://passagecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-apollons-gold",
+    "name": "Apollon's Gold",
+    "nameJa": "アポロンズゴールド",
+    "aliases": [
+      "APOLLONS GOLD",
+      "APOLLON'S GOLD",
+      "アポロンズゴールド"
+    ],
+    "countryCode": "JP",
+    "website": "https://ja.apollons-gold.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://ja.apollons-gold.com/",
+      "https://shop.apollons-gold.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-acid-coffee",
+    "name": "Acid Coffee Tokyo",
+    "nameJa": "アシッドコーヒー",
+    "aliases": [
+      "ACID COFFEE",
+      "ACID COFFEE TOKYO",
+      "アシッドコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://acidcoffee.stores.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://acidcoffee.stores.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-ogawa-coffee",
+    "name": "OGAWA COFFEE LABORATORY",
+    "nameJa": "小川珈琲",
+    "aliases": [
+      "OGAWA COFFEE",
+      "小川珈琲",
+      "オガワコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://oc-shop.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://oc-shop.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-rec-coffee",
+    "name": "REC COFFEE",
+    "nameJa": "レックコーヒー",
+    "aliases": [
+      "REC",
+      "REC COFFEE",
+      "レックコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://rec-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rec-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-single-o-japan",
+    "name": "Single O Japan",
+    "nameJa": "シングルオージャパン",
+    "aliases": [
+      "SINGLE O",
+      "SINGLE O JAPAN",
+      "シングルオー"
+    ],
+    "countryCode": "JP",
+    "website": "https://singleo.com.au/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://singleo.com.au/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tim-wendelboe",
+    "name": "Tim Wendelboe",
+    "nameJa": "ティム・ウェンデルボー",
+    "aliases": [
+      "TIM WENDELBOE",
+      "WENDELBOE",
+      "ティムウェンデルボー"
+    ],
+    "countryCode": "NO",
+    "website": "https://timwendelboe.no/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://timwendelboe.no/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-la-cabra",
+    "name": "La Cabra",
+    "nameJa": "ラ・カブラ",
+    "aliases": [
+      "LA CABRA",
+      "LACABRA",
+      "ラカブラ"
+    ],
+    "countryCode": "DK",
+    "website": "https://lacabra.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lacabra.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-april-coffee",
+    "name": "April Coffee Roasters",
+    "nameJa": "エイプリルコーヒー",
+    "aliases": [
+      "APRIL",
+      "APRIL COFFEE",
+      "エイプリルコーヒー"
+    ],
+    "countryCode": "DK",
+    "website": "https://www.aprilcoffeeroasters.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.aprilcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-collective",
+    "name": "Coffee Collective",
+    "nameJa": "コーヒーコレクティブ",
+    "aliases": [
+      "COFFEE COLLECTIVE",
+      "THE COFFEE COLLECTIVE",
+      "コーヒーコレクティブ"
+    ],
+    "countryCode": "DK",
+    "website": "https://coffeecollective.dk/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeecollective.dk/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-dak",
+    "name": "Dak Coffee Roasters",
+    "nameJa": "ダックコーヒーロースターズ",
+    "aliases": [
+      "DAK",
+      "DAK COFFEE",
+      "ダック"
+    ],
+    "countryCode": "NL",
+    "website": "https://dakcoffeeroasters.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://dakcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-friedhats",
+    "name": "Friedhats Coffee Roasters",
+    "nameJa": "フライドハッツ",
+    "aliases": [
+      "FRIEDHATS",
+      "フライドハッツ"
+    ],
+    "countryCode": "NL",
+    "website": "https://friedhats.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://friedhats.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sey",
+    "name": "SEY Coffee",
+    "nameJa": "セイコーヒー",
+    "aliases": [
+      "SEY",
+      "SEY COFFEE",
+      "セイコーヒー"
+    ],
+    "countryCode": "US",
+    "website": "https://www.sey.coffee/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.sey.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-onyx",
+    "name": "Onyx Coffee Lab",
+    "nameJa": "オニキスコーヒーラボ",
+    "aliases": [
+      "ONYX",
+      "ONYX COFFEE",
+      "ONYX COFFEE LAB",
+      "オニキス"
+    ],
+    "countryCode": "US",
+    "website": "https://onyxcoffeelab.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://onyxcoffeelab.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-square-mile",
+    "name": "Square Mile Coffee Roasters",
+    "nameJa": "スクエアマイルコーヒー",
+    "aliases": [
+      "SQUARE MILE",
+      "スクエアマイル"
+    ],
+    "countryCode": "GB",
+    "website": "https://shop.squaremilecoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shop.squaremilecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-proud-mary",
+    "name": "Proud Mary Coffee",
+    "nameJa": "プラウドメアリー",
+    "aliases": [
+      "PROUD MARY",
+      "プラウドメアリー"
+    ],
+    "countryCode": "AU",
+    "website": "https://proudmarycoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://proudmarycoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-morihico",
+    "name": "MORIHICO.",
+    "nameJa": "森彦",
+    "aliases": [
+      "MORIHICO",
+      "森彦",
+      "モリヒコ"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.morihico.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.morihico.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-ritaru",
+    "name": "RITARU COFFEE",
+    "nameJa": "リタルコーヒー",
+    "aliases": [
+      "RITARU",
+      "RITARU COFFEE",
+      "リタルコーヒー",
+      "リタル珈琲"
+    ],
+    "countryCode": "JP",
+    "website": "https://ritaru.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://ritaru.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-baristart",
+    "name": "BARISTART COFFEE",
+    "nameJa": "バリスタートコーヒー",
+    "aliases": [
+      "BARISTART",
+      "BARISTART COFFEE",
+      "バリスタート"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.baristartcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.baristartcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-keyaki",
+    "name": "KEYAKI COFFEE",
+    "nameJa": "ケヤキコーヒー",
+    "aliases": [
+      "KEYAKI COFFEE",
+      "ケヤキコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://keyakicoffee.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://keyakicoffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-flat-white",
+    "name": "FLAT WHITE COFFEE FACTORY",
+    "nameJa": "フラットホワイトコーヒーファクトリー",
+    "aliases": [
+      "FLAT WHITE COFFEE FACTORY",
+      "フラットホワイト"
+    ],
+    "countryCode": "JP",
+    "website": "https://flatwhite.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://flatwhite.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-switch-coffee",
+    "name": "SWITCH COFFEE TOKYO",
+    "nameJa": "スイッチコーヒートーキョー",
+    "aliases": [
+      "SWITCH COFFEE",
+      "SWITCH COFFEE TOKYO",
+      "スイッチコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "http://switchcoffeetokyo.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://switchcoffeetokyo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-nozy",
+    "name": "NOZY COFFEE",
+    "nameJa": "ノジーコーヒー",
+    "aliases": [
+      "NOZY",
+      "NOZY COFFEE",
+      "THE ROASTERY BY NOZY COFFEE",
+      "ノジーコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://nozy-coffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://nozy-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-obscura",
+    "name": "OBSCURA COFFEE ROASTERS",
+    "nameJa": "オブスキュラコーヒーロースターズ",
+    "aliases": [
+      "OBSCURA",
+      "OBSCURA COFFEE",
+      "オブスキュラ"
+    ],
+    "countryCode": "JP",
+    "website": "https://obscura-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://obscura-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-woodberry",
+    "name": "WOODBERRY COFFEE",
+    "nameJa": "ウッドベリーコーヒー",
+    "aliases": [
+      "WOODBERRY",
+      "WOODBERRY COFFEE",
+      "ウッドベリー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.woodberrycoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.woodberrycoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sols",
+    "name": "SOL'S COFFEE",
+    "nameJa": "ソルズコーヒー",
+    "aliases": [
+      "SOLS COFFEE",
+      "SOL'S COFFEE",
+      "ソルズコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://solscoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://solscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-27-coffee",
+    "name": "27 COFFEE ROASTERS",
+    "nameJa": "27コーヒーロースターズ",
+    "aliases": [
+      "27 COFFEE",
+      "27 COFFEE ROASTERS",
+      "27コーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://27coffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://27coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sarutahiko",
+    "name": "SARUTAHIKO COFFEE",
+    "nameJa": "猿田彦珈琲",
+    "aliases": [
+      "SARUTAHIKO",
+      "SARUTAHIKO COFFEE",
+      "猿田彦珈琲",
+      "サルタヒコ"
+    ],
+    "countryCode": "JP",
+    "website": "https://sarutahiko.co/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sarutahiko.co/",
+      "https://sarutahiko.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-allpress-japan",
+    "name": "Allpress Espresso Japan",
+    "nameJa": "オールプレス・エスプレッソ",
+    "aliases": [
+      "ALLPRESS",
+      "ALLPRESS ESPRESSO",
+      "オールプレス"
+    ],
+    "countryCode": "JP",
+    "website": "https://allpressespresso.com/ja",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://allpressespresso.com/ja"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-blue-bottle-japan",
+    "name": "Blue Bottle Coffee Japan",
+    "nameJa": "ブルーボトルコーヒー",
+    "aliases": [
+      "BLUE BOTTLE",
+      "BLUE BOTTLE COFFEE",
+      "ブルーボトル",
+      "ブルーボトルコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://bluebottlecoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://bluebottlecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-verve-japan",
+    "name": "Verve Coffee Roasters Japan",
+    "nameJa": "ヴァーヴコーヒーロースターズ",
+    "aliases": [
+      "VERVE",
+      "VERVE COFFEE",
+      "ヴァーヴ",
+      "ヴァーヴコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://vervecoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://vervecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-koffee-mameya",
+    "name": "KOFFEE MAMEYA",
+    "nameJa": "コーヒーマメヤ",
+    "aliases": [
+      "KOFFEE MAMEYA",
+      "MAMEYA",
+      "コーヒーマメヤ"
+    ],
+    "countryCode": "JP",
+    "website": "https://koffee-mameya.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://koffee-mameya.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-bongen",
+    "name": "BONGEN COFFEE",
+    "nameJa": "ボンゲンコーヒー",
+    "aliases": [
+      "BONGEN",
+      "BONGEN COFFEE",
+      "ボンゲン",
+      "ボンゲンコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-wrights",
+    "name": "COFFEE WRIGHTS",
+    "nameJa": "コーヒーライツ",
+    "aliases": [
+      "COFFEE WRIGHTS",
+      "コーヒーライツ"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee-wrights.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-wrights.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-ethicus",
+    "name": "ETHICUS",
+    "nameJa": "エシカス",
+    "aliases": [
+      "ETHICUS",
+      "エシカス"
+    ],
+    "countryCode": "JP",
+    "website": "https://ethicus.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://ethicus.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-qol",
+    "name": "Q.O.L. COFFEE",
+    "nameJa": "キューオーエルコーヒー",
+    "aliases": [
+      "QOL COFFEE",
+      "Q.O.L. COFFEE"
+    ],
+    "countryCode": "JP",
+    "website": "https://qolcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://qolcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-golpie",
+    "name": "GOLPIE COFFEE",
+    "nameJa": "ゴルピーコーヒー",
+    "aliases": [
+      "GOLPIE",
+      "GOLPIE COFFEE",
+      "ゴルピーコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://golpiecoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://golpiecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-arabica-kyoto",
+    "name": "% ARABICA Kyoto",
+    "nameJa": "アラビカ京都",
+    "aliases": [
+      "ARABICA",
+      "% ARABICA",
+      "ARABICA KYOTO",
+      "アラビカ京都"
+    ],
+    "countryCode": "JP",
+    "website": "https://arabica.kyoto/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://arabica.kyoto/",
+      "https://arabica.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-takamura",
+    "name": "TAKAMURA COFFEE ROASTERS",
+    "nameJa": "タカムラコーヒーロースターズ",
+    "aliases": [
+      "TAKAMURA",
+      "TAKAMURA COFFEE",
+      "タカムラコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://takamura-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://takamura-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-taoca",
+    "name": "TAOCA COFFEE",
+    "nameJa": "タオカコーヒー",
+    "aliases": [
+      "TAOCA",
+      "TAOCA COFFEE",
+      "タオカコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://taocacoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://taocacoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-lima",
+    "name": "LIMA COFFEE ROASTERS",
+    "nameJa": "リマコーヒーロースターズ",
+    "aliases": [
+      "LIMA COFFEE",
+      "リマコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://limacoffee.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://limacoffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-and-coffee",
+    "name": "AND COFFEE ROASTERS",
+    "nameJa": "アンドコーヒーロースターズ",
+    "aliases": [
+      "AND COFFEE",
+      "AND COFFEE ROASTERS",
+      "アンドコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://andcoffee.base.shop/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://andcoffee.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-manu",
+    "name": "MANU COFFEE",
+    "nameJa": "マヌコーヒー",
+    "aliases": [
+      "MANU COFFEE",
+      "マヌコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.manucoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.manucoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-potohoto",
+    "name": "COFFEE potohoto",
+    "nameJa": "コーヒーポトホト",
+    "aliases": [
+      "POTOHOTO",
+      "COFFEE POTOHOTO",
+      "ポトホト"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.potohoto.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.potohoto.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-horiguchi",
+    "name": "HORIGUCHI COFFEE",
+    "nameJa": "堀口珈琲",
+    "aliases": [
+      "HORIGUCHI",
+      "堀口珈琲",
+      "堀口コーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.kohikobo.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.kohikobo.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-bach",
+    "name": "CAFÉ BACH",
+    "nameJa": "カフェ・バッハ",
+    "aliases": [
+      "CAFE BACH",
+      "BACH",
+      "カフェバッハ",
+      "バッハ"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.bach-kaffee.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.bach-kaffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-arise",
+    "name": "ARiSE COFFEE ROASTERS",
+    "nameJa": "アライズコーヒーロースターズ",
+    "aliases": [
+      "ARISE COFFEE",
+      "ARISE",
+      "アライズコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://arisecoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://arisecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-unlimited-coffee",
+    "name": "UNLIMITED COFFEE ROASTERS",
+    "nameJa": "アンリミテッドコーヒーロースターズ",
+    "aliases": [
+      "UNLIMITED COFFEE",
+      "UNLIMITED",
+      "アンリミテッドコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.unlimitedcoffeeroasters.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.unlimitedcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-valley",
+    "name": "COFFEE VALLEY",
+    "nameJa": "コーヒーバレー",
+    "aliases": [
+      "COFFEE VALLEY IKEBUKURO",
+      "コーヒーバレー"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeevalley.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeevalley.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-all-seasons",
+    "name": "4/4 SEASONS COFFEE",
+    "nameJa": "オールシーズンズコーヒー",
+    "aliases": [
+      "ALL SEASONS COFFEE",
+      "4/4 SEASONS",
+      "オールシーズンズ"
+    ],
+    "countryCode": "JP",
+    "website": "https://allseasonscoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://allseasonscoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-amameria",
+    "name": "AMAMERIA ESPRESSO",
+    "nameJa": "アマメリアエスプレッソ",
+    "aliases": [
+      "AMAMERIA",
+      "アマメリア"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.amameria.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.amameria.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-finetime",
+    "name": "FINETIME COFFEE ROASTERS",
+    "nameJa": "ファインタイムコーヒーロースターズ",
+    "aliases": [
+      "FINETIME COFFEE",
+      "FINETIME",
+      "ファインタイム"
+    ],
+    "countryCode": "JP",
+    "website": "http://finetimecoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://finetimecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-the-coffeeshop",
+    "name": "THE COFFEESHOP",
+    "nameJa": "ザ・コーヒーショップ",
+    "aliases": [
+      "THE COFFEESHOP ROAST WORKS",
+      "ザコーヒーショップ"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.thecoffeeshop.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.thecoffeeshop.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-supreme-japan",
+    "name": "Coffee Supreme Japan",
+    "nameJa": "コーヒーシュープリームジャパン",
+    "aliases": [
+      "COFFEE SUPREME",
+      "COFFEE SUPREME TOKYO",
+      "コーヒーシュープリーム"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeesupreme.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeesupreme.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-nog",
+    "name": "NOG COFFEE ROASTERS",
+    "nameJa": "ノグコーヒーロースターズ",
+    "aliases": [
+      "NOG COFFEE",
+      "NOG",
+      "ノグコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://nogcoffeeroasters.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://nogcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-rostro",
+    "name": "ROSTRO",
+    "nameJa": "ロストロ",
+    "aliases": [
+      "ROSTRO COFFEE",
+      "ロストロ"
+    ],
+    "countryCode": "JP",
+    "website": "https://rostro.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rostro.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffea-exlibris",
+    "name": "COFFEA EXLIBRIS",
+    "nameJa": "コフィアエクスリブリス",
+    "aliases": [
+      "EXLIBRIS",
+      "コフィアエクスリブリス"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeaexlibris.shop-pro.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeaexlibris.shop-pro.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-lonich",
+    "name": "LONICH,",
+    "nameJa": "ロニッチ",
+    "aliases": [
+      "LONICH",
+      "LONICH COFFEE",
+      "ロニッチ"
+    ],
+    "countryCode": "JP",
+    "website": "https://lonich.base.shop/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lonich.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-life-size-cribe",
+    "name": "Life Size Cribe",
+    "nameJa": "ライフサイズクライブ",
+    "aliases": [
+      "LIFE SIZE CRIBE",
+      "ライフサイズクライブ"
+    ],
+    "countryCode": "JP",
+    "website": "https://lifesizecribe.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lifesizecribe.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sr-coffee",
+    "name": "SR COFFEE ROASTER",
+    "nameJa": "ストックホルムロースト",
+    "aliases": [
+      "STOCKHOLM ROAST",
+      "STOCKHOLM ROAST TOKYO",
+      "SR COFFEE"
+    ],
+    "countryCode": "JP",
+    "website": "https://stockholmroast.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://stockholmroast.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-bear-pond",
+    "name": "BEAR POND ESPRESSO",
+    "nameJa": "ベアポンドエスプレッソ",
+    "aliases": [
+      "BEAR POND",
+      "ベアポンド"
+    ],
+    "countryCode": "JP",
+    "website": "https://bearpondespresso.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://bearpondespresso.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-little-nap",
+    "name": "Little Nap COFFEE STAND",
+    "nameJa": "リトルナップコーヒースタンド",
+    "aliases": [
+      "LITTLE NAP",
+      "LITTLE NAP COFFEE ROASTERS",
+      "リトルナップ"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.littlenap.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.littlenap.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-paul-bassett",
+    "name": "Paul Bassett",
+    "nameJa": "ポールバセット",
+    "aliases": [
+      "PAUL BASSETT",
+      "ポールバセット"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.paulbassett.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.paulbassett.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-de-lambre",
+    "name": "CAFÉ DE L'AMBRE",
+    "nameJa": "カフェ・ド・ランブル",
+    "aliases": [
+      "CAFE DE L'AMBRE",
+      "LAMBRE",
+      "カフェドランブル",
+      "ランブル"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafedelambre.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafedelambre.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-hagan-organic",
+    "name": "HAGAN ORGANIC COFFEE",
+    "nameJa": "ヘイガンオーガニックコーヒー",
+    "aliases": [
+      "HAGAN ORGANIC",
+      "HAGAN",
+      "ヘイガンオーガニック"
+    ],
+    "countryCode": "JP",
+    "website": "https://haganorganiccoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://haganorganiccoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-brewman-tokyo",
+    "name": "Brewman Tokyo",
+    "nameJa": "ブルーマントーキョー",
+    "aliases": [
+      "BREWMAN",
+      "BREWMAN TOKYO",
+      "ブルーマントーキョー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.brewmantokyo.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.brewmantokyo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-bsquared",
+    "name": "B² (B-Squared)",
+    "nameJa": "ビースクエアード",
+    "aliases": [
+      "B2",
+      "B-SQUARED",
+      "BSQUARED",
+      "ビースクエアード"
+    ],
+    "countryCode": "JP",
+    "website": "https://bsquared.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://bsquared.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-yanaka-coffee",
+    "name": "Yanaka Coffee",
+    "nameJa": "やなか珈琲店",
+    "aliases": [
+      "YANAKA COFFEE",
+      "やなか珈琲",
+      "やなか珈琲店"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.yanaka-coffeeten.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.yanaka-coffeeten.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-elementary-school",
+    "name": "COFFEE ELEMENTARY SCHOOL",
+    "nameJa": "私立珈琲小学校",
+    "aliases": [
+      "私立珈琲小学校",
+      "珈琲小学校"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeeelementaryschool.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeeelementaryschool.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-ignis",
+    "name": "IGNIS",
+    "nameJa": "イグニス",
+    "aliases": [
+      "IGNIS COFFEE",
+      "イグニス",
+      "イグニス千駄木"
+    ],
+    "countryCode": "JP",
+    "website": "https://igniscoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://igniscoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-pnb-coffee",
+    "name": "PNB Coffee",
+    "nameJa": "ピーエヌビーコーヒー",
+    "aliases": [
+      "PNB",
+      "PNB COFFEE"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.pnbcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.pnbcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kitasando-coffee",
+    "name": "KITASANDO COFFEE",
+    "nameJa": "キタサンドウコーヒー",
+    "aliases": [
+      "KITASANDO",
+      "キタサンドウコーヒー",
+      "北参道コーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://kitasandocoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://kitasandocoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tailored-cafe",
+    "name": "TAILORED CAFE",
+    "nameJa": "テイラードカフェ",
+    "aliases": [
+      "TAILORED CAFE",
+      "テイラードカフェ"
+    ],
+    "countryCode": "JP",
+    "website": "https://tailoredcafe.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tailoredcafe.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-chouette",
+    "name": "chouette torréfacteur laboratoire",
+    "nameJa": "シュエット トレファクチュール ラボラトワール",
+    "aliases": [
+      "CHOUETTE",
+      "CHOUETTE TORREFACTEUR",
+      "シュエット"
+    ],
+    "countryCode": "JP",
+    "website": "https://torrefacteur-lab.tokyo/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://torrefacteur-lab.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sidewalk-coffee",
+    "name": "SIDEWALK COFFEE ROASTERS",
+    "nameJa": "サイドウォークコーヒーロースターズ",
+    "aliases": [
+      "SIDEWALK COFFEE",
+      "SIDEWALK",
+      "サイドウォークコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://sidewalk.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sidewalk.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-roastery-meguro",
+    "name": "COFFEE ROASTERY MEGURO",
+    "nameJa": "コーヒーロースタリーメグロ",
+    "aliases": [
+      "ROASTERY MEGURO",
+      "コーヒーロースタリーメグロ"
+    ],
+    "countryCode": "JP",
+    "website": "https://roasterymeguro.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://roasterymeguro.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-postcoffee",
+    "name": "PostCoffee",
+    "nameJa": "ポストコーヒー",
+    "aliases": [
+      "POSTCOFFEE",
+      "POST COFFEE",
+      "ポストコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://postcoffee.co/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://postcoffee.co/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-roar-coffee",
+    "name": "ROAR COFFEE HOUSE & ROASTERY",
+    "nameJa": "ロアーコーヒーハウス＆ロースタリー",
+    "aliases": [
+      "ROAR COFFEE",
+      "ロアーコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://roar-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://roar-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-aaliya-coffee",
+    "name": "AALIYA COFFEE ROASTERS",
+    "nameJa": "アアリヤコーヒーロースターズ",
+    "aliases": [
+      "AALIYA",
+      "AALIYA COFFEE",
+      "アアリヤ"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-amp",
+    "name": "COFFEE AMP",
+    "nameJa": "コーヒーアンプ",
+    "aliases": [
+      "COFFEE AMP KOENJI",
+      "コーヒーアンプ"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.coffee-amp.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.coffee-amp.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-muto-coffee",
+    "name": "MUTO coffee roastery",
+    "nameJa": "ムトウコーヒーロースタリー",
+    "aliases": [
+      "MUTO COFFEE",
+      "ムトウコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://muto-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://muto-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-67-baisenjo",
+    "name": "67焙煎所",
+    "nameJa": "写真とコーヒー 67焙煎所",
+    "aliases": [
+      "67 COFFEE",
+      "67ROASTERY",
+      "ロクナナ焙煎所"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee67.tokyo/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee67.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-suikosha",
+    "name": "自家焙煎珈琲水工社",
+    "nameJa": "自家焙煎珈琲水工社",
+    "aliases": [
+      "SUIKOSHA",
+      "COFFEE SUIKOSHA",
+      "水工社"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeesuikosha.tokyo/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeesuikosha.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-roasting-cafe-ikegami",
+    "name": "珈琲豆焙煎工房 ROASTING CAFE",
+    "nameJa": "珈琲豆焙煎工房 ロースティングカフェ",
+    "aliases": [
+      "ROASTING CAFE",
+      "ロースティングカフェ池上"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.roastingcafe.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.roastingcafe.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-roast-natural",
+    "name": "Coffee roast Natural",
+    "nameJa": "コーヒーロースト ナチュラル",
+    "aliases": [
+      "COFFEE ROAST NATURAL",
+      "コーヒーローストナチュラル"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee-r-n.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-r-n.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-hara-coffee",
+    "name": "HARA COFFEE ROASTERY",
+    "nameJa": "ハラコーヒーロースタリー",
+    "aliases": [
+      "HARA COFFEE",
+      "ハラコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee-hara.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-hara.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sakurapierce",
+    "name": "王子珈琲焙煎所 サクラピアス",
+    "nameJa": "王子珈琲焙煎所 サクラピアス",
+    "aliases": [
+      "SAKURAPIERCE",
+      "サクラピアス",
+      "王子珈琲焙煎所"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.sakurapierce.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.sakurapierce.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-blackhole-coffee",
+    "name": "Blackhole Coffee Roaster",
+    "nameJa": "ブラックホールコーヒーロースター",
+    "aliases": [
+      "BLACKHOLE COFFEE",
+      "ブラックホールコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://blackholecoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://blackholecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-lush-coffee",
+    "name": "LUSH-COFFEE Roaster & Laboratory",
+    "nameJa": "ラッシュコーヒー ロースター＆ラボラトリー",
+    "aliases": [
+      "LUSH COFFEE",
+      "LUSH-COFFEE",
+      "ラッシュコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-roots",
+    "name": "COFFEE ROOTS",
+    "nameJa": "コーヒールーツ",
+    "aliases": [
+      "COFFEE ROOTS",
+      "コーヒールーツ"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeeroots.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeeroots.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tama-coffee-roaster",
+    "name": "TamaCoffeeRoaster",
+    "nameJa": "タマコーヒーロースター",
+    "aliases": [
+      "TAMA COFFEE ROASTER",
+      "タマコーヒーロースター"
+    ],
+    "countryCode": "JP",
+    "website": "https://tamacoffeeroaster.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tamacoffeeroaster.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-yazawa-coffee",
+    "name": "YAZAWA COFFEE ROASTERS",
+    "nameJa": "ヤザワコーヒーロースターズ",
+    "aliases": [
+      "YAZAWA COFFEE",
+      "ヤザワコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://yazawacoffee.exblog.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yazawacoffee.exblog.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-the-word-coffee",
+    "name": "THE WORD COFFEE ROASTERS",
+    "nameJa": "ザワードコーヒーロースターズ",
+    "aliases": [
+      "THE WORD COFFEE",
+      "ザワードコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://thewordcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://thewordcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kamome-roastery-tokyo",
+    "name": "カモメロースタリ東京",
+    "nameJa": "カモメロースタリ東京",
+    "aliases": [
+      "KAMOME ROASTERY TOKYO",
+      "カモメロースタリ"
+    ],
+    "countryCode": "JP",
+    "website": "https://kamome-tokyo.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://kamome-tokyo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-micro-coffee-roasters",
+    "name": "micro coffee roasters",
+    "nameJa": "マイクロコーヒーロースターズ",
+    "aliases": [
+      "MICRO COFFEE ROASTERS",
+      "マイクロコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://micro-coffee-roasters.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://micro-coffee-roasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-srm-edogawa",
+    "name": "珈琲焙煎作業所SRM江戸川",
+    "nameJa": "珈琲焙煎作業所SRM江戸川",
+    "aliases": [
+      "SRM EDOGAWA",
+      "SRM江戸川"
+    ],
+    "countryCode": "JP",
+    "website": "https://srm-tokyo-coffee.shop/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://srm-tokyo-coffee.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-amenokina-coffee",
+    "name": "雨の木なコーヒー",
+    "nameJa": "雨の木なコーヒー",
+    "aliases": [
+      "AMENOKINA COFFEE",
+      "雨の木なコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://amenokina.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://amenokina.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-go-cafe",
+    "name": "go café and coffee roastery",
+    "nameJa": "ゴーカフェ アンド コーヒーロースタリー",
+    "aliases": [
+      "GO CAFE",
+      "GO CAFE AND COFFEE ROASTERY",
+      "ゴーカフェ"
+    ],
+    "countryCode": "JP",
+    "website": "https://go-cafe.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://go-cafe.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-baisensya",
+    "name": "手網焙煎 珈琲焙煎舎",
+    "nameJa": "手網焙煎 珈琲焙煎舎",
+    "aliases": [
+      "COFFEE BAISENSYA",
+      "珈琲焙煎舎"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee-baisensya.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-baisensya.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-nanpou-yuubinki",
+    "name": "自家焙煎珈琲工房 南方郵便機",
+    "nameJa": "自家焙煎珈琲工房 南方郵便機",
+    "aliases": [
+      "NANPOU YUUBINKI",
+      "南方郵便機"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.nanpouyuubinki.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.nanpouyuubinki.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-nisshin-coffee-beans",
+    "name": "自家焙煎珈琲 日伸珈琲beans",
+    "nameJa": "自家焙煎珈琲 日伸珈琲beans",
+    "aliases": [
+      "NISSHIN COFFEE BEANS",
+      "日伸珈琲"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.nisshin-coffeebeans.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.nisshin-coffeebeans.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tokyo-coffee",
+    "name": "TOKYO COFFEE",
+    "nameJa": "東京コーヒー",
+    "aliases": [
+      "TOKYO COFFEE",
+      "東京コーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.tokyocoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.tokyocoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-porters-coffee",
+    "name": "PORTERS COFFEE",
+    "nameJa": "ポーターズコーヒー",
+    "aliases": [
+      "PORTERS",
+      "PORTERS COFFEE",
+      "ポーターズコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://porterscoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://porterscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-bun",
+    "name": "珈琲ぶん ROAST FACTORY",
+    "nameJa": "珈琲ぶん ローストファクトリー",
+    "aliases": [
+      "COFFEE BUN",
+      "珈琲ぶん"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeebun.thebase.in/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeebun.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-lamp-coffee",
+    "name": "LAMP COFFEE",
+    "nameJa": "ランプコーヒー",
+    "aliases": [
+      "LAMP COFFEE",
+      "ランプコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": "https://www.instagram.com/lamp_coffee/",
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.instagram.com/lamp_coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-khazana-coffee",
+    "name": "Khazana Coffee",
+    "nameJa": "カザーナコーヒー",
+    "aliases": [
+      "KHAZANA COFFEE",
+      "KHAZANA",
+      "カザーナコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.khazanacoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.khazanacoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-velvet-coffee",
+    "name": "Velvet Coffee",
+    "nameJa": "ベルベットコーヒー",
+    "aliases": [
+      "VELVET COFFEE",
+      "ベルベットコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://velvet-coffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://velvet-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-rosse",
+    "name": "珈琲舎 ロッセ",
+    "nameJa": "珈琲舎 ロッセ",
+    "aliases": [
+      "COFFEE ROSSE",
+      "珈琲舎ロッセ",
+      "ロッセ"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.coffee-rosse.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.coffee-rosse.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-hills-cabo",
+    "name": "町田焙煎珈琲 ヒルズ珈房",
+    "nameJa": "町田焙煎珈琲 ヒルズ珈房",
+    "aliases": [
+      "HILLS CABO",
+      "ヒルズ珈房"
+    ],
+    "countryCode": "JP",
+    "website": "https://shop.hillscabo.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shop.hillscabo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-page-coffee",
+    "name": "PAGE COFFEE ROASTERY",
+    "nameJa": "ペイジ コーヒーロースタリー",
+    "aliases": [
+      "PAGE COFFEE",
+      "ペイジコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.page-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.page-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-saza-coffee",
+    "name": "SAZA COFFEE",
+    "nameJa": "サザコーヒー",
+    "aliases": [
+      "SAZA",
+      "SAZA COFFEE",
+      "サザコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://saza.coffee/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://saza.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-mamenakano",
+    "name": "豆NAKANO",
+    "nameJa": "マメナカノ",
+    "aliases": [
+      "MAMENAKANO",
+      "豆NAKANO",
+      "マメナカノ"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.mamenakano.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.mamenakano.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-eureka-coffee",
+    "name": "EUREKA COFFEE ROASTERS",
+    "nameJa": "エウレカコーヒーロースターズ",
+    "aliases": [
+      "EUREKA COFFEE",
+      "EUREKA",
+      "エウレカコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": "https://www.instagram.com/eurekacoffeeroasters/",
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.instagram.com/eurekacoffeeroasters/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-rin",
+    "name": "COFFEE RIN",
+    "nameJa": "コーヒーリン",
+    "aliases": [
+      "COFFEE RIN",
+      "コーヒーリン"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee-rin.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-rin.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cote-cafe-tomio",
+    "name": "Cote Cafe COFFEE & ROASTERY",
+    "nameJa": "コテカフェ コーヒー＆ロースタリー",
+    "aliases": [
+      "COTE CAFE",
+      "TOMIO COFFEE",
+      "トミオコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://tomiovillage.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tomiovillage.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-beans-asumigaoka",
+    "name": "珈琲工房Beans",
+    "nameJa": "珈琲工房Beans",
+    "aliases": [
+      "BEANS ASUMIGAOKA",
+      "珈琲工房Beans",
+      "ビーンズ工房"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-sprout-coffee",
+    "name": "SPROUT COFFEE STAND",
+    "nameJa": "スプラウトコーヒースタンド",
+    "aliases": [
+      "SPROUT COFFEE",
+      "スプラウトコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://sprout2018.thebase.in/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sprout2018.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-256nicom",
+    "name": "256nicom",
+    "nameJa": "ニコム",
+    "aliases": [
+      "256NICOM",
+      "NICOM",
+      "ニコム"
+    ],
+    "countryCode": "JP",
+    "website": "https://256nicom.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://256nicom.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-brown-sound",
+    "name": "BROWN SOUND COFFEE",
+    "nameJa": "ブラウンサウンドコーヒー",
+    "aliases": [
+      "BROWN SOUND",
+      "ブラウンサウンドコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "http://brownsoundcoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://brownsoundcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tones-coffee",
+    "name": "TONÉS COFFEE ROASTERS",
+    "nameJa": "トーンズコーヒーロースターズ",
+    "aliases": [
+      "TONES COFFEE",
+      "TONES COFFEE ROASTERS",
+      "トーンズコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://tonescoffee.base.shop/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tonescoffee.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-ease-coffee",
+    "name": "ease coffee",
+    "nameJa": "イーズコーヒー",
+    "aliases": [
+      "EASE COFFEE",
+      "イーズコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://easecoffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://easecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-mameichi-coffee",
+    "name": "珈琲工房 豆壱",
+    "nameJa": "珈琲工房 豆壱",
+    "aliases": [
+      "MAMEICHI COFFEE",
+      "豆壱"
+    ],
+    "countryCode": "JP",
+    "website": "https://mameichi-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://mameichi-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-slow-coffee",
+    "name": "SlowCoffee",
+    "nameJa": "スローコーヒー",
+    "aliases": [
+      "SLOW COFFEE",
+      "SLOWCOFFEE",
+      "スローコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://slow-coffee.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://slow-coffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-your-coffee",
+    "name": "Your Coffee",
+    "nameJa": "ユアコーヒー",
+    "aliases": [
+      "YOUR COFFEE",
+      "ユアコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://yourcoffee.co.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yourcoffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-aso-coffee",
+    "name": "麻生珈琲店",
+    "nameJa": "麻生珈琲店",
+    "aliases": [
+      "ASO COFFEE",
+      "麻生珈琲店"
+    ],
+    "countryCode": "JP",
+    "website": "https://asocoffee.raku-uru.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://asocoffee.raku-uru.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-my-roast",
+    "name": "自家焙煎 MY ROAST",
+    "nameJa": "自家焙煎 マイロースト",
+    "aliases": [
+      "MY ROAST",
+      "マイロースト"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafemy.net/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafemy.net/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-yamanekoya",
+    "name": "山猫屋珈琲店",
+    "nameJa": "山猫屋珈琲店",
+    "aliases": [
+      "YAMANEKOYA COFFEE",
+      "山猫屋珈琲店",
+      "山猫屋"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.yamanekoya-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.yamanekoya-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-scrop",
+    "name": "Scrop COFFEE ROASTERS",
+    "nameJa": "スクロップコーヒーロースターズ",
+    "aliases": [
+      "SCROP",
+      "SCROP COFFEE",
+      "スクロップ"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.scrop-coffee-roasters.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.scrop-coffee-roasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-roast-urayasu",
+    "name": "豆工房 コーヒーロースト浦安",
+    "nameJa": "豆工房 コーヒーロースト浦安",
+    "aliases": [
+      "COFFEE ROAST URAYASU",
+      "コーヒーロースト浦安"
+    ],
+    "countryCode": "JP",
+    "website": "https://cr-urayasu.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cr-urayasu.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-coruja",
+    "name": "自家焙煎珈琲 Cafeふくろう",
+    "nameJa": "自家焙煎珈琲 カフェふくろう",
+    "aliases": [
+      "CAFE CORUJA",
+      "CAFEふくろう",
+      "カフェふくろう"
+    ],
+    "countryCode": "JP",
+    "website": "http://cafe-coruja.net/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://cafe-coruja.net/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-suzuki-masami",
+    "name": "焙煎職人 鈴木正美の店",
+    "nameJa": "焙煎職人 鈴木正美の店",
+    "aliases": [
+      "SUZUKI MASAMI",
+      "鈴木正美の店"
+    ],
+    "countryCode": "JP",
+    "website": "https://suzukimasami.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://suzukimasami.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-ide-cafe",
+    "name": "IDE CAFE",
+    "nameJa": "イデカフェ",
+    "aliases": [
+      "IDE CAFE",
+      "イデカフェ"
+    ],
+    "countryCode": "JP",
+    "website": "https://idecafe.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://idecafe.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tabei-coffee",
+    "name": "TABEI COFFEE",
+    "nameJa": "たべいコーヒー",
+    "aliases": [
+      "TABEI COFFEE",
+      "たべいコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://tabei-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tabei-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-ein",
+    "name": "Cafe EIN",
+    "nameJa": "カフェアイン",
+    "aliases": [
+      "CAFE EIN",
+      "カフェアイン"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafe-ein.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafe-ein.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-wagen",
+    "name": "珈琲工房 わげん",
+    "nameJa": "珈琲工房 わげん",
+    "aliases": [
+      "COFFEE WAGEN",
+      "珈琲工房わげん",
+      "わげん"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.coffee-wagen.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.coffee-wagen.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kodachi-inzai",
+    "name": "自家焙煎珈琲 木だち",
+    "nameJa": "自家焙煎珈琲 木だち",
+    "aliases": [
+      "KODACHI COFFEE",
+      "木だち"
+    ],
+    "countryCode": "JP",
+    "website": "https://kodachi.c.ooco.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://kodachi.c.ooco.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-pam",
+    "name": "我が家のコーヒー屋さん パム",
+    "nameJa": "我が家のコーヒー屋さん パム",
+    "aliases": [
+      "CAFE PAM",
+      "パム"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafepam.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafepam.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-niwaniwani",
+    "name": "NIWANIWANI COFFEE BEANS",
+    "nameJa": "ニワニワニコーヒービーンズ",
+    "aliases": [
+      "NIWANIWANI",
+      "ニワニワニ"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-houei-coffee",
+    "name": "HOUEI COFFEE",
+    "nameJa": "ホウエイコーヒー",
+    "aliases": [
+      "HOUEI",
+      "HOUEI COFFEE",
+      "ホウエイコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://houeicoffee.thebase.in/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://houeicoffee.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-routemap",
+    "name": "ROUTEMAP COFFEE ROASTERS",
+    "nameJa": "ルートマップコーヒーロースターズ",
+    "aliases": [
+      "ROUTEMAP COFFEE",
+      "ROUTEMAP",
+      "ルートマップ"
+    ],
+    "countryCode": "JP",
+    "website": "https://routemapcoffee.thebase.in/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://routemapcoffee.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-mamesha",
+    "name": "珈琲豆舎",
+    "nameJa": "珈琲豆舎",
+    "aliases": [
+      "MAMESHA",
+      "珈琲豆舎"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.mamesha.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.mamesha.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-tamazawa",
+    "name": "珈琲玉澤",
+    "nameJa": "珈琲玉澤",
+    "aliases": [
+      "COFFEE TAMAZAWA",
+      "珈琲玉澤",
+      "玉澤"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffee-tamazawa.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-tamazawa.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-yohaku-coffee",
+    "name": "自家焙煎コーヒー豆 余白",
+    "nameJa": "自家焙煎コーヒー豆 余白",
+    "aliases": [
+      "YOHAKU COFFEE",
+      "余白"
+    ],
+    "countryCode": "JP",
+    "website": "https://yohaku-coffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yohaku-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-typica-choshi",
+    "name": "TYPICA",
+    "nameJa": "ティピカ",
+    "aliases": [
+      "TYPICA CHOSHI",
+      "ティピカ銚子"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.typica2018.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.typica2018.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-deco-coffee",
+    "name": "自家焙煎珈琲 DECO",
+    "nameJa": "自家焙煎珈琲 デコ",
+    "aliases": [
+      "DECO COFFEE",
+      "珈琲DECO"
+    ],
+    "countryCode": "JP",
+    "website": "https://decocoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://decocoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-peace-coffee",
+    "name": "PEACE COFFEE ROASTERS",
+    "nameJa": "ピースコーヒーロースターズ",
+    "aliases": [
+      "PEACE COFFEE",
+      "ピースコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://peace-coffee.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://peace-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kusa-kissa",
+    "name": "KUSA.喫茶",
+    "nameJa": "クサキッサ",
+    "aliases": [
+      "KUSA KISSA",
+      "KUSA.喫茶",
+      "クサキッサ"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.kusacafe.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.kusacafe.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tonegawa-coffee",
+    "name": "TONEGAWA COFFEE",
+    "nameJa": "トネガワコーヒー",
+    "aliases": [
+      "TONEGAWA COFFEE",
+      "トネガワコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.beans-shop.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.beans-shop.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-shiigi",
+    "name": "椎木焙煎工房",
+    "nameJa": "椎木焙煎工房",
+    "aliases": [
+      "SHIIGI ROASTERY",
+      "椎木焙煎工房"
+    ],
+    "countryCode": "JP",
+    "website": "https://shiigi-bk.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shiigi-bk.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-spaice-coffee",
+    "name": "SPAiCE COFFEE HOUSE",
+    "nameJa": "スパイスコーヒーハウス",
+    "aliases": [
+      "SPAICE COFFEE",
+      "スパイスコーヒーハウス"
+    ],
+    "countryCode": "JP",
+    "website": "https://spaicecoffee.base.shop/",
+    "instagram": "https://www.instagram.com/spaice_coffee_house/",
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://spaicecoffee.base.shop/",
+      "https://www.instagram.com/spaice_coffee_house/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-hoshinofuru-coffee",
+    "name": "星の降る珈琲屋",
+    "nameJa": "星の降る珈琲屋",
+    "aliases": [
+      "HOSHINOFURU COFFEE",
+      "星の降る珈琲屋"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kamogawa-coffee",
+    "name": "カモガワ珈琲",
+    "nameJa": "カモガワ珈琲",
+    "aliases": [
+      "KAMOGAWA COFFEE",
+      "カモガワ珈琲"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-botarhythm",
+    "name": "Botarhythm Coffee Roaster",
+    "nameJa": "ボタリズムコーヒーロースター",
+    "aliases": [
+      "BOTARHYTHM",
+      "ボタリズム"
+    ],
+    "countryCode": "JP",
+    "website": "https://botarhythm.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://botarhythm.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-blower-coffee",
+    "name": "Blower Coffee Roasters",
+    "nameJa": "ブロワ珈琲焙煎所",
+    "aliases": [
+      "BLOWER COFFEE",
+      "ブロワ珈琲焙煎所",
+      "ブロワ珈琲"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.blowercoffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.blowercoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-salvia-coffee",
+    "name": "珈琲館サルビア",
+    "nameJa": "珈琲館サルビア",
+    "aliases": [
+      "SALVIA COFFEE",
+      "珈琲館サルビア",
+      "サルビア"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.salvia-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.salvia-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-es-bluht",
+    "name": "Es blüht",
+    "nameJa": "エスブリュート",
+    "aliases": [
+      "ES BLUHT",
+      "エスブリュート"
+    ],
+    "countryCode": "JP",
+    "website": "https://esbluht.thebase.in/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://esbluht.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-the-coffee",
+    "name": "THE COFFEE",
+    "nameJa": "ザ・コーヒー",
+    "aliases": [
+      "THE COFFEE KISARAZU",
+      "ザ・コーヒー木更津"
+    ],
+    "countryCode": "JP",
+    "website": "https://thecoffee2019.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://thecoffee2019.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-787-nanohana",
+    "name": "787 Nanohana Coffee Roaster",
+    "nameJa": "菜の花コーヒーロースター",
+    "aliases": [
+      "787 NANOHANA",
+      "NANOHANA COFFEE",
+      "菜の花コーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://787roaster.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://787roaster.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-bellwood",
+    "name": "Cafe Bellwood",
+    "nameJa": "カフェ ベルウッド",
+    "aliases": [
+      "CAFE BELLWOOD",
+      "カフェベルウッド"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafebellwood.7circle.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafebellwood.7circle.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-3110-coffee",
+    "name": "3110 COFFEE LABORATORY",
+    "nameJa": "サイトーコーヒーラボラトリー",
+    "aliases": [
+      "3110 COFFEE",
+      "サイトーコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://3110coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://3110coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-mutsuno-coffee",
+    "name": "六野コーヒー",
+    "nameJa": "六野コーヒー",
+    "aliases": [
+      "MUTSUNO COFFEE",
+      "六野コーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.mutsuno.coffee/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.mutsuno.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-ozzi",
+    "name": "〜寄り道〜コーヒー Ozzi",
+    "nameJa": "寄り道コーヒー オッジ",
+    "aliases": [
+      "COFFEE OZZI",
+      "OZZI",
+      "寄り道コーヒーオッジ"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-facon",
+    "name": "CAFÉ FACON",
+    "nameJa": "カフェファソン",
+    "aliases": [
+      "CAFE FACON",
+      "CAFE FACON ROASTER ATELIER",
+      "カフェファソン"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafefacon.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafefacon.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-iki-espresso",
+    "name": "iki Espresso",
+    "nameJa": "イキエスプレッソ",
+    "aliases": [
+      "IKI ESPRESSO",
+      "IKI ROASTERY",
+      "イキエスプレッソ"
+    ],
+    "countryCode": "JP",
+    "website": "https://iki-espresso.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://iki-espresso.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-1310-coffee",
+    "name": "1310 COFFEE ROASTER",
+    "nameJa": "1310コーヒーロースター",
+    "aliases": [
+      "1310 COFFEE",
+      "1310 COFFEE ROASTER"
+    ],
+    "countryCode": "JP",
+    "website": "http://1310.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://1310.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-cafe-shima",
+    "name": "cafe shima coffee roaster",
+    "nameJa": "カフェシマコーヒーロースター",
+    "aliases": [
+      "CAFE SHIMA",
+      "カフェシマ"
+    ],
+    "countryCode": "JP",
+    "website": "https://cafeshima.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafeshima.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-zaguri-coffee",
+    "name": "ザグリ珈琲",
+    "nameJa": "ザグリ珈琲",
+    "aliases": [
+      "ZAGURI COFFEE",
+      "ザグリ珈琲"
+    ],
+    "countryCode": "JP",
+    "website": "https://zaguri.tokyo/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://zaguri.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-fresco-coffee",
+    "name": "FRESCO COFFEE ROASTERS",
+    "nameJa": "フレスココーヒーロースターズ",
+    "aliases": [
+      "FRESCO COFFEE",
+      "CAFFE FRESCO",
+      "フレスココーヒー"
+    ],
+    "countryCode": "JP",
+    "website": "https://caffe-fresco.net/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://caffe-fresco.net/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-kunitachi-coffee-roaster",
+    "name": "国立コーヒーロースター",
+    "nameJa": "国立コーヒーロースター",
+    "aliases": [
+      "KUNITACHI COFFEE ROASTER",
+      "国立コーヒーロースター"
+    ],
+    "countryCode": "JP",
+    "website": "http://kunicoro.exblog.jp/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://kunicoro.exblog.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-coffee-roast-koganei",
+    "name": "コーヒーロースト 小金井店",
+    "nameJa": "コーヒーロースト 小金井店",
+    "aliases": [
+      "COFFEE ROAST KOGANEI",
+      "コーヒーロースト小金井"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeeroast.info/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeeroast.info/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-comodo-coffee",
+    "name": "Comodo Coffee Roasters",
+    "nameJa": "コモドコーヒーロースターズ",
+    "aliases": [
+      "COMODO COFFEE",
+      "コモドコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-satei-yamaboshi",
+    "name": "珈琲工房 茶亭 山ぼうし",
+    "nameJa": "珈琲工房 茶亭 山ぼうし",
+    "aliases": [
+      "YAMA-BOSHI",
+      "茶亭山ぼうし",
+      "山ぼうし"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.yama-boshi.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.yama-boshi.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-muni-coffee",
+    "name": "muni coffee",
+    "nameJa": "ムニコーヒー",
+    "aliases": [
+      "MUNI COFFEE",
+      "ムニコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-tohyama-coffee",
+    "name": "遠山珈琲",
+    "nameJa": "遠山珈琲",
+    "aliases": [
+      "TOHYAMA COFFEE",
+      "珈琲の遠山",
+      "遠山珈琲"
+    ],
+    "countryCode": "JP",
+    "website": "https://www.tcc-coffee.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.tcc-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-yachimata-cross",
+    "name": "ヤチマタクロス珈琲豆焙煎所",
+    "nameJa": "ヤチマタクロス珈琲豆焙煎所",
+    "aliases": [
+      "YACHIMATA CROSS",
+      "ヤチマタクロス"
+    ],
+    "countryCode": "JP",
+    "website": "https://yachicro.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yachicro.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-mamenoyakata",
+    "name": "自家焙煎珈琲豆の館",
+    "nameJa": "自家焙煎珈琲豆の館",
+    "aliases": [
+      "MAMENOYAKATA",
+      "珈琲豆の館"
+    ],
+    "countryCode": "JP",
+    "website": "https://coffeemamenoyakata.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeemamenoyakata.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-deux-moutons",
+    "name": "自家焙煎珈琲店 ドゥ ムートン",
+    "nameJa": "自家焙煎珈琲店 ドゥ ムートン",
+    "aliases": [
+      "DEUX MOUTONS",
+      "ドゥムートン"
+    ],
+    "countryCode": "JP",
+    "website": "http://www.deuxmoutons.com/",
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.deuxmoutons.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-the-rising-sun-coffee",
+    "name": "The Rising Sun Coffee",
+    "nameJa": "ザライジングサンコーヒー",
+    "aliases": [
+      "RISING SUN COFFEE",
+      "TRSC",
+      "ライジングサンコーヒー"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "roaster-groovy-coffee-stand",
+    "name": "Groovy coffee stand",
+    "nameJa": "グルーヴィーコーヒースタンド",
+    "aliases": [
+      "GROOVY COFFEE",
+      "グルーヴィーコーヒースタンド"
+    ],
+    "countryCode": "JP",
+    "website": null,
+    "instagram": null,
+    "description": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0.0",
+  "dataVersion": "2026.12.09.5",
+  "updatedAt": "2026-12-09",
+  "counts": {
+    "countries": 30,
+    "roasters": 193,
+    "roasterLocations": 227,
+    "origins": 83,
+    "coffees": 8,
+    "idRedirects": 0
+  },
+  "ocrMatchPolicy": {
+    "autoFillMinConfidence": 0.95,
+    "candidateMinConfidence": 0.7
+  }
+}

@@ -29,9 +29,17 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     reactNativeFactory?.devMenuConfiguration = devMenuConfiguration
     #endif
     
+    let googleMapsApiKey =
+      (Bundle.main.object(forInfoDictionaryKey: "GOOGLE_MAPS_API_KEY") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let initialProperties: [AnyHashable: Any] = [
+      "googleMapsApiKeyConfigured": !googleMapsApiKey.isEmpty,
+    ]
+
     reactNativeFactory?.startReactNative(
       withModuleName: "CoffeeVideoMemo",
       in: window,
+      initialProperties: initialProperties,
       connectionOptions: connectionOptions
     )
 

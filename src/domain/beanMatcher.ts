@@ -1,21 +1,26 @@
-import defaultBeanCatalog from './beanCatalog.json';
+import {
+  buildMasterBeanCatalogEntries,
+  buildSyntheticBeanEntryFromMasterIds,
+  findRoasterById,
+  GeoLocationInfo,
+  MasterProjectedBeanEntry,
+  matchMasterEntitiesFromOcr,
+} from './coffeeMaster';
+
+export type { GeoLocationInfo };
 
 /**
- * 豆マスタ1件のデータ構造（JSONカタログの各要素）
+ * 豆マスタ1件のデータ構造（coffee-master/ の正規化テーブルから射影されたカタログ項目）
  */
-export interface CoffeeBeanCatalogEntry {
-  readonly id: string;
-  readonly roaster: string;
-  readonly roasterAliases: readonly string[];
-  readonly name: string;
-  readonly country: string;
-  readonly countryAliases: readonly string[];
-  readonly farmOrProducer: string;
-  readonly producerAliases: readonly string[];
-  readonly variety?: string;
-  readonly process?: string;
-  readonly roastLevel?: string;
-  readonly displaySummary: string;
+export type CoffeeBeanCatalogEntry = MasterProjectedBeanEntry;
+
+let cachedMasterCatalog: readonly CoffeeBeanCatalogEntry[] | null = null;
+
+function resolveDefaultCatalog(): readonly CoffeeBeanCatalogEntry[] {
+  if (!cachedMasterCatalog) {
+    cachedMasterCatalog = buildMasterBeanCatalogEntries();
+  }
+  return cachedMasterCatalog;
 }
 
 /**
@@ -250,9 +255,11 @@ function findBestTokenMatch(
  */
 export function matchCoffeeBeanFromOcr(
   ocrLines: readonly string[],
-  catalog: readonly CoffeeBeanCatalogEntry[] = defaultBeanCatalog,
+  catalog?: readonly CoffeeBeanCatalogEntry[],
   options: MatchCoffeeBeanOptions = {},
 ): MatchCoffeeBeanResult {
+  const useDefaultMaster = catalog === undefined;
+  const effectiveCatalog = catalog ?? resolveDefaultCatalog();
   const {
     roasterThreshold = 0.65,
     minConfidence = 0.55,
@@ -260,7 +267,7 @@ export function matchCoffeeBeanFromOcr(
   } = options;
 
   const normalizedTokens = tokenizeOcrLines(ocrLines);
-  if (normalizedTokens.length === 0 || catalog.length === 0) {
+  if (normalizedTokens.length === 0 || effectiveCatalog.length === 0) {
     return {
       bestMatch: null,
       candidates: [],
@@ -271,7 +278,7 @@ export function matchCoffeeBeanFromOcr(
 
   // --- Step 1: ロースター名をファジーマッチで特定し、検索範囲を絞る ---
   const uniqueRoasters = new Map<string, readonly string[]>();
-  for (const entry of catalog) {
+  for (const entry of effectiveCatalog) {
     if (!uniqueRoasters.has(entry.roaster)) {
       uniqueRoasters.set(entry.roaster, [
         entry.roaster,
@@ -299,10 +306,55 @@ export function matchCoffeeBeanFromOcr(
   const isRoasterIdentified =
     bestRoasterName !== null && bestRoasterScore >= roasterThreshold;
 
+  // coffees.json には未登録でも、coffee-master/ 全ロースター（193件）に一致するロースターがある場合、
+  // 別ロースターの同国商品へ誤マッチさせず、coffee-master/ のロースター×農園から合成推論する
+  if (!isRoasterIdentified && useDefaultMaster) {
+    const entityMatch = matchMasterEntitiesFromOcr(ocrLines);
+    const matchedRoaster = entityMatch.roasterMatch.id
+      ? findRoasterById(entityMatch.roasterMatch.id)
+      : null;
+
+    if (matchedRoaster) {
+      if (entityMatch.originMatch.id) {
+        const synthetic = buildSyntheticBeanEntryFromMasterIds({
+          roasterId: matchedRoaster.id,
+          originId: entityMatch.originMatch.id,
+        });
+        if (synthetic) {
+          const rScore = entityMatch.roasterMatch.confidence ?? 0.7;
+          const oScore = entityMatch.originMatch.confidence ?? 0.7;
+          const combined = Number((rScore * 0.4 + oScore * 0.6).toFixed(3));
+          if (combined >= minConfidence) {
+            const candidate: BeanMatchCandidate = {
+              bean: synthetic,
+              confidence: combined,
+              roasterScore: rScore,
+              originAndFarmScore: oScore,
+              matchedTokens: normalizedTokens,
+            };
+            return {
+              bestMatch: candidate,
+              candidates: [candidate],
+              identifiedRoaster: matchedRoaster.name,
+              normalizedTokens,
+            };
+          }
+        }
+      }
+
+      return {
+        bestMatch: null,
+        candidates: [],
+        identifiedRoaster: matchedRoaster.name,
+        normalizedTokens,
+      };
+    }
+  }
+
   // ロースターが特定できた場合はそのロースターの豆に絞り込む（特定できなかった場合は全件対象）
   const scopedCatalog = isRoasterIdentified
-    ? catalog.filter(entry => entry.roaster === bestRoasterName)
-    : catalog;
+    ? effectiveCatalog.filter(entry => entry.roaster === bestRoasterName)
+    : effectiveCatalog;
 
   // Step 2 用の残りトークン（ロースター名に使われたトークンを除く。ただし1語しかなければ残す）
   const remainingTokens =
@@ -387,10 +439,182 @@ export function matchCoffeeBeanFromOcr(
     })
     .slice(0, limit);
 
+  // coffees.json に該当商品が無い場合でも、coffee-master/ 全ロースター×全農園から独立照合して合成候補を返す
+  if (filteredAndSorted.length === 0 && useDefaultMaster) {
+    const entityMatch = matchMasterEntitiesFromOcr(ocrLines);
+    const matchedRoaster = entityMatch.roasterMatch.id
+      ? findRoasterById(entityMatch.roasterMatch.id)
+      : null;
+
+    if (entityMatch.roasterMatch.id && entityMatch.originMatch.id) {
+      const synthetic = buildSyntheticBeanEntryFromMasterIds({
+        roasterId: entityMatch.roasterMatch.id,
+        originId: entityMatch.originMatch.id,
+      });
+      if (synthetic) {
+        const rScore = entityMatch.roasterMatch.confidence ?? 0.7;
+        const oScore = entityMatch.originMatch.confidence ?? 0.7;
+        const combined = Number((rScore * 0.4 + oScore * 0.6).toFixed(3));
+        if (combined >= minConfidence) {
+          const candidate: BeanMatchCandidate = {
+            bean: synthetic,
+            confidence: combined,
+            roasterScore: rScore,
+            originAndFarmScore: oScore,
+            matchedTokens: normalizedTokens,
+          };
+          return {
+            bestMatch: candidate,
+            candidates: [candidate],
+            identifiedRoaster: matchedRoaster?.name ?? null,
+            normalizedTokens,
+          };
+        }
+      }
+    }
+
+    return {
+      bestMatch: null,
+      candidates: [],
+      identifiedRoaster: matchedRoaster?.name ?? null,
+      normalizedTokens,
+    };
+  }
+
   return {
     bestMatch: filteredAndSorted[0] ?? null,
     candidates: filteredAndSorted,
     identifiedRoaster: isRoasterIdentified ? bestRoasterName : null,
     normalizedTokens,
+  };
+}
+
+export interface MultiFrameBeanMatchResult extends MatchCoffeeBeanResult {
+  /** 集約対象となったフレーム数 */
+  readonly frameCount: number;
+  /** 複数フレーム間で安定検出されたトークン一覧 */
+  readonly consensusTokens: readonly string[];
+  /** 低信頼度・未確定のためRECORD画面等での手動確認を推奨するか */
+  readonly needsManualConfirmation: boolean;
+}
+
+/**
+ * 登録済みの豆カタログ全件を返す（coffee-master/ の正規化テーブルから生成）
+ */
+export function getDefaultBeanCatalog(): readonly CoffeeBeanCatalogEntry[] {
+  return resolveDefaultCatalog();
+}
+
+/**
+ * 複数フレーム（例: 2〜3フレーム）のOCR結果を集約し、単発の反射ノイズや誤読を除去した上で
+ * 2段階ファジー照合を実行する（設計書 §04.2「認識結果の補正」準拠）。
+ */
+export function aggregateMultiFrameOcrAndMatch(
+  frames: readonly (readonly string[])[],
+  catalog?: readonly CoffeeBeanCatalogEntry[],
+  options: MatchCoffeeBeanOptions = {},
+): MultiFrameBeanMatchResult {
+  const nonEmptyFrames = frames.filter(f => f.length > 0);
+  if (nonEmptyFrames.length === 0) {
+    return {
+      bestMatch: null,
+      candidates: [],
+      identifiedRoaster: null,
+      normalizedTokens: [],
+      frameCount: frames.length,
+      consensusTokens: [],
+      needsManualConfirmation: true,
+    };
+  }
+
+  // 単一フレームの場合は通常マッチにフォールバック
+  if (nonEmptyFrames.length === 1) {
+    const single = matchCoffeeBeanFromOcr(
+      nonEmptyFrames[0] ?? [],
+      catalog,
+      options,
+    );
+    return {
+      ...single,
+      frameCount: 1,
+      consensusTokens: single.normalizedTokens,
+      needsManualConfirmation:
+        !single.bestMatch || single.bestMatch.confidence < 0.72,
+    };
+  }
+
+  // 1. フレーム横断のトークン出現頻度を集計
+  const tokenFreq = new Map<string, number>();
+  const allTokensOrdered: string[] = [];
+
+  for (const frameLines of nonEmptyFrames) {
+    const frameUniqueTokens = new Set(tokenizeOcrLines(frameLines));
+    for (const token of frameUniqueTokens) {
+      if (!tokenFreq.has(token)) {
+        allTokensOrdered.push(token);
+      }
+      tokenFreq.set(token, (tokenFreq.get(token) ?? 0) + 1);
+    }
+  }
+
+  // 2フレーム以上で出現したトークンを安定トークン（コンセンサス）として抽出
+  const consensusTokens = allTokensOrdered.filter(
+    token => (tokenFreq.get(token) ?? 0) >= 2,
+  );
+  const effectiveTokens =
+    consensusTokens.length >= 2 ? consensusTokens : allTokensOrdered;
+
+  // 2. 集約トークンでの2段階ファジーマッチ + 各フレーム個別投票を統合
+  const aggregatedMatch = matchCoffeeBeanFromOcr(effectiveTokens, catalog, {
+    ...options,
+    minConfidence: Math.min(options.minConfidence ?? 0.55, 0.4),
+    limit: Math.max(options.limit ?? 3, 5),
+  });
+
+  const frameVotes = new Map<string, { count: number; totalConf: number }>();
+  for (const frameLines of nonEmptyFrames) {
+    const res = matchCoffeeBeanFromOcr(frameLines, catalog, {
+      ...options,
+      minConfidence: 0.4,
+      limit: 3,
+    });
+    for (const cand of res.candidates) {
+      const prev = frameVotes.get(cand.bean.id) ?? { count: 0, totalConf: 0 };
+      frameVotes.set(cand.bean.id, {
+        count: prev.count + 1,
+        totalConf: prev.totalConf + cand.confidence,
+      });
+    }
+  }
+
+  const minConfidence = options.minConfidence ?? 0.55;
+  const limit = options.limit ?? 3;
+
+  // コンセンサスボーナスを加味して再ランク付け
+  const rescored: BeanMatchCandidate[] = aggregatedMatch.candidates
+    .map(cand => {
+      const vote = frameVotes.get(cand.bean.id);
+      const agreementRatio = vote ? vote.count / nonEmptyFrames.length : 0;
+      const bonus = agreementRatio >= 0.66 ? 0.06 : agreementRatio >= 0.5 ? 0.03 : 0;
+      const boosted = Math.min(1.0, Number((cand.confidence + bonus).toFixed(3)));
+      return {
+        ...cand,
+        confidence: boosted,
+      };
+    })
+    .filter(c => c.confidence >= minConfidence)
+    .sort((a, b) => b.confidence - a.confidence)
+    .slice(0, limit);
+
+  const bestMatch = rescored[0] ?? null;
+
+  return {
+    bestMatch,
+    candidates: rescored,
+    identifiedRoaster: aggregatedMatch.identifiedRoaster,
+    normalizedTokens: effectiveTokens,
+    frameCount: nonEmptyFrames.length,
+    consensusTokens,
+    needsManualConfirmation: !bestMatch || bestMatch.confidence < 0.72,
   };
 }

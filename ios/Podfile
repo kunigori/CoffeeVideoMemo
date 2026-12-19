@@ -17,6 +17,10 @@ end
 target 'CoffeeVideoMemo' do
   config = use_native_modules!
 
+  rn_maps_path = '../node_modules/react-native-maps'
+  pod 'react-native-maps/Google', :path => rn_maps_path
+  pod 'TensorFlowLiteSwift'
+
   use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.
@@ -30,5 +34,15 @@ target 'CoffeeVideoMemo' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    min_target = Gem::Version.new(min_ios_version_supported)
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |build_config|
+        current = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if current.nil? || Gem::Version.new(current) < min_target
+          build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios_version_supported
+        end
+      end
+    end
   end
 end

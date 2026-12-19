@@ -1,7 +1,7 @@
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession+Configuration.kt
-@@ -262,6 +262,7 @@
+@@ -262,6 +262,7 @@ internal suspend fun CameraSession.configureCamera(provider: ProcessCameraProvid
  
    // Bind it all together (must be on UI Thread)
    Log.i(CameraSession.TAG, "Binding ${useCases.size} use-cases...")
@@ -9,7 +9,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    camera = provider.bindToLifecycle(this, cameraSelector, *useCases.toTypedArray())
    // Notify callback
    callback.onInitialized()
-@@ -280,6 +281,7 @@
+@@ -280,6 +281,7 @@ internal suspend fun CameraSession.configureCamera(provider: ProcessCameraProvid
        if (isStreaming) {
          callback.onStarted()
        } else {
@@ -17,7 +17,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
          callback.onStopped()
        }
        lastIsStreaming = isStreaming
-@@ -326,6 +328,7 @@
+@@ -326,6 +328,7 @@ internal fun CameraSession.configureIsActive(config: CameraConfiguration) {
      lifecycleRegistry.currentState = Lifecycle.State.STARTED
      lifecycleRegistry.currentState = Lifecycle.State.RESUMED
    } else {
@@ -70,7 +70,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    if (!camera.cameraInfo.isFocusMeteringSupported(action)) {
      throw FocusNotSupportedError()
    }
-@@ -29,3 +52,45 @@
+@@ -29,3 +52,45 @@ suspend fun CameraSession.focus(meteringPoint: MeteringPoint) {
      throw FocusCanceledError()
    }
  }
@@ -119,7 +119,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/CameraSession.kt
-@@ -60,6 +60,7 @@
+@@ -60,6 +60,7 @@ class CameraSession(internal val context: Context, internal val callback: Callba
    // Camera State
    internal val mutex = Mutex()
    internal var isDestroyed = false
@@ -127,7 +127,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    internal val lifecycleRegistry = LifecycleRegistry(this)
    internal var recording: Recording? = null
    internal var isRecordingCanceled = false
-@@ -84,6 +85,7 @@
+@@ -84,6 +85,7 @@ class CameraSession(internal val context: Context, internal val callback: Callba
    override fun close() {
      Log.i(TAG, "Closing CameraSession...")
      isDestroyed = true
@@ -138,7 +138,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView+Focus.kt
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,8 @@ import android.content.res.Resources
  import com.facebook.react.bridge.ReadableMap
  import com.mrousavy.camera.core.FocusRequiresPreviewError
  import com.mrousavy.camera.core.focus
@@ -147,7 +147,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
  import com.mrousavy.camera.core.utils.runOnUiThreadAndWait
  
  suspend fun CameraView.focus(pointMap: ReadableMap) {
-@@ -17,3 +19,7 @@
+@@ -17,3 +19,7 @@ suspend fun CameraView.focus(pointMap: ReadableMap) {
    }
    cameraSession.focus(point)
  }
@@ -158,7 +158,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraView.kt
-@@ -25,6 +25,7 @@
+@@ -25,6 +25,7 @@ import com.mrousavy.camera.core.types.VideoStabilizationMode
  import com.mrousavy.camera.frameprocessors.Frame
  import com.mrousavy.camera.frameprocessors.FrameProcessor
  import com.mrousavy.camera.react.extensions.installHierarchyFitter
@@ -166,7 +166,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.launch
-@@ -46,6 +47,8 @@
+@@ -46,6 +47,8 @@ class CameraView(context: Context) :
    FpsSampleCollector.Callback {
    companion object {
      const val TAG = "CameraView"
@@ -175,7 +175,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
    }
  
    // react properties
-@@ -118,6 +121,7 @@
+@@ -118,6 +121,7 @@ class CameraView(context: Context) :
  
    init {
      clipToOutline = true
@@ -183,7 +183,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
      cameraSession = CameraSession(context, this)
      this.installHierarchyFitter()
      updatePreview()
-@@ -126,6 +130,7 @@
+@@ -126,6 +130,7 @@ class CameraView(context: Context) :
    override fun onAttachedToWindow() {
      Log.i(TAG, "CameraView attached to window!")
      super.onAttachedToWindow()
@@ -191,7 +191,7 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
      if (!isMounted) {
        // Notifies JS view that the native view is now available
        isMounted = true
-@@ -138,10 +143,16 @@
+@@ -138,11 +143,17 @@ class CameraView(context: Context) :
    override fun onDetachedFromWindow() {
      Log.i(TAG, "CameraView detached from window!")
      super.onDetachedFromWindow()
@@ -208,10 +208,11 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +    }
      cameraSession.close()
    }
+ 
 diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 --- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
 +++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
-@@ -1,9 +1,18 @@
+@@ -1,9 +1,25 @@
  package com.mrousavy.camera.react
  
  import android.Manifest
@@ -219,29 +220,25 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
  import android.content.pm.PackageManager
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
++import android.media.MediaExtractor
++import android.media.MediaFormat
++import android.media.MediaMetadataRetriever
 +import android.os.Build
 +import android.os.Environment
++import android.os.StatFs
 +import android.provider.MediaStore
  import android.util.Log
  import androidx.core.content.ContextCompat
 +import java.io.File
 +import java.io.FileInputStream
++import java.io.FileOutputStream
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
 +import com.facebook.react.bridge.Arguments
  import com.facebook.react.bridge.Callback
  import com.facebook.react.bridge.Promise
  import com.facebook.react.bridge.ReactApplicationContext
-@@ -72,7 +81,9 @@
-       val uiManagerType = if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) UIManagerType.FABRIC else UIManagerType.DEFAULT
-       val uiManager = UIManagerHelper.getUIManager(context, uiManagerType) ?: throw Error("UIManager not found!")
- 
--      val view = uiManager.resolveView(viewId) as? CameraView ?: throw ViewNotFoundError(viewId)
-+      val view = (if (viewId > 0) uiManager.resolveView(viewId) as? CameraView else null)
-+        ?: CameraView.activeCameraView?.get()
-+        ?: throw ViewNotFoundError(viewId)
-       Log.d(TAG, "Found view $viewId!")
-       return@runOnUiThreadAndWait view
-     }
-@@ -189,6 +200,182 @@
+@@ -190,6 +206,562 @@ class CameraViewModule(reactContext: ReactApplicationContext) : ReactContextBase
      }
    }
  
@@ -421,13 +418,393 @@ diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/m
 +    }
 +  }
 +
-   private fun canRequestPermission(permission: String): Boolean {
-     val activity = currentActivity as? PermissionAwareActivity
-     return activity?.shouldShowRequestPermissionRationale(permission) ?: false
++  private fun sanitizeSessionId(rawId: String): String {
++    val sanitized = rawId.replace(Regex("[^A-Za-z0-9_-]"), "")
++    return if (sanitized.isEmpty()) "session_${System.currentTimeMillis()}" else sanitized
++  }
++
++  private fun sessionsBaseDir(): File {
++    val dir = File(reactApplicationContext.filesDir, "BrewSessions")
++    if (!dir.exists()) {
++      dir.mkdirs()
++    }
++    return dir
++  }
++
++  @ReactMethod
++  fun writeSessionSidecar(sessionId: String, jsonContent: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val safeId = sanitizeSessionId(sessionId)
++        val sessionDir = File(sessionsBaseDir(), safeId)
++        if (!sessionDir.exists()) {
++          sessionDir.mkdirs()
++        }
++        val jsonFile = File(sessionDir, "session.json")
++        jsonFile.writeText(jsonContent, Charsets.UTF_8)
++        promise.resolve(jsonFile.absolutePath)
++      } catch (e: Throwable) {
++        promise.reject("session/write-failed", e.message ?: "session.jsonの保存に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun readAllSessionSidecars(promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val baseDir = sessionsBaseDir()
++        val array = Arguments.createArray()
++        baseDir.listFiles()?.forEach { entry ->
++          val jsonFile = File(entry, "session.json")
++          if (jsonFile.exists() && jsonFile.isFile) {
++            array.pushString(jsonFile.readText(Charsets.UTF_8))
++          }
++        }
++        promise.resolve(array)
++      } catch (e: Throwable) {
++        promise.reject("session/read-failed", e.message ?: "session.jsonの読み込みに失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun deleteSessionSidecar(sessionId: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val safeId = sanitizeSessionId(sessionId)
++        val sessionDir = File(sessionsBaseDir(), safeId)
++        if (sessionDir.exists()) {
++          sessionDir.deleteRecursively()
++        }
++        promise.resolve(true)
++      } catch (e: Throwable) {
++        promise.reject("session/delete-failed", e.message ?: "session.jsonの削除に失敗しました。", e)
++      }
++    }
++  }
++
++  private fun cropNormalizedBitmap(source: Bitmap, region: ReadableMap): Bitmap {
++    val rx = (if (region.hasKey("x")) region.getDouble("x") else 0.0).coerceIn(0.0, 1.0)
++    val ry = (if (region.hasKey("y")) region.getDouble("y") else 0.0).coerceIn(0.0, 1.0)
++    val rw = (if (region.hasKey("width")) region.getDouble("width") else 1.0).coerceIn(0.05, 1.0 - rx)
++    val rh = (if (region.hasKey("height")) region.getDouble("height") else 1.0).coerceIn(0.05, 1.0 - ry)
++    val cropX = (rx * source.width).toInt().coerceIn(0, (source.width - 1).coerceAtLeast(0))
++    val cropY = (ry * source.height).toInt().coerceIn(0, (source.height - 1).coerceAtLeast(0))
++    val cropW = (rw * source.width).toInt().coerceIn(1, (source.width - cropX).coerceAtLeast(1))
++    val cropH = (rh * source.height).toInt().coerceIn(1, (source.height - cropY).coerceAtLeast(1))
++    return Bitmap.createBitmap(source, cropX, cropY, cropW, cropH)
++  }
++
++  private fun runAndroidTfliteModel(
++    assetModelName: String,
++    croppedBitmap: Bitmap,
++    labels: List<String>
++  ): Pair<String, Double> {
++    val interpreterClass = Class.forName("org.tensorflow.lite.Interpreter")
++    val modelBytes = reactApplicationContext.assets.open(assetModelName).use { it.readBytes() }
++    val modelBuffer = ByteBuffer.allocateDirect(modelBytes.size).order(ByteOrder.nativeOrder())
++    modelBuffer.put(modelBytes)
++    modelBuffer.rewind()
++
++    val interpreter = interpreterClass.getConstructor(ByteBuffer::class.java).newInstance(modelBuffer)
++    try {
++      val resized = Bitmap.createScaledBitmap(croppedBitmap, 224, 224, true)
++      val inputBuffer = ByteBuffer.allocateDirect(224 * 224 * 3 * 4).order(ByteOrder.nativeOrder())
++      val pixels = IntArray(224 * 224)
++      resized.getPixels(pixels, 0, 224, 0, 0, 224, 224)
++      for (pixel in pixels) {
++        val r = ((pixel shr 16) and 0xff)
++        val g = ((pixel shr 8) and 0xff)
++        val b = (pixel and 0xff)
++        inputBuffer.putFloat((r - 127.5f) / 127.5f)
++        inputBuffer.putFloat((g - 127.5f) / 127.5f)
++        inputBuffer.putFloat((b - 127.5f) / 127.5f)
++      }
++      inputBuffer.rewind()
++
++      // 出力テンソルのクラス数とアプリ定義ラベル数の一致を事前検証
++      val outputTensor = interpreterClass.getMethod("getOutputTensor", Int::class.javaPrimitiveType).invoke(interpreter, 0)
++      val outputShape = outputTensor?.javaClass?.getMethod("shape")?.invoke(outputTensor) as? IntArray
++      val outputClassCount = if (outputShape != null && outputShape.isNotEmpty()) outputShape.last() else labels.size
++      if (outputClassCount != labels.size) {
++        throw IllegalStateException(
++          "TFLite出力クラス数($outputClassCount)とアプリ定義ラベル数(${labels.size})が一致しません: $assetModelName"
++        )
++      }
++
++      val output = Array(1) { FloatArray(labels.size) }
++      val runMethod = interpreterClass.getMethod("run", Any::class.java, Any::class.java)
++      runMethod.invoke(interpreter, inputBuffer, output)
++
++      var bestIdx = 0
++      var bestScore = -1.0
++      for (i in labels.indices) {
++        val score = output[0][i].toDouble()
++        if (score > bestScore) {
++          bestScore = score
++          bestIdx = i
++        }
++      }
++      return Pair(labels[bestIdx], bestScore.coerceIn(0.0, 1.0))
++    } finally {
++      interpreterClass.getMethod("close").invoke(interpreter)
++    }
++  }
++
++  @ReactMethod
++  fun classifyEquipmentInRegions(
++    filePath: String,
++    leftRegion: ReadableMap,
++    centerRegion: ReadableMap,
++    promise: Promise
++  ) {
++    backgroundCoroutineScope.launch {
++      try {
++        val assetFiles = reactApplicationContext.assets.list("")?.toSet() ?: emptySet()
++        val hasMill = assetFiles.contains("mill_classifier.tflite")
++        val hasDripper = assetFiles.contains("dripper_classifier.tflite")
++        if (!hasMill || !hasDripper) {
++          val map = Arguments.createMap().apply {
++            putString("status", "model-not-bundled")
++            putBoolean("millModelBundled", hasMill)
++            putBoolean("dripperModelBundled", hasDripper)
++            putBoolean("runtimeLinked", false)
++          }
++          promise.resolve(map)
++          return@launch
++        }
++
++        val cleanPath = filePath.removePrefix("file://").trim()
++        val bitmap = BitmapFactory.decodeFile(cleanPath)
++        if (bitmap == null) {
++          promise.reject("tflite/image-not-found", "推論対象の画像ファイルが読み込めません: $cleanPath")
++          return@launch
++        }
++
++        try {
++          val millCrop = cropNormalizedBitmap(bitmap, leftRegion)
++          val dripperCrop = cropNormalizedBitmap(bitmap, centerRegion)
++          val millRes = runAndroidTfliteModel(
++            "mill_classifier.tflite",
++            millCrop,
++            listOf("comandante", "timemore", "1zpresso", "none_or_other")
++          )
++          val dripperRes = runAndroidTfliteModel(
++            "dripper_classifier.tflite",
++            dripperCrop,
++            listOf(
++              "hario_v60",
++              "hario_switch",
++              "kalita_wave",
++              "timemore_b75",
++              "cafec_flower",
++              "april_plastic_brewer",
++              "none_or_other"
++            )
++          )
++          val result = Arguments.createMap().apply {
++            putString("status", "inferred")
++            putBoolean("millModelBundled", true)
++            putBoolean("dripperModelBundled", true)
++            putBoolean("runtimeLinked", true)
++            putString("millLabel", millRes.first)
++            putDouble("millConfidence", millRes.second)
++            putString("dripperLabel", dripperRes.first)
++            putDouble("dripperConfidence", dripperRes.second)
++          }
++          promise.resolve(result)
++        } catch (_: ClassNotFoundException) {
++          val map = Arguments.createMap().apply {
++            putString("status", "runtime-not-linked")
++            putBoolean("millModelBundled", true)
++            putBoolean("dripperModelBundled", true)
++            putBoolean("runtimeLinked", false)
++          }
++          promise.resolve(map)
++        }
++      } catch (e: Throwable) {
++        promise.reject("tflite/inference-failed", e.message ?: "TFLite器具推論に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun generateVideoThumbnail(videoPath: String, sessionId: String, atTimeMs: Double, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      val retriever = MediaMetadataRetriever()
++      try {
++        val cleanPath = videoPath.removePrefix("file://").trim()
++        val sourceFile = File(cleanPath)
++        if (!sourceFile.exists()) {
++          promise.reject("thumbnail/video-not-found", "サムネイル抽出元の動画が見つかりません: $cleanPath")
++          return@launch
++        }
++        retriever.setDataSource(cleanPath)
++        val frameUs = (atTimeMs.coerceAtLeast(0.0) * 1000.0).toLong()
++        val frame = retriever.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
++        if (frame == null) {
++          promise.reject("thumbnail/extract-failed", "動画フレームの抽出に失敗しました。")
++          return@launch
++        }
++
++        val safeId = sanitizeSessionId(sessionId)
++        val sessionDir = File(sessionsBaseDir(), safeId)
++        if (!sessionDir.exists()) {
++          sessionDir.mkdirs()
++        }
++        val outFile = File(sessionDir, "thumbnail.jpg")
++        FileOutputStream(outFile).use { fos ->
++          frame.compress(Bitmap.CompressFormat.JPEG, 82, fos)
++        }
++        promise.resolve("file://${outFile.absolutePath}")
++      } catch (e: Throwable) {
++        promise.reject("thumbnail/generation-failed", e.message ?: "サムネイル生成に失敗しました。", e)
++      } finally {
++        try {
++          retriever.release()
++        } catch (_: Throwable) {}
++      }
++    }
++  }
++
++  @ReactMethod
++  fun exportComposedVideo(videoPath: String, overlaySpecJson: String, sessionId: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      val cleanPath = videoPath.removePrefix("file://").trim()
++      val sourceFile = File(cleanPath)
++      if (!sourceFile.exists()) {
++        promise.reject("export/source-not-found", "書き出し元の原本動画が見つかりません: $cleanPath")
++        return@launch
++      }
++      if (overlaySpecJson.isBlank()) {
++        promise.reject("export/invalid-spec", "オーバーレイ設計図JSONが空です。")
++        return@launch
++      }
++      promise.reject(
++        "export/android-transformer-not-linked",
++        "Androidオフライン動画書き出し合成には Media3 Transformer のGradleリンクが必要です（sessionId: ${sanitizeSessionId(sessionId)}）。"
++      )
++    }
++  }
++
++  private fun canRequestPermission(permission: String): Boolean {
++    val activity = currentActivity as? PermissionAwareActivity
++    return activity?.shouldShowRequestPermissionRationale(permission) ?: false
++  }
++
++  private fun getPermission(permission: String): PermissionStatus {
++    val status = ContextCompat.checkSelfPermission(reactApplicationContext, permission)
++    var parsed = PermissionStatus.fromPermissionStatus(status)
++    if (parsed == PermissionStatus.DENIED && canRequestPermission(permission)) {
++      parsed = PermissionStatus.NOT_DETERMINED
++    }
++    return parsed
++  }
++
++  @ReactMethod
++  fun deleteTempFile(filePath: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val normalizedPath = filePath.removePrefix("file://").trim()
++        if (normalizedPath.isEmpty()) {
++          promise.resolve(false)
++          return@launch
++        }
++        val target = File(normalizedPath).canonicalFile
++        val allowedRoots = listOfNotNull(
++          reactApplicationContext.cacheDir?.canonicalPath,
++          reactApplicationContext.externalCacheDir?.canonicalPath,
++          File(reactApplicationContext.filesDir, "BrewSessions").canonicalPath
++        )
++        val isAllowed = allowedRoots.any { root -> target.path.startsWith(root) }
++        if (!isAllowed) {
++          promise.resolve(false)
++          return@launch
++        }
++        if (!target.exists()) {
++          promise.resolve(true)
++          return@launch
++        }
++        promise.resolve(target.delete())
++      } catch (e: Throwable) {
++        promise.reject("storage/delete-temp-failed", e.message ?: "一時ファイル削除に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun getAvailableStorageBytes(promise: Promise) {
++    backgroundCoroutineScope.launch {
++      try {
++        val dir = reactApplicationContext.filesDir ?: Environment.getDataDirectory()
++        val stat = StatFs(dir.absolutePath)
++        promise.resolve(stat.availableBytes.toDouble())
++      } catch (e: Throwable) {
++        promise.reject("storage/capacity-failed", e.message ?: "空きストレージ容量の取得に失敗しました。", e)
++      }
++    }
++  }
++
++  @ReactMethod
++  fun inspectVideoMetrics(videoPath: String, promise: Promise) {
++    backgroundCoroutineScope.launch {
++      val retriever = MediaMetadataRetriever()
++      val extractor = MediaExtractor()
++      try {
++        val normalizedPath = videoPath.removePrefix("file://").trim()
++        val file = File(normalizedPath)
++        if (!file.exists()) {
++          promise.reject("video/not-found", "動画ファイルが見つかりません。")
++          return@launch
++        }
++        retriever.setDataSource(file.absolutePath)
++        val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDoubleOrNull() ?: 0.0
++        val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
++        val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
++
++        var nominalFps = 0.0
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && durationMs > 0.0) {
++          val frameCount = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toDoubleOrNull()
++          if (frameCount != null && frameCount > 0.0) {
++            nominalFps = (frameCount * 1000.0) / durationMs
++          }
++        }
++        if (nominalFps <= 0.0) {
++          extractor.setDataSource(file.absolutePath)
++          for (i in 0 until extractor.trackCount) {
++            val format = extractor.getTrackFormat(i)
++            val mime = format.getString(MediaFormat.KEY_MIME) ?: ""
++            if (mime.startsWith("video/") && format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
++              nominalFps = format.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble()
++              break
++            }
++          }
++        }
++
++        val result = Arguments.createMap().apply {
++          putDouble("nominalFps", nominalFps)
++          putInt("width", width)
++          putInt("height", height)
++          putDouble("durationMs", durationMs)
++        }
++        promise.resolve(result)
++      } catch (e: Throwable) {
++        promise.reject("video/inspect-failed", e.message ?: "動画メタデータ計測に失敗しました。", e)
++      } finally {
++        try { retriever.release() } catch (_: Throwable) {}
++        try { extractor.release() } catch (_: Throwable) {}
++      }
++    }
++  }
++
+   @ReactMethod(isBlockingSynchronousMethod = true)
+   fun getCameraPermissionStatus(): String {
+     val status = getPermission(Manifest.permission.CAMERA)
 diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift
 --- a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift
 +++ b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Configuration.swift
-@@ -23,6 +23,7 @@
+@@ -23,6 +23,7 @@ extension CameraSession {
        captureSession.removeInput(input)
      }
      videoDeviceInput = nil
@@ -435,7 +812,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Conf
  
      #if targetEnvironment(simulator)
        // iOS Simulators don't have Cameras
-@@ -282,7 +283,7 @@
+@@ -281,7 +282,7 @@ extension CameraSession {
        }
        device.focusMode = .continuousAutoFocus
      }
@@ -447,7 +824,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Conf
 diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift
 --- a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift
 +++ b/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focus.swift
-@@ -35,8 +35,8 @@
+@@ -35,8 +35,8 @@ extension CameraSession {
          device.focusMode = .autoFocus
        }
  
@@ -458,7 +835,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focu
          device.exposurePointOfInterest = point
          device.exposureMode = .autoExpose
        }
-@@ -73,8 +73,8 @@
+@@ -74,8 +74,8 @@ extension CameraSession {
        device.focusMode = .continuousAutoFocus
      }
  
@@ -469,7 +846,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focu
        device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
        device.exposureMode = .continuousAutoExposure
      }
-@@ -85,4 +85,71 @@
+@@ -87,4 +87,71 @@ extension CameraSession {
                                                name: NSNotification.Name.AVCaptureDeviceSubjectAreaDidChange,
                                                object: nil)
    }
@@ -544,7 +921,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession+Focu
 diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift b/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift
 --- a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift
 +++ b/node_modules/react-native-vision-camera/ios/Core/CameraSession.swift
-@@ -33,6 +33,7 @@
+@@ -33,6 +33,7 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
    var recordingSession: RecordingSession?
    var didCancelRecording = false
    var orientationManager = OrientationManager()
@@ -552,35 +929,28 @@ diff --git a/node_modules/react-native-vision-camera/ios/Core/CameraSession.swif
  
    // Callbacks
    weak var delegate: CameraSessionDelegate?
-@@ -253,16 +254,23 @@
-   /**
-    Starts or stops the CaptureSession if needed (`isActive`)
+@@ -252,6 +253,9 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     */
-   private func checkIsActive(_ configuration: CameraConfiguration) {
--    if configuration.isActive == captureSession.isRunning {
--      return
--    }
--
-     // Start/Stop session
-     if configuration.isActive {
--      captureSession.startRunning()
-+      if !captureSession.isRunning {
-+        captureSession.startRunning()
+   private func checkIsActive(configuration: CameraConfiguration) {
+     if configuration.isActive == captureSession.isRunning {
++      if configuration.isActive {
++        delegate?.onCameraStarted()
 +      }
+       return
+     }
+ 
+@@ -260,6 +264,7 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
+       captureSession.startRunning()
        delegate?.onCameraStarted()
      } else {
 +      isExposureLocked = false
-+      if captureSession.isRunning {
-+        captureSession.stopRunning()
-+        delegate?.onCameraStopped()
-+      }
+       captureSession.stopRunning()
+       delegate?.onCameraStopped()
      }
-   }
- }
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift b/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift
 --- a/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.swift
-@@ -20,4 +20,26 @@
+@@ -20,4 +20,26 @@ extension CameraView {
        return nil
      }
    }
@@ -610,7 +980,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView+Focus.
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift b/node_modules/react-native-vision-camera/ios/React/CameraView.swift
 --- a/node_modules/react-native-vision-camera/ios/React/CameraView.swift
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraView.swift
-@@ -96,6 +96,7 @@
+@@ -96,6 +96,7 @@ public final class CameraView: UIView, CameraSessionDelegate, PreviewViewDelegat
    #endif
  
    // pragma MARK: Internal Properties
@@ -618,7 +988,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift 
    var cameraSession = CameraSession()
    var previewView: PreviewView?
    var isMounted = false
-@@ -112,6 +113,7 @@
+@@ -113,6 +114,7 @@ public final class CameraView: UIView, CameraSessionDelegate, PreviewViewDelegat
  
    override public init(frame: CGRect) {
      super.init(frame: frame)
@@ -626,7 +996,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift 
      cameraSession.delegate = self
      fpsSampleCollector.delegate = self
      updatePreview()
-@@ -126,11 +128,15 @@
+@@ -127,12 +129,16 @@ public final class CameraView: UIView, CameraSessionDelegate, PreviewViewDelegat
      super.willMove(toSuperview: newSuperview)
  
      if newSuperview != nil {
@@ -646,7 +1016,7 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraView.swift 
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m
 --- a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.m
-@@ -103,5 +103,29 @@
+@@ -103,5 +103,70 @@ @interface RCT_EXTERN_REMAP_MODULE (CameraView, CameraViewManager, RCTViewManage
                    : (NSDictionary*)point resolve
                    : (RCTPromiseResolveBlock)resolve reject
                    : (RCTPromiseRejectBlock)reject);
@@ -674,29 +1044,57 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +RCT_EXTERN_METHOD(getEquipmentModelStatus
 +                  : (RCTPromiseResolveBlock)resolve reject
 +                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(writeSessionSidecar
++                  : (nonnull NSString*)sessionId jsonContent
++                  : (nonnull NSString*)jsonContent resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(readAllSessionSidecars
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(deleteSessionSidecar
++                  : (nonnull NSString*)sessionId resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(classifyEquipmentInRegions
++                  : (nonnull NSString*)filePath leftRegion
++                  : (nonnull NSDictionary*)leftRegion centerRegion
++                  : (nonnull NSDictionary*)centerRegion resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(generateVideoThumbnail
++                  : (nonnull NSString*)videoPath sessionId
++                  : (nonnull NSString*)sessionId atTimeMs
++                  : (nonnull NSNumber*)atTimeMs resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(exportComposedVideo
++                  : (nonnull NSString*)videoPath overlaySpecJson
++                  : (nonnull NSString*)overlaySpecJson sessionId
++                  : (nonnull NSString*)sessionId resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(deleteTempFile
++                  : (nonnull NSString*)filePath resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(getAvailableStorageBytes
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
++RCT_EXTERN_METHOD(inspectVideoMetrics
++                  : (nonnull NSString*)videoPath resolve
++                  : (RCTPromiseResolveBlock)resolve reject
++                  : (RCTPromiseRejectBlock)reject);
  
  @end
 diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
 --- a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
 +++ b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
-@@ -11,6 +11,13 @@
- import AVFoundation
- import CoreLocation
- import Foundation
-+import Photos
-+import UIKit
-+import Vision
-+#if canImport(MLKitTextRecognitionJapanese) && canImport(MLKitVision)
-+  import MLKitTextRecognitionJapanese
-+  import MLKitVision
-+#endif
- 
- @objc(CameraViewManager)
- final class CameraViewManager: RCTViewManager {
-@@ -97,6 +104,207 @@
+@@ -107,6 +107,859 @@ final class CameraViewManager: RCTViewManager {
+     component.focus(point: CGPoint(x: x.doubleValue, y: y.doubleValue), promise: promise)
    }
  
-   @objc
++  @objc
 +  final func isExposureLockSupported(_ node: NSNumber?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
 +    let promise = Promise(resolver: resolve, rejecter: reject)
 +    guard let component = resolveCameraView(withTag: node) else {
@@ -885,6 +1283,658 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    ])
 +  }
 +
++  private static func sanitizeSessionId(_ rawId: String) -> String {
++    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
++    let filtered = rawId.unicodeScalars.filter { allowed.contains($0) }
++    let result = String(String.UnicodeScalarView(filtered))
++    return result.isEmpty ? "session_\(Int(Date().timeIntervalSince1970))" : result
++  }
++
++  private static func sessionsBaseDirectory() throws -> URL {
++    guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
++      throw NSError(domain: "BrewSessionStorage", code: 1, userInfo: [NSLocalizedDescriptionKey: "Documentsディレクトリが見つかりません。"])
++    }
++    let dir = docs.appendingPathComponent("BrewSessions", isDirectory: true)
++    if !FileManager.default.fileExists(atPath: dir.path) {
++      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
++    }
++    return dir
++  }
++
++  @objc
++  final func writeSessionSidecar(
++    _ sessionId: NSString,
++    jsonContent: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        let baseDir = try Self.sessionsBaseDirectory()
++        let safeId = Self.sanitizeSessionId(sessionId as String)
++        let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
++        if !FileManager.default.fileExists(atPath: sessionDir.path) {
++          try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true, attributes: nil)
++        }
++        let fileURL = sessionDir.appendingPathComponent("session.json")
++        try (jsonContent as String).write(to: fileURL, atomically: true, encoding: .utf8)
++        resolve(fileURL.path)
++      } catch {
++        reject("session/write-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func readAllSessionSidecars(
++    _ resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        let baseDir = try Self.sessionsBaseDirectory()
++        let entries = try FileManager.default.contentsOfDirectory(at: baseDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
++        var payloads: [String] = []
++        for entry in entries {
++          let jsonURL = entry.appendingPathComponent("session.json")
++          if FileManager.default.fileExists(atPath: jsonURL.path),
++             let content = try? String(contentsOf: jsonURL, encoding: .utf8) {
++            payloads.append(content)
++          }
++        }
++        resolve(payloads)
++      } catch {
++        reject("session/read-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func deleteSessionSidecar(
++    _ sessionId: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        let baseDir = try Self.sessionsBaseDirectory()
++        let safeId = Self.sanitizeSessionId(sessionId as String)
++        let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
++        if FileManager.default.fileExists(atPath: sessionDir.path) {
++          try FileManager.default.removeItem(at: sessionDir)
++        }
++        resolve(true)
++      } catch {
++        reject("session/delete-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func classifyEquipmentInRegions(
++    _ filePath: NSString,
++    leftRegion: NSDictionary,
++    centerRegion: NSDictionary,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .userInitiated).async {
++      let millPath = Bundle.main.path(forResource: "mill_classifier", ofType: "tflite")
++      let dripperPath = Bundle.main.path(forResource: "dripper_classifier", ofType: "tflite")
++
++      guard let millModelPath = millPath, let dripperModelPath = dripperPath else {
++        resolve([
++          "status": "model-not-bundled",
++          "millModelBundled": millPath != nil,
++          "dripperModelBundled": dripperPath != nil,
++          "runtimeLinked": false,
++        ])
++        return
++      }
++
++      #if canImport(TensorFlowLite)
++        let rawPath = filePath as String
++        let fileURL: URL = rawPath.hasPrefix("file://")
++          ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
++          : URL(fileURLWithPath: rawPath)
++
++        guard FileManager.default.fileExists(atPath: fileURL.path),
++              let sourceImage = UIImage(contentsOfFile: fileURL.path),
++              let cgImage = Self.normalizeImageOrientation(sourceImage).cgImage else {
++          reject("tflite/image-not-found", "推論対象の画像ファイルが読み込めません: \(fileURL.path)", nil)
++          return
++        }
++
++        let millLabels = ["comandante", "timemore", "1zpresso", "none_or_other"]
++        let dripperLabels = [
++          "hario_v60",
++          "hario_switch",
++          "kalita_wave",
++          "timemore_b75",
++          "cafec_flower",
++          "april_plastic_brewer",
++          "none_or_other",
++        ]
++
++        do {
++          let millCrop = Self.cropNormalizedCGImage(cgImage, region: leftRegion)
++          let dripperCrop = Self.cropNormalizedCGImage(cgImage, region: centerRegion)
++
++          let millResult = try millCrop.map {
++            try Self.runTfliteClassification(modelPath: millModelPath, cgImage: $0, labels: millLabels)
++          }
++          let dripperResult = try dripperCrop.map {
++            try Self.runTfliteClassification(modelPath: dripperModelPath, cgImage: $0, labels: dripperLabels)
++          }
++
++          var payload: [String: Any] = [
++            "status": "inferred",
++            "millModelBundled": true,
++            "dripperModelBundled": true,
++            "runtimeLinked": true,
++          ]
++          if let m = millResult {
++            payload["millLabel"] = m.label
++            payload["millConfidence"] = m.confidence
++          }
++          if let d = dripperResult {
++            payload["dripperLabel"] = d.label
++            payload["dripperConfidence"] = d.confidence
++          }
++          resolve(payload)
++        } catch {
++          reject("tflite/inference-failed", error.localizedDescription, error)
++        }
++      #else
++        resolve([
++          "status": "runtime-not-linked",
++          "millModelBundled": true,
++          "dripperModelBundled": true,
++          "runtimeLinked": false,
++        ])
++      #endif
++    }
++  }
++
++  private static func cropNormalizedCGImage(_ cgImage: CGImage, region: NSDictionary) -> CGImage? {
++    let rx = max(0.0, min(1.0, (region["x"] as? NSNumber)?.doubleValue ?? 0.0))
++    let ry = max(0.0, min(1.0, (region["y"] as? NSNumber)?.doubleValue ?? 0.0))
++    let rw = max(0.05, min(1.0 - rx, (region["width"] as? NSNumber)?.doubleValue ?? 1.0))
++    let rh = max(0.05, min(1.0 - ry, (region["height"] as? NSNumber)?.doubleValue ?? 1.0))
++    let imgW = Double(cgImage.width)
++    let imgH = Double(cgImage.height)
++    let rect = CGRect(
++      x: floor(rx * imgW),
++      y: floor(ry * imgH),
++      width: max(1.0, floor(rw * imgW)),
++      height: max(1.0, floor(rh * imgH))
++    )
++    return cgImage.cropping(to: rect)
++  }
++
++  #if canImport(TensorFlowLite)
++    private static func runTfliteClassification(
++      modelPath: String,
++      cgImage: CGImage,
++      labels: [String]
++    ) throws -> (label: String, confidence: Double) {
++      let interpreter = try Interpreter(modelPath: modelPath)
++      try interpreter.allocateTensors()
++      let inputTensor = try interpreter.input(at: 0)
++      let dims = inputTensor.shape.dimensions
++      let targetH = dims.count >= 3 ? dims[1] : 224
++      let targetW = dims.count >= 3 ? dims[2] : 224
++
++      let pixelCount = targetW * targetH
++      var rgbaBytes = [UInt8](repeating: 0, count: pixelCount * 4)
++      let colorSpace = CGColorSpaceCreateDeviceRGB()
++      guard let ctx = CGContext(
++        data: &rgbaBytes,
++        width: targetW,
++        height: targetH,
++        bitsPerComponent: 8,
++        bytesPerRow: targetW * 4,
++        space: colorSpace,
++        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
++      ) else {
++        throw NSError(domain: "TFLite", code: 2, userInfo: [NSLocalizedDescriptionKey: "224x224前処理コンテキストの作成に失敗しました。"])
++      }
++      ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: targetW, height: targetH))
++
++      if inputTensor.dataType == .uInt8 {
++        var rgb = Data(capacity: pixelCount * 3)
++        for i in 0..<pixelCount {
++          rgb.append(rgbaBytes[i * 4])
++          rgb.append(rgbaBytes[i * 4 + 1])
++          rgb.append(rgbaBytes[i * 4 + 2])
++        }
++        try interpreter.copy(rgb, toInputAt: 0)
++      } else {
++        var floats = [Float32](repeating: 0, count: pixelCount * 3)
++        for i in 0..<pixelCount {
++          floats[i * 3] = (Float32(rgbaBytes[i * 4]) - 127.5) / 127.5
++          floats[i * 3 + 1] = (Float32(rgbaBytes[i * 4 + 1]) - 127.5) / 127.5
++          floats[i * 3 + 2] = (Float32(rgbaBytes[i * 4 + 2]) - 127.5) / 127.5
++        }
++        let data = floats.withUnsafeBufferPointer { Data(buffer: $0) }
++        try interpreter.copy(data, toInputAt: 0)
++      }
++
++      try interpreter.invoke()
++      let outputTensor = try interpreter.output(at: 0)
++      var scores: [Double] = []
++      if outputTensor.dataType == .uInt8 {
++        let bytes = [UInt8](outputTensor.data)
++        scores = bytes.map { Double($0) / 255.0 }
++      } else {
++        let floats = outputTensor.data.withUnsafeBytes { Array($0.bindMemory(to: Float32.self)) }
++        scores = floats.map { Double($0) }
++      }
++
++      guard scores.count == labels.count else {
++        throw NSError(
++          domain: "TFLite",
++          code: 3,
++          userInfo: [
++            NSLocalizedDescriptionKey: "TFLite出力クラス数(\(scores.count))とアプリ定義ラベル数(\(labels.count))が一致しません。モデルを再学習・再配置してください。",
++          ]
++        )
++      }
++
++      var bestIdx = 0
++      var bestScore = -1.0
++      for (idx, sc) in scores.enumerated() where sc > bestScore {
++        bestScore = sc
++        bestIdx = idx
++      }
++      let resolvedLabel = labels[bestIdx]
++      return (label: resolvedLabel, confidence: max(0.0, min(1.0, bestScore)))
++    }
++  #endif
++
++  @objc
++  final func generateVideoThumbnail(
++    _ videoPath: NSString,
++    sessionId: NSString,
++    atTimeMs: NSNumber,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      let rawPath = videoPath as String
++      let fileURL: URL = rawPath.hasPrefix("file://")
++        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
++        : URL(fileURLWithPath: rawPath)
++
++      guard FileManager.default.fileExists(atPath: fileURL.path) else {
++        reject("thumbnail/video-not-found", "サムネイル抽出元の動画が見つかりません: \(fileURL.path)", nil)
++        return
++      }
++
++      do {
++        let asset = AVURLAsset(url: fileURL)
++        let generator = AVAssetImageGenerator(asset: asset)
++        generator.appliesPreferredTrackTransform = true
++        generator.maximumSize = CGSize(width: 640, height: 360)
++
++        let seconds = max(0.0, atTimeMs.doubleValue / 1000.0)
++        let cmTime = CMTime(seconds: seconds, preferredTimescale: 600)
++        let cgImg = try generator.copyCGImage(at: cmTime, actualTime: nil)
++        let uiImage = UIImage(cgImage: cgImg)
++        guard let jpegData = uiImage.jpegData(compressionQuality: 0.82) else {
++          reject("thumbnail/encode-failed", "JPEGサムネイルのエンコードに失敗しました。", nil)
++          return
++        }
++
++        let baseDir = try Self.sessionsBaseDirectory()
++        let safeId = Self.sanitizeSessionId(sessionId as String)
++        let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
++        if !FileManager.default.fileExists(atPath: sessionDir.path) {
++          try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true, attributes: nil)
++        }
++        let outURL = sessionDir.appendingPathComponent("thumbnail.jpg")
++        try jpegData.write(to: outURL, options: .atomic)
++        resolve("file://\(outURL.path)")
++      } catch {
++        reject("thumbnail/generation-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  @objc
++  final func exportComposedVideo(
++    _ videoPath: NSString,
++    overlaySpecJson: NSString,
++    sessionId: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .userInitiated).async {
++      let rawPath = videoPath as String
++      let fileURL: URL = rawPath.hasPrefix("file://")
++        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
++        : URL(fileURLWithPath: rawPath)
++
++      guard FileManager.default.fileExists(atPath: fileURL.path) else {
++        reject("export/source-not-found", "書き出し元の原本動画が見つかりません: \(fileURL.path)", nil)
++        return
++      }
++
++      guard let specData = (overlaySpecJson as String).data(using: .utf8),
++            let spec = (try? JSONSerialization.jsonObject(with: specData)) as? [String: Any] else {
++        reject("export/invalid-spec", "オーバーレイ設計図JSONの解析に失敗しました。", nil)
++        return
++      }
++
++      do {
++        let asset = AVURLAsset(url: fileURL)
++        guard let videoTrack = asset.tracks(withMediaType: .video).first else {
++          reject("export/no-video-track", "動画ファイルに映像トラックが見つかりません。", nil)
++          return
++        }
++
++        let composition = AVMutableComposition()
++        guard let compVideoTrack = composition.addMutableTrack(
++          withMediaType: .video,
++          preferredTrackID: kCMPersistentTrackID_Invalid
++        ) else {
++          reject("export/composition-failed", "コンポジション映像トラックの作成に失敗しました。", nil)
++          return
++        }
++
++        let timeRange = CMTimeRange(start: .zero, duration: asset.duration)
++        try compVideoTrack.insertTimeRange(timeRange, of: videoTrack, at: .zero)
++        compVideoTrack.preferredTransform = videoTrack.preferredTransform
++
++        if let audioTrack = asset.tracks(withMediaType: .audio).first,
++           let compAudioTrack = composition.addMutableTrack(
++             withMediaType: .audio,
++             preferredTrackID: kCMPersistentTrackID_Invalid
++           ) {
++          try? compAudioTrack.insertTimeRange(timeRange, of: audioTrack, at: .zero)
++        }
++
++        let naturalSize = videoTrack.naturalSize.applying(videoTrack.preferredTransform)
++        let renderSize = CGSize(width: abs(naturalSize.width), height: abs(naturalSize.height))
++
++        let videoComposition = AVMutableVideoComposition()
++        videoComposition.renderSize = renderSize
++        videoComposition.frameDuration = CMTime(value: 1, timescale: 30)
++
++        let instruction = AVMutableVideoCompositionInstruction()
++        instruction.timeRange = timeRange
++        let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: compVideoTrack)
++        layerInstruction.setTransform(videoTrack.preferredTransform, at: .zero)
++        instruction.layerInstructions = [layerInstruction]
++        videoComposition.instructions = [instruction]
++
++        // CoreAnimation 非破壊レイヤー焼き込み（Stagger Animation + 豆・レシピ・投数キュー）
++        let parentLayer = CALayer()
++        let videoLayer = CALayer()
++        let overlayLayer = CALayer()
++        parentLayer.frame = CGRect(origin: .zero, size: renderSize)
++        videoLayer.frame = CGRect(origin: .zero, size: renderSize)
++        overlayLayer.frame = CGRect(origin: .zero, size: renderSize)
++
++        let scale = max(1.0, renderSize.width / 1280.0)
++
++        // 右下：豆情報カード（Beige #D9CBB7）
++        let beanCard = CALayer()
++        let cardW = 420.0 * scale
++        let cardH = 110.0 * scale
++        beanCard.frame = CGRect(x: renderSize.width - cardW - 32.0 * scale, y: 28.0 * scale, width: cardW, height: cardH)
++        beanCard.backgroundColor = UIColor(red: 0.85, green: 0.80, blue: 0.72, alpha: 0.90).cgColor
++        beanCard.cornerRadius = 8.0 * scale
++
++        let beanTitleLayer = CATextLayer()
++        beanTitleLayer.string = (spec["beanSummaryLine"] as? String) ?? "COFFEE VIDEO MEMO"
++        beanTitleLayer.fontSize = 20.0 * scale
++        beanTitleLayer.foregroundColor = UIColor(red: 0.10, green: 0.10, blue: 0.09, alpha: 1.0).cgColor
++        beanTitleLayer.frame = CGRect(x: 14.0 * scale, y: 50.0 * scale, width: cardW - 28.0 * scale, height: 32.0 * scale)
++        beanTitleLayer.contentsScale = 2.0
++        beanCard.addSublayer(beanTitleLayer)
++
++        let recipeLayer = CATextLayer()
++        recipeLayer.string = (spec["recipeLine"] as? String) ?? ""
++        recipeLayer.fontSize = 14.0 * scale
++        recipeLayer.foregroundColor = UIColor(red: 0.20, green: 0.20, blue: 0.18, alpha: 1.0).cgColor
++        recipeLayer.frame = CGRect(x: 14.0 * scale, y: 18.0 * scale, width: cardW - 28.0 * scale, height: 24.0 * scale)
++        recipeLayer.contentsScale = 2.0
++        beanCard.addSublayer(recipeLayer)
++        overlayLayer.addSublayer(beanCard)
++
++        // 左上：投数・流速 Stagger Animation キューレイヤー
++        if let cues = spec["cues"] as? [[String: Any]] {
++          for cue in cues {
++            let startSec = (cue["startSec"] as? NSNumber)?.doubleValue ?? 0.0
++            let endSec = max(startSec + 1.0, (cue["endSec"] as? NSNumber)?.doubleValue ?? 3.0)
++            let title = (cue["phaseTitle"] as? String) ?? "POUR"
++            let metrics = (cue["metricsLine"] as? String) ?? ""
++            let stagger = (cue["staggerDelaySec"] as? NSNumber)?.doubleValue ?? 0.08
++
++            let phaseLayer = CATextLayer()
++            phaseLayer.string = "● \(title)"
++            phaseLayer.fontSize = 22.0 * scale
++            phaseLayer.foregroundColor = UIColor(red: 0.78, green: 0.95, blue: 0.29, alpha: 1.0).cgColor
++            phaseLayer.backgroundColor = UIColor(red: 0.10, green: 0.10, blue: 0.09, alpha: 0.82).cgColor
++            phaseLayer.cornerRadius = 6.0 * scale
++            phaseLayer.frame = CGRect(x: 32.0 * scale, y: renderSize.height - 86.0 * scale, width: 340.0 * scale, height: 36.0 * scale)
++            phaseLayer.opacity = 0.0
++            phaseLayer.contentsScale = 2.0
++
++            let fadeIn = CABasicAnimation(keyPath: "opacity")
++            fadeIn.fromValue = 0.0
++            fadeIn.toValue = 1.0
++            fadeIn.duration = 0.25
++            fadeIn.beginTime = AVCoreAnimationBeginTimeAtZero + startSec
++            fadeIn.fillMode = .forwards
++            fadeIn.isRemovedOnCompletion = false
++            phaseLayer.add(fadeIn, forKey: "fadeIn")
++
++            let fadeOut = CABasicAnimation(keyPath: "opacity")
++            fadeOut.fromValue = 1.0
++            fadeOut.toValue = 0.0
++            fadeOut.duration = 0.25
++            fadeOut.beginTime = AVCoreAnimationBeginTimeAtZero + endSec
++            fadeOut.fillMode = .forwards
++            fadeOut.isRemovedOnCompletion = false
++            phaseLayer.add(fadeOut, forKey: "fadeOut")
++            overlayLayer.addSublayer(phaseLayer)
++
++            let metricsLayer = CATextLayer()
++            metricsLayer.string = metrics
++            metricsLayer.fontSize = 18.0 * scale
++            metricsLayer.foregroundColor = UIColor(red: 0.96, green: 0.94, blue: 0.91, alpha: 1.0).cgColor
++            metricsLayer.backgroundColor = UIColor(red: 0.10, green: 0.10, blue: 0.09, alpha: 0.76).cgColor
++            metricsLayer.cornerRadius = 5.0 * scale
++            metricsLayer.frame = CGRect(x: 32.0 * scale, y: renderSize.height - 128.0 * scale, width: 380.0 * scale, height: 32.0 * scale)
++            metricsLayer.opacity = 0.0
++            metricsLayer.contentsScale = 2.0
++
++            let mFadeIn = CABasicAnimation(keyPath: "opacity")
++            mFadeIn.fromValue = 0.0
++            mFadeIn.toValue = 1.0
++            mFadeIn.duration = 0.25
++            mFadeIn.beginTime = AVCoreAnimationBeginTimeAtZero + startSec + stagger
++            mFadeIn.fillMode = .forwards
++            mFadeIn.isRemovedOnCompletion = false
++            metricsLayer.add(mFadeIn, forKey: "mFadeIn")
++
++            let mFadeOut = CABasicAnimation(keyPath: "opacity")
++            mFadeOut.fromValue = 1.0
++            mFadeOut.toValue = 0.0
++            mFadeOut.duration = 0.25
++            mFadeOut.beginTime = AVCoreAnimationBeginTimeAtZero + endSec
++            mFadeOut.fillMode = .forwards
++            mFadeOut.isRemovedOnCompletion = false
++            metricsLayer.add(mFadeOut, forKey: "mFadeOut")
++            overlayLayer.addSublayer(metricsLayer)
++          }
++        }
++
++        parentLayer.addSublayer(videoLayer)
++        parentLayer.addSublayer(overlayLayer)
++        videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(
++          postProcessingAsVideoLayer: videoLayer,
++          in: parentLayer
++        )
++
++        let baseDir = try Self.sessionsBaseDirectory()
++        let safeId = Self.sanitizeSessionId(sessionId as String)
++        let sessionDir = baseDir.appendingPathComponent(safeId, isDirectory: true)
++        if !FileManager.default.fileExists(atPath: sessionDir.path) {
++          try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true, attributes: nil)
++        }
++        let outURL = sessionDir.appendingPathComponent("export.mp4")
++        if FileManager.default.fileExists(atPath: outURL.path) {
++          try FileManager.default.removeItem(at: outURL)
++        }
++
++        guard let exportSession = AVAssetExportSession(
++          asset: composition,
++          presetName: AVAssetExportPresetHighestQuality
++        ) else {
++          reject("export/session-init-failed", "AVAssetExportSession の初期化に失敗しました。", nil)
++          return
++        }
++
++        exportSession.outputURL = outURL
++        exportSession.outputFileType = .mp4
++        exportSession.videoComposition = videoComposition
++        exportSession.shouldOptimizeForNetworkUse = true
++
++        exportSession.exportAsynchronously {
++          switch exportSession.status {
++          case .completed:
++            resolve("file://\(outURL.path)")
++          case .failed, .cancelled:
++            let msg = exportSession.error?.localizedDescription ?? "動画書き出しに失敗しました。"
++            reject("export/render-failed", msg, exportSession.error)
++          default:
++            reject("export/unknown-status", "動画書き出しが予期せぬ状態で終了しました。", nil)
++          }
++        }
++      } catch {
++        reject("export/failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  /// アプリの一時ディレクトリ / キャッシュ / BrewSessions 配下の不要ファイルのみ安全に削除する
++  @objc
++  final func deleteTempFile(
++    _ filePath: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      let rawPath = (filePath as String).trimmingCharacters(in: .whitespacesAndNewlines)
++      guard !rawPath.isEmpty else {
++        resolve(false)
++        return
++      }
++      let fileURL = rawPath.hasPrefix("file://")
++        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
++        : URL(fileURLWithPath: rawPath)
++      let standardizedPath = fileURL.standardizedFileURL.path
++
++      let allowedRoots: [String] = [
++        FileManager.default.temporaryDirectory.standardizedFileURL.path,
++        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.standardizedFileURL.path,
++        (try? Self.sessionsBaseDirectory().standardizedFileURL.path),
++      ].compactMap { $0 }
++
++      let isAllowed = allowedRoots.contains { root in
++        standardizedPath.hasPrefix(root)
++      }
++      guard isAllowed else {
++        resolve(false)
++        return
++      }
++
++      if !FileManager.default.fileExists(atPath: standardizedPath) {
++        resolve(true)
++        return
++      }
++      do {
++        try FileManager.default.removeItem(atPath: standardizedPath)
++        resolve(true)
++      } catch {
++        reject("storage/delete-temp-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  /// 端末の空きストレージ容量（バイト）を取得する（4K録画・書き出し前の容量チェック用）
++  @objc
++  final func getAvailableStorageBytes(
++    _ resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      do {
++        let docURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
++          ?? FileManager.default.temporaryDirectory
++        let values = try docURL.resourceValues(forKeys: [
++          .volumeAvailableCapacityForImportantUsageKey,
++          .volumeAvailableCapacityKey,
++        ])
++        if let important = values.volumeAvailableCapacityForImportantUsage, important > 0 {
++          resolve(NSNumber(value: Double(important)))
++          return
++        }
++        if let normal = values.volumeAvailableCapacity, normal >= 0 {
++          resolve(NSNumber(value: Double(normal)))
++          return
++        }
++        reject("storage/capacity-unavailable", "空き容量を取得できませんでした。", nil)
++      } catch {
++        reject("storage/capacity-failed", error.localizedDescription, error)
++      }
++    }
++  }
++
++  /// 録画済みMP4ファイルの実フレームレート・解像度・長さを計測する（30fpsフレームドロップ検証用）
++  @objc
++  final func inspectVideoMetrics(
++    _ videoPath: NSString,
++    resolve: @escaping RCTPromiseResolveBlock,
++    reject: @escaping RCTPromiseRejectBlock
++  ) {
++    DispatchQueue.global(qos: .utility).async {
++      let rawPath = (videoPath as String).trimmingCharacters(in: .whitespacesAndNewlines)
++      guard !rawPath.isEmpty else {
++        reject("video/empty-path", "動画ファイルパスが空です。", nil)
++        return
++      }
++      let fileURL = rawPath.hasPrefix("file://")
++        ? (URL(string: rawPath) ?? URL(fileURLWithPath: rawPath))
++        : URL(fileURLWithPath: rawPath)
++      guard FileManager.default.fileExists(atPath: fileURL.path) else {
++        reject("video/not-found", "動画ファイルが見つかりません。", nil)
++        return
++      }
++      let asset = AVURLAsset(url: fileURL)
++      guard let videoTrack = asset.tracks(withMediaType: .video).first else {
++        reject("video/no-track", "映像トラックが見つかりません。", nil)
++        return
++      }
++      let nominalFps = Double(videoTrack.nominalFrameRate)
++      let naturalSize = videoTrack.naturalSize.applying(videoTrack.preferredTransform)
++      let width = Int(abs(naturalSize.width))
++      let height = Int(abs(naturalSize.height))
++      let durationSec = CMTimeGetSeconds(asset.duration)
++      let durationMs = durationSec.isFinite && durationSec > 0 ? durationSec * 1000.0 : 0.0
++
++      resolve([
++        "nominalFps": nominalFps.isFinite ? nominalFps : 0.0,
++        "width": width,
++        "height": height,
++        "durationMs": durationMs,
++      ])
++    }
++  }
++
 +  private static func normalizeImageOrientation(_ image: UIImage) -> UIImage {
 +    if image.imageOrientation == .up {
 +      return image
@@ -897,11 +1947,10 @@ diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager
 +    }
 +  }
 +
-+  @objc
+   @objc
    final func getCameraPermissionStatus() -> String {
      let status = AVCaptureDevice.authorizationStatus(for: .video)
-     return status.descriptor
-@@ -147,7 +355,17 @@
+@@ -159,7 +1012,17 @@ final class CameraViewManager: RCTViewManager {
  
    // MARK: Private
  

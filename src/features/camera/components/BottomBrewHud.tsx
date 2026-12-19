@@ -29,6 +29,7 @@ export interface BottomBrewHudProps {
   canStartAutoPourDetection: boolean;
   lastRecordedVideo: RecordedVideoInfo | null;
   recordingError: string | null;
+  measuredFpsNotice?: string | null;
   beanOcrResult: BeanOcrSessionResult | null;
   equipmentSnapshot: EquipmentInferenceSnapshot | null;
   scaleConnectionState?: TimemoreScaleConnectionState;
@@ -82,6 +83,7 @@ export function BottomBrewHud({
   aeErrorMessage,
   lastRecordedVideo,
   recordingError,
+  measuredFpsNotice,
   beanOcrResult,
   equipmentSnapshot,
   scaleConnectionState = 'disconnected',
@@ -122,6 +124,14 @@ export function BottomBrewHud({
   const alertMessage = recordingError ?? blockingReason ?? aeErrorMessage;
 
   const isScaleConnected = scaleConnectionState === 'connected';
+  const batteryPercent =
+    isScaleConnected && scaleSnapshot ? scaleSnapshot.batteryPercent : null;
+  const isLowBattery = batteryPercent !== null && batteryPercent <= 20;
+  const batteryBadgeText =
+    batteryPercent !== null
+      ? `BAT ${Math.round(batteryPercent)}%${isLowBattery ? '!' : ''}`
+      : null;
+
   const weightBadgeText =
     isScaleConnected && scaleSnapshot
       ? `${scaleSnapshot.weightGrams.toFixed(1)} g (${scaleSnapshot.flowRateGramsPerSec.toFixed(1)} g/s)`
@@ -201,9 +211,11 @@ export function BottomBrewHud({
           </View>
         ) : (
           <Text style={styles.miniFoot} numberOfLines={1}>
-            {equipmentSnapshot?.readiness === 'ready'
-              ? `TFLite 2モデル準備完了 (フリッカー防止: ${flickerPreset.shortHzLabel})`
-              : `TFLite学習モデル待機中 (フリッカー防止: ${flickerPreset.shortHzLabel})`}
+            {measuredFpsNotice
+              ? measuredFpsNotice
+              : equipmentSnapshot?.readiness === 'ready'
+                ? `TFLite 2モデル準備完了 (フリッカー防止: ${flickerPreset.shortHzLabel})`
+                : `TFLite学習モデル待機中 (フリッカー防止: ${flickerPreset.shortHzLabel})`}
           </Text>
         )}
       </View>
@@ -221,7 +233,18 @@ export function BottomBrewHud({
         onPress={onPressExtractionCard}>
         <View style={styles.dataEyebrow}>
           <Text style={styles.eyebrowText}>03  /  POUR TIMESTAMPS</Text>
-          <Text style={styles.statusPillAcid}>{weightBadgeText}</Text>
+          <View style={styles.scaleBadgesRow}>
+            {batteryBadgeText ? (
+              <Text
+                style={[
+                  styles.batteryBadge,
+                  isLowBattery && styles.batteryBadgeLow,
+                ]}>
+                {batteryBadgeText}
+              </Text>
+            ) : null}
+            <Text style={styles.statusPillAcid}>{weightBadgeText}</Text>
+          </View>
         </View>
 
         {lastRecordedVideo ? (
@@ -309,6 +332,25 @@ const styles = StyleSheet.create({
     fontSize: 8.5,
     fontWeight: '800',
     letterSpacing: 0.6,
+  },
+  scaleBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  batteryBadge: {
+    color: BREW_THEME.oatmeal,
+    backgroundColor: 'rgba(232, 223, 209, 0.14)',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 2,
+    fontSize: 7.5,
+    fontWeight: '800',
+    fontFamily: 'Courier',
+  },
+  batteryBadgeLow: {
+    color: '#FFFFFF',
+    backgroundColor: BREW_THEME.verm,
   },
   cardMainValue: {
     color: BREW_THEME.ivory,

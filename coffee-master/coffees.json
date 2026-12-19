@@ -1,0 +1,240 @@
+[
+  {
+    "id": "coffee-glitch-ethiopia-tamiru",
+    "roasterId": "roaster-glitch",
+    "originIds": [
+      "origin-ethiopia-alo-village"
+    ],
+    "name": "ETHIOPIA TAMIRU TADESSE ALO VILLAGE",
+    "nameJa": "エチオピア・タミル (Natural)",
+    "aliases": [
+      "TAMIRU",
+      "ALO VILLAGE",
+      "エチオピア・タミル"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "74158"
+    ],
+    "process": "natural",
+    "processDetail": null,
+    "roastLevel": "light",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-glitch-colombia-el-diviso",
+    "roasterId": "roaster-glitch",
+    "originIds": [
+      "origin-colombia-el-diviso"
+    ],
+    "name": "COLOMBIA HUILA EL DIVISO NESTOR LASSO",
+    "nameJa": "コロンビア・エルディビソ (Ombligon)",
+    "aliases": [
+      "EL DIVISO",
+      "NESTOR LASSO",
+      "コロンビア・エルディビソ"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "Ombligon"
+    ],
+    "process": "anaerobic_natural",
+    "processDetail": null,
+    "roastLevel": "light",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-glitch-kenya-gatomboya",
+    "roasterId": "roaster-glitch",
+    "originIds": [
+      "origin-kenya-gatomboya-factory"
+    ],
+    "name": "KENYA NYERI GATOMBOYA",
+    "nameJa": "ケニア・ガトンボヤ (Washed)",
+    "aliases": [
+      "GATOMBOYA",
+      "ケニア・ガトンボヤ"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "SL28",
+      "SL34"
+    ],
+    "process": "washed",
+    "processDetail": null,
+    "roastLevel": "light",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-leaves-ethiopia-hamasho",
+    "roasterId": "roaster-leaves",
+    "originIds": [
+      "origin-ethiopia-hamasho"
+    ],
+    "name": "ETHIOPIA SIDAMA HAMASHO",
+    "nameJa": "エチオピア・ハマショ (Washed)",
+    "aliases": [
+      "HAMASHO",
+      "エチオピア・ハマショ"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "Heirloom"
+    ],
+    "process": "washed",
+    "processDetail": null,
+    "roastLevel": "light",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://leavescoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-leaves-colombia-el-paraiso",
+    "roasterId": "roaster-leaves",
+    "originIds": [
+      "origin-colombia-el-paraiso"
+    ],
+    "name": "COLOMBIA CAUCA EL PARAISO DIEGO SAMUEL",
+    "nameJa": "コロンビア・エルパライソ",
+    "aliases": [
+      "EL PARAISO",
+      "DIEGO SAMUEL",
+      "コロンビア・エルパライソ"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "Castillo"
+    ],
+    "process": "double_anaerobic_washed",
+    "processDetail": null,
+    "roastLevel": "light",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://leavescoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-onibus-kenya-karatina",
+    "roasterId": "roaster-onibus",
+    "originIds": [
+      "origin-kenya-karatina-factory"
+    ],
+    "name": "KENYA NYERI KARATINA",
+    "nameJa": "ケニア・カラティナ (Washed)",
+    "aliases": [
+      "KARATINA",
+      "ケニア・カラティナ"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "SL28",
+      "SL34"
+    ],
+    "process": "washed",
+    "processDetail": null,
+    "roastLevel": "light_medium",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://onibuscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-onibus-rwanda-gitwe",
+    "roasterId": "roaster-onibus",
+    "originIds": [
+      "origin-rwanda-gitwe-washing-station"
+    ],
+    "name": "RWANDA NYAMASHEKE GITWE",
+    "nameJa": "ルワンダ・ニャマシェケ",
+    "aliases": [
+      "GITWE",
+      "NYAMASHEKE",
+      "ルワンダ・ニャマシェケ"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "Bourbon"
+    ],
+    "process": "washed",
+    "processDetail": null,
+    "roastLevel": "light_medium",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://onibuscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "coffee-kurasu-guatemala-el-injerto",
+    "roasterId": "roaster-kurasu",
+    "originIds": [
+      "origin-guatemala-el-injerto"
+    ],
+    "name": "GUATEMALA HUEHUETENANGO EL INJERTO",
+    "nameJa": "グアテマラ・エルインヘルト",
+    "aliases": [
+      "EL INJERTO",
+      "グアテマラ・エルインヘルト"
+    ],
+    "coffeeType": "single_origin",
+    "varieties": [
+      "Bourbon"
+    ],
+    "process": "washed",
+    "processDetail": null,
+    "roastLevel": "medium",
+    "tastingNotes": [],
+    "harvestYear": null,
+    "lotNumber": null,
+    "productUrl": null,
+    "status": "unknown",
+    "sourceUrls": [
+      "https://jp.kurasu.kyoto/"
+    ],
+    "verifiedAt": "2026-12-09"
+  }
+]

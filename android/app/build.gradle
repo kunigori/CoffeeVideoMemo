@@ -78,12 +78,18 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.coffeevideomemo"
+    androidResources {
+        noCompress += ["tflite"]
+    }
     defaultConfig {
         applicationId "com.coffeevideomemo"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        manifestPlaceholders = [
+            GOOGLE_MAPS_API_KEY: project.findProperty("GOOGLE_MAPS_API_KEY") ?: ""
+        ]
     }
     signingConfigs {
         debug {
@@ -110,6 +116,7 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

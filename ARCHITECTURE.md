@@ -93,7 +93,7 @@ shared       → 外側のアプリ固有層に依存しない
 
 ## 4. ディレクトリ構成
 
-### 4.1 現在の実装構成（Sprint 1〜Sprint 2/3 先行基盤）
+### 4.1 現在の実装構成（Phase 1〜Phase 3 先行統合基盤）
 
 必要のない空ディレクトリや未使用のプレースホルダーファイルは作成せず、実装済みの機能のみを配置している。
 
@@ -106,46 +106,106 @@ CoffeeVideoMemo/
 ├── package.json
 ├── tsconfig.json
 ├── babel.config.js
+├── .github/
+│   └── workflows/
+│       └── ci.yml                                  # 無料枠Linux(ubuntu-latest) CI: typecheck / lint / jest
+├── scripts/
+│   ├── apply-patches.js                            # ゼロ依存・冪等ネイティブパッチ適用（postinstall）
+│   └── validate-coffee-master.js                   # coffee-master/ のスキーマ・外部キー・座標・リダイレクト自動検証
+├── coffee-master/                                  # 正規化マスタデータ（ロースター/店舗/生産地・農園/商品/国/リダイレクト）
+│   ├── roasters.json
+│   ├── roaster_locations.json
+│   ├── origins.json
+│   ├── coffees.json
+│   ├── countries.json
+│   ├── id_redirects.json                           # 統合済み旧ID → 正規IDリダイレクトマップ
+│   ├── metadata.json                               # バージョン・件数・OCR照合しきい値ポリシー
+│   └── schemas/                                    # 各マスタの JSON Schema (Draft 2020-12)
+├── ml/
+│   ├── labels.json                                 # ミル4クラス・ドリッパー7クラスの正規ラベル定義（TS/iOS/Android/Python共通）
+│   ├── collect_web_images.py                       # Web画像自動収集・64bit dHash重複排除・RGB正規化スクリプト
+│   ├── train_equipment_models.py                   # MobileNetV2 2段階転移学習 & TFLite書き出し・契約検証スクリプト
+│   ├── verify_tflite_models.py                     # 書き出し済み.tfliteのテンソル仕様検証・単体推論確認ツール
+│   ├── CoffeeVideoMemo_Equipment_TFLite_Colab.ipynb # Google Colab 無料GPU(T4) Web収集＋学習Notebook
+│   ├── install_models_to_app.sh                    # 学習済み.tfliteのiOS/Android規定配置スクリプト
+│   ├── output/                                     # 学習・検証済み mill_classifier.tflite / dripper_classifier.tflite
+│   └── README.md                                   # 撮影ガイド・学習手順書
 ├── patches/
-│   └── react-native-vision-camera+4.5.3.patch      # VisionCamera v4 へのAEロック・写真保存・右領域クロップOCRパッチ
+│   └── react-native-vision-camera+4.5.3.patch      # VisionCamera v4 へのAEロック・写真保存・OCR・TFLite・JSON・サムネイル・書き出し・容量/FPS検証パッチ
 ├── ios/                                            # iOSネイティブプロジェクト
 ├── android/                                        # Androidネイティブプロジェクト
 ├── src/
+│   ├── app/
+│   │   └── AppShell.tsx                            # 4主要画面 (CAMERA / MEDIA・RECORD / MAP / SETTINGS) の調停と共通BrewSessionストア
 │   ├── domain/                                     # 機能横断の純粋ドメインロジック・モデル
-│   │   ├── beanCatalog.json                        # スペシャルティコーヒー豆マスタデータ
-│   │   ├── beanMatcher.ts                          # OCR誤読補正 + 2段階ファジー照合（ロースター絞り込み → 農園・産地スコア）
+│   │   ├── coffeeMaster.ts                         # coffee-master/ 正規化データ統合・IDリダイレクト解決・拠点選択・親産地フォールバック・項目別OCR照合
+│   │   ├── beanMatcher.ts                          # OCR誤読補正 + 2段階ファジー照合（coffee-master/ 接続・未登録商品時の合成推論対応）
+│   │   ├── brewSession.ts                          # BrewSession JSONサイドカーモデル・拠点ピン切替・カスタム豆登録・タイムライン同期・公開設定ロジック
+│   │   ├── communityBrewSamples.ts                 # MAP他ユーザー公開記録レイヤー用サンプルデータ（自分の記録とは完全分離）
+│   │   ├── pourStateMachine.ts                     # 重量・流速からの抽出開始/蒸らし/投数/終了/風袋引き自動判定状態マシン
 │   │   └── timemoreScaleProtocol.ts                # Timemore Black Mirror Dot (TES017) BLEフレームデコーダ・CRC検証・移動平均流速・動画同期ログ
+│   ├── platform/
+│   │   └── storageService.ts                       # 空きストレージ容量確認・一時ファイル安全削除・録画MP4実測FPS検証・書き出し動画写真保存
+│   ├── repositories/
+│   │   └── brewSessionRepository.ts                # ローカルファースト session.json 永続化・非破壊更新リポジトリ
+│   ├── shared/
+│   │   ├── theme.ts                                # 設計書§13準拠カラーシステム（Ivory/Beige/Brown/Charcoal/Black + Cobalt/Vermilion/AcidLime）
+│   │   ├── components/
+│   │   │   └── GlobalNavRail.tsx                   # 全4画面共通の横向き左端シングルレール
+│   │   └── diagnostics/
+│   │       └── diagnosticLogger.ts                 # PII・画像データ自動マスク付きの構造化診断ログリングバッファ
 │   └── features/
-│       └── camera/                                 # カメラ撮影機能モジュール
-│           ├── screens/
-│           │   └── CameraScreen.tsx
-│           ├── components/
-│           │   ├── MainNavRail.tsx
-│           │   ├── CameraToolColumn.tsx
-│           │   ├── OptionFlyoutOverlay.tsx
-│           │   ├── PlacementGuideOverlay.tsx       # 3分割配置ガイドUI（左:ミル / 中央:ドリッパー・スケール / 右:豆袋）
-│           │   ├── TopStatusHud.tsx
-│           │   ├── BottomBrewHud.tsx
-│           │   └── RecordingControls.tsx
-│           ├── hooks/
-│           │   ├── useCameraConfig.ts              # 4K・30fps固定フォーマット選択・カメラ状態管理
-│           │   ├── useExposureLock.ts              # AEロックのUI向け7状態管理
-│           │   └── useTimemoreScale.ts             # TES017 10Hz受信Ref分離・150msスロットリングUI更新・REC同期記録
-│           ├── services/
-│           │   ├── exposureLockService.ts          # AEロック共通API（ネイティブ連携）
-│           │   ├── recordingService.ts             # 録画開始/停止・30fpsタイムコード・写真フォルダ保存
-│           │   ├── beanOcrService.ts               # 静止画撮影 + 右枠クロップオンデバイスOCR + 豆ファジー推論
-│           │   ├── equipmentInferenceService.ts    # パターンA 2モデルTFLite（mill_classifier / dripper_classifier）境界
-│           │   └── timemoreScaleService.ts         # TES017 BLEスキャン(0xFFF0)・ハンドシェイク(0xFFF2)・Notify(0xFFF1)・Tare送信
-│           ├── constants.ts                        # TARGET_FPS=30、4K解像度、3分割配置ゾーン座標定義
-│           └── types.ts                            # カメラ録画状態・録画ファイルメタデータ型
+│       ├── camera/                                 # カメラ撮影機能モジュール
+│       │   ├── screens/
+│       │   │   └── CameraScreen.tsx
+│       │   ├── components/
+│       │   │   ├── MainNavRail.tsx
+│       │   │   ├── CameraToolColumn.tsx
+│       │   │   ├── OptionFlyoutOverlay.tsx
+│       │   │   ├── PlacementGuideOverlay.tsx       # サイドビュー専用ガイド（水平線・垂直中心軸・ドリッパー/サーバー/スケール目安）+ 3認識エリア状態表示
+│       │   │   ├── TopStatusHud.tsx
+│       │   │   ├── BottomBrewHud.tsx
+│       │   │   └── RecordingControls.tsx
+│       │   ├── hooks/
+│       │   │   ├── useCameraConfig.ts              # 4K・30fps固定フォーマット選択・カメラ状態管理
+│       │   │   ├── useExposureLock.ts              # AEロックのUI向け7状態管理
+│       │   │   └── useTimemoreScale.ts             # TES017 10Hz受信Ref分離・150msスロットリングUI更新・状態マシン連動
+│       │   ├── services/
+│       │   │   ├── exposureLockService.ts          # AEロック共通API（ネイティブ連携）
+│       │   │   ├── recordingService.ts             # 録画開始/停止・30fpsタイムコード・写真フォルダ保存・サムネイル生成
+│       │   │   ├── beanOcrService.ts               # 複数フレーム静止画撮影 + 右枠クロップオンデバイスOCR + 一時JPEG自動削除
+│       │   │   ├── equipmentInferenceService.ts    # パターンA 2モデルTFLite（mill_classifier / dripper_classifier）境界
+│       │   │   └── timemoreScaleService.ts         # TES017 BLEスキャン・PoweredOff検知・指数バックオフ自動再接続・Tare送信
+│       │   ├── constants.ts
+│       │   └── types.ts
+│       ├── library/                                # MEDIA / RECORD 統合機能モジュール
+│       │   ├── screens/
+│       │   │   └── LibraryScreen.tsx               # MEDIA(実MP4再生＋シークバー/±5s＋書き出し/共有/保存) ⇄ RECORD(事後修正・削除・公開設定)
+│       │   ├── components/
+│       │   │   ├── BrewCurveChart.tsx              # 重量・流速グラフ
+│       │   │   ├── RecordMetadataEditor.tsx        # OCR候補確定・豆カタログ/カスタム自由入力・レシピ・投数・器具の非破壊事後修正UI
+│       │   │   └── StaggerPlaybackOverlay.tsx      # 投数・フェーズ連動のStagger Animation非破壊オーバーレイ
+│       │   └── services/
+│       │       └── videoExportService.ts           # オフライン動画書き出し合成（Stagger Animation焼き込み）境界
+│       ├── map/                                    # MAP 機能モジュール
+│       │   ├── screens/
+│       │   │   └── MapScreen.tsx                   # Google Maps(PROVIDER_GOOGLE)・遍歴サマリー・国/精製フィルター・公開レイヤー・HALF/FULLボトムシート
+│       │   └── mapProjection.ts                    # リージョン管理・ズーム換算・地点集約・クラスタリング・遍歴統計/フィルター
+│       └── settings/                               # SETTINGS 機能モジュール
+│           └── screens/
+│               └── SettingsScreen.tsx              # カメラ・BLE・空き容量・ローカルJSON・Wi-Fi自動送信キュー・診断ログビューア
 └── __tests__/
     ├── App.test.tsx
     ├── beanMatcher.test.ts
     ├── beanOcrService.test.ts
+    ├── brewSession.test.ts
     ├── cameraConfig.test.ts
+    ├── diagnosticAndStorage.test.ts
+    ├── equipmentAndExport.test.ts
     ├── exposureLock.test.ts
+    ├── pourStateMachine.test.ts
     ├── recordingService.test.ts
+    ├── screensIntegration.test.tsx
     └── timemoreScale.test.ts
 ```
 

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2.0.0",
+  "inputSpec": {
+    "width": 224,
+    "height": 224,
+    "channels": 3,
+    "dtype": "float32",
+    "normalization": "(pixel - 127.5) / 127.5",
+    "valueRange": [-1.0, 1.0],
+    "outputActivation": "softmax",
+    "confidenceThreshold": 0.6
+  },
+  "models": {
+    "mill": {
+      "fileName": "mill_classifier.tflite",
+      "labels": [
+        "comandante",
+        "timemore",
+        "1zpresso",
+        "none_or_other"
+      ],
+      "displayNames": {
+        "comandante": "Comandante",
+        "timemore": "TIMEMORE",
+        "1zpresso": "1Zpresso",
+        "none_or_other": null
+      }
+    },
+    "dripper": {
+      "fileName": "dripper_classifier.tflite",
+      "labels": [
+        "hario_v60",
+        "hario_switch",
+        "kalita_wave",
+        "timemore_b75",
+        "cafec_flower",
+        "april_plastic_brewer",
+        "none_or_other"
+      ],
+      "displayNames": {
+        "hario_v60": "HARIO V60",
+        "hario_switch": "HARIO V60 Immersion Switch",
+        "kalita_wave": "Kalita Wave",
+        "timemore_b75": "TIMEMORE B75",
+        "cafec_flower": "CAFEC フラワードリッパー",
+        "april_plastic_brewer": "April Plastic Brewer",
+        "none_or_other": null
+      },
+      "shapes": {
+        "hario_v60": "円錐",
+        "hario_switch": "円錐（浸漬）",
+        "kalita_wave": "フラットボトム",
+        "timemore_b75": "フラットボトム",
+        "cafec_flower": "円錐",
+        "april_plastic_brewer": "フラットボトム",
+        "none_or_other": null
+      }
+    }
+  }
+}

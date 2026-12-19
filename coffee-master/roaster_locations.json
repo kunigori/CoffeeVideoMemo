@@ -1,0 +1,6963 @@
+[
+  {
+    "id": "location-glitch-jimbocho",
+    "roasterId": "roaster-glitch",
+    "name": "GLITCH COFFEE & ROASTERS 神保町",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chiyoda",
+    "address": "1F, 3-16 Kanda-Nishikicho, Chiyoda-ku, Tokyo 101-0054",
+    "location": {
+      "latitude": 35.691694,
+      "longitude": 139.761848,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/3546241",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://glitchcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-glitch-ginza",
+    "roasterId": "roaster-glitch",
+    "name": "GLITCH COFFEE & ROASTERS 銀座",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "4-14-8 Ginza, Chuo-ku, Tokyo 104-0061",
+    "location": {
+      "latitude": 35.67117,
+      "longitude": 139.766249,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/4859108",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://glitchcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-glitch-osaka",
+    "roasterId": "roaster-glitch",
+    "name": "GLITCH COFFEE & ROASTERS 大阪",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Osaka",
+    "city": "Kita",
+    "address": "3-2-4 Nakanoshima, Kita-ku, Osaka 530-0005",
+    "location": {
+      "latitude": 34.69238,
+      "longitude": 135.491368,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/way/343837388",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://glitchcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "way/343837388"
+    },
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-glitch-nagoya",
+    "roasterId": "roaster-glitch",
+    "name": "GLITCH COFFEE & ROASTERS 名古屋",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Aichi",
+    "city": "Nagoya",
+    "address": "2-42-2 Meieki, Nakamura-ku, Nagoya, Aichi 450-0002",
+    "location": {
+      "latitude": 35.17411,
+      "longitude": 136.883612,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2154318190",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://glitchcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://glitchcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-leaves-honjo",
+    "roasterId": "roaster-leaves",
+    "name": "LEAVES COFFEE ROASTERS 本所",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Sumida",
+    "address": "1-8-8 Honjo, Sumida-ku, Tokyo 130-0004",
+    "location": {
+      "latitude": 35.703578,
+      "longitude": 139.801515,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17002847",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://leavescoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://leavescoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-leaves-apartment",
+    "roasterId": "roaster-leaves",
+    "name": "LEAVES COFFEE APARTMENT 蔵前",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "2-2-10 Komagata, Taito-ku, Tokyo 111-0043",
+    "location": {
+      "latitude": 35.706039,
+      "longitude": 139.794559,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18158527",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://leavescoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://leavescoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kurasu-kyoto-stand",
+    "roasterId": "roaster-kurasu",
+    "name": "Kurasu Kyoto Stand",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Kyoto",
+    "city": "Shimogyo",
+    "address": "552 Higashiaburanokoji-cho, Shimogyo-ku, Kyoto 600-8235",
+    "location": {
+      "latitude": 34.987701,
+      "longitude": 135.75539,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/358601",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://jp.kurasu.kyoto/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://jp.kurasu.kyoto/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kurasu-ebisugawa",
+    "roasterId": "roaster-kurasu",
+    "name": "Kurasu Ebisugawa",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Kyoto",
+    "city": "Nakagyo",
+    "address": "551 Yamanaka-cho, Nakagyo-ku, Kyoto 604-0815",
+    "location": {
+      "latitude": 35.010317,
+      "longitude": 135.751298,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/357816",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://jp.kurasu.kyoto/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://jp.kurasu.kyoto/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kurasu-nishijin-roastery",
+    "roasterId": "roaster-kurasu",
+    "name": "Kurasu Nishijin Roastery",
+    "isPrimary": false,
+    "types": [
+      "roastery"
+    ],
+    "countryCode": "JP",
+    "region": "Kyoto",
+    "city": "Kamigyo",
+    "address": "537-7 Sujikaibashi-cho, Kamigyo-ku, Kyoto 602-0091",
+    "location": {
+      "latitude": 35.029491,
+      "longitude": 135.75656,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/357817",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://jp.kurasu.kyoto/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://jp.kurasu.kyoto/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-weekenders-tominokoji",
+    "roasterId": "roaster-weekenders",
+    "name": "WEEKENDERS COFFEE 富小路",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Kyoto",
+    "city": "Nakagyo",
+    "address": "560 Honeyanocho, Nakagyo-ku, Kyoto 604-8064",
+    "location": {
+      "latitude": 35.006762,
+      "longitude": 135.765058,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/9244982121",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.weekenderscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.weekenderscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-weekenders-roastery",
+    "roasterId": "roaster-weekenders",
+    "name": "WEEKENDERS COFFEE ROASTERY",
+    "isPrimary": false,
+    "types": [
+      "roastery"
+    ],
+    "countryCode": "JP",
+    "region": "Kyoto",
+    "city": "Shimogyo",
+    "address": "682-7 Ishifudonocho, Shimogyo-ku, Kyoto 600-8047",
+    "location": {
+      "latitude": 34.998976,
+      "longitude": 135.766137,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/9244848291",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.weekenderscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.weekenderscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-light-up-kichijoji",
+    "roasterId": "roaster-light-up",
+    "name": "LIGHT UP COFFEE 吉祥寺",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Musashino",
+    "address": "4-13-15 Kichijoji Honcho, Musashino-shi, Tokyo 180-0004",
+    "location": {
+      "latitude": 35.704327,
+      "longitude": 139.577541,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21201856",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://lightupcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lightupcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-light-up-mitaka",
+    "roasterId": "roaster-light-up",
+    "name": "LIGHT UP COFFEE 三鷹焙煎所",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Mitaka",
+    "address": "6-36-27 Shinkawa, Mitaka-shi, Tokyo 181-0004",
+    "location": {
+      "latitude": 35.67917,
+      "longitude": 139.565688,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21360814",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://lightupcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lightupcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-onibus-nakameguro",
+    "roasterId": "roaster-onibus",
+    "name": "ONIBUS COFFEE 中目黒",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Meguro",
+    "address": "2-14-1 Kamimeguro, Meguro-ku, Tokyo 153-0051",
+    "location": {
+      "latitude": 35.642801,
+      "longitude": 139.693085,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18447084",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://onibuscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://onibuscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-onibus-yakumo",
+    "roasterId": "roaster-onibus",
+    "name": "ONIBUS COFFEE 八雲",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Meguro",
+    "address": "4-10-20 Yakumo, Meguro-ku, Tokyo 152-0023",
+    "location": {
+      "latitude": 35.624037,
+      "longitude": 139.671311,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18476497",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://onibuscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://onibuscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-fuglen-tomigaya",
+    "roasterId": "roaster-fuglen-tokyo",
+    "name": "Fuglen Tokyo 富ヶ谷",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "1-16-11 Tomigaya, Shibuya-ku, Tokyo",
+    "location": {
+      "latitude": 35.667276,
+      "longitude": 139.690501,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054728",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://fuglencoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://fuglencoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-fuglen-asakusa",
+    "roasterId": "roaster-fuglen-tokyo",
+    "name": "Fuglen Asakusa 浅草",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "2-6-15 Asakusa, Taito-ku, Tokyo",
+    "location": {
+      "latitude": 35.714955,
+      "longitude": 139.795737,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16400429",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://fuglencoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://fuglencoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-fuglen-hanegi",
+    "roasterId": "roaster-fuglen-tokyo",
+    "name": "Fuglen Hanegi Kōen",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "1F Mizumaki Bldg, 4-36-14 Daita, Setagaya-ku, Tokyo",
+    "location": {
+      "latitude": 35.659526,
+      "longitude": 139.657718,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18240431",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://fuglencoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://fuglencoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-maruyama-karuizawa",
+    "roasterId": "roaster-maruyama",
+    "name": "丸山珈琲 軽井沢本店",
+    "isPrimary": true,
+    "types": [
+      "shop",
+      "headquarters"
+    ],
+    "countryCode": "JP",
+    "region": "Nagano",
+    "city": "Karuizawa",
+    "address": "1154-10 Karuizawa, Karuizawa-machi, Kitasaku-gun, Nagano 389-0103",
+    "location": {
+      "latitude": 36.343055,
+      "longitude": 138.630375,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/35330691",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://shop.maruyamacoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shop.maruyamacoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mel-shinmachi",
+    "roasterId": "roaster-mel",
+    "name": "MEL COFFEE ROASTERS 新町",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Osaka",
+    "city": "Nishi",
+    "address": "1-4-21 Shinmachi, Nishi-ku, Osaka",
+    "location": {
+      "latitude": 34.677188,
+      "longitude": 135.495402,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16663377",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://mel.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://mel.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mel-grand-green-osaka",
+    "roasterId": "roaster-mel",
+    "name": "MEL COFFEE ROASTERS グラングリーン大阪",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Osaka",
+    "city": "Kita",
+    "address": "South Building B1F, Grand Green Osaka, 5-54 Ofukacho, Kita-ku, Osaka",
+    "location": {
+      "latitude": 34.702213,
+      "longitude": 135.495573,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/346685291",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://mel.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://mel.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-lilo-shinsaibashi",
+    "roasterId": "roaster-lilo",
+    "name": "LiLo Coffee Roasters 心斎橋",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Osaka",
+    "city": "Chuo",
+    "address": "Shinsaibashi M Building 1F, 1-10-28 Nishi-Shinsaibashi, Chuo-ku, Osaka",
+    "location": {
+      "latitude": 34.669538,
+      "longitude": 135.497059,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/126721137",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee.liloinveve.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee.liloinveve.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-lilo-kissa",
+    "roasterId": "roaster-lilo",
+    "name": "LiLo Coffee Kissa",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Osaka",
+    "city": "Chuo",
+    "address": "Kaneko Building 2F, 2-7-25 Shinsaibashisuji, Chuo-ku, Osaka",
+    "location": {
+      "latitude": 34.671527,
+      "longitude": 135.500338,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/588796567",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee.liloinveve.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee.liloinveve.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-county-kurume",
+    "roasterId": "roaster-coffee-county",
+    "name": "COFFEE COUNTY 久留米",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Fukuoka",
+    "city": "Kurume",
+    "address": "102-8 Toricho, Kurume-shi, Fukuoka 830-0018",
+    "location": {
+      "latitude": 33.318353,
+      "longitude": 130.510946,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/3724711094",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeecounty.cc/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeecounty.cc/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-county-tokyo",
+    "roasterId": "roaster-coffee-county",
+    "name": "COFFEE COUNTY Tokyo",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "1-30-3 Kitazawa, Setagaya-ku, Tokyo 155-0031",
+    "location": {
+      "latitude": 35.662808,
+      "longitude": 139.672941,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17412462",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeecounty.cc/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeecounty.cc/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-trunk-takaoka",
+    "roasterId": "roaster-trunk",
+    "name": "TRUNK COFFEE BAR 高岳",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Aichi",
+    "city": "Nagoya",
+    "address": "Towa Takaoka Bldg 1F, 2-28-24 Izumi, Higashi-ku, Nagoya, Aichi",
+    "location": {
+      "latitude": 35.151489,
+      "longitude": 136.896108,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1933533560",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://international.trunkcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://international.trunkcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-trunk-lab",
+    "roasterId": "roaster-trunk",
+    "name": "TRUNK COFFEE LAB 東別院",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Aichi",
+    "city": "Nagoya",
+    "address": "1-2-2 Iseyama 1F, Naka-ku, Nagoya, Aichi",
+    "location": {
+      "latitude": 35.148049,
+      "longitude": 136.901642,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2154464330",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://international.trunkcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://international.trunkcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-philocoffea-201",
+    "roasterId": "roaster-philocoffea",
+    "name": "PHILOCOFFEA 201 船橋",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Funabashi",
+    "address": "Takiguchi Bldg 2F, 2-2-13 Honcho, Funabashi, Chiba",
+    "location": {
+      "latitude": 35.697658,
+      "longitude": 139.983209,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8043660200",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://philocoffea.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://philocoffea.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-philocoffea-shapo",
+    "roasterId": "roaster-philocoffea",
+    "name": "PHILOCOFFEA シャポー船橋店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Funabashi",
+    "address": "7-1-1 Honcho, Funabashi, Chiba",
+    "location": {
+      "latitude": 35.700096,
+      "longitude": 139.98389,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8043660201",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://philocoffea.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://philocoffea.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-raw-sugar-roast-kyodo",
+    "roasterId": "roaster-raw-sugar-roast",
+    "name": "Raw Sugar Roast 経堂",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "Arcadia Kyodo 1F, 3-9-4 Miyasaka, Setagaya-ku, Tokyo",
+    "location": {
+      "latitude": 35.652044,
+      "longitude": 139.64053,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18268051",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://rawsugarroast.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rawsugarroast.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-passage-mita",
+    "roasterId": "roaster-passage",
+    "name": "PASSAGE COFFEE 三田",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Minato",
+    "address": "Taishodo Building 1F, 5-14-16 Shiba, Minato-ku, Tokyo",
+    "location": {
+      "latitude": 35.650587,
+      "longitude": 139.749527,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18177351",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://passagecoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://passagecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-passage-nihombashi",
+    "roasterId": "roaster-passage",
+    "name": "PASSAGE COFFEE 日本橋",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "MIMARU SUITES Tokyo Nihombashi 2F, 2-10-9 Nihonbashi Horidomecho, Chuo-ku, Tokyo",
+    "location": {
+      "latitude": 35.68822,
+      "longitude": 139.780473,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16187428",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://passagecoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://passagecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-apollons-gold-akasaka",
+    "roasterId": "roaster-apollons-gold",
+    "name": "Apollon's Gold 赤坂",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Minato",
+    "address": null,
+    "location": {
+      "latitude": 35.658009,
+      "longitude": 139.751514,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1761717",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://ja.apollons-gold.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://ja.apollons-gold.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-acid-coffee-yoyogi-uehara",
+    "roasterId": "roaster-acid-coffee",
+    "name": "Acid Coffee Tokyo 代々木上原",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "Bit Yoyogi-Uehara 101, 1-29-5 Uehara, Shibuya-ku, Tokyo 151-0064",
+    "location": {
+      "latitude": 35.666978,
+      "longitude": 139.680682,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054884",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://acidcoffee.stores.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://acidcoffee.stores.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ogawa-shimokitazawa",
+    "roasterId": "roaster-ogawa-coffee",
+    "name": "OGAWA COFFEE LABORATORY 下北沢",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "reload 1-1, 3-19-20 Kitazawa, Setagaya-ku, Tokyo 155-0031",
+    "location": {
+      "latitude": 35.665148,
+      "longitude": 139.669101,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17412464",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://oc-shop.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://oc-shop.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-rec-yakuin",
+    "roasterId": "roaster-rec-coffee",
+    "name": "REC COFFEE 薬院駅前店",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Fukuoka",
+    "city": "Fukuoka",
+    "address": "1-1-26 Shirogane, Chuo-ku, Fukuoka-shi, Fukuoka 810-0012",
+    "location": {
+      "latitude": 33.579594,
+      "longitude": 130.404628,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8484236636",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://rec-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rec-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-rec-tenjin-one",
+    "roasterId": "roaster-rec-coffee",
+    "name": "REC COFFEE 天神ワンビル店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Fukuoka",
+    "city": "Fukuoka",
+    "address": "ONE FUKUOKA BLDG. 6F, 1-11-1 Tenjin, Chuo-ku, Fukuoka-shi, Fukuoka 810-0001",
+    "location": {
+      "latitude": 33.590322,
+      "longitude": 130.399839,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/3555317380",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://rec-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rec-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-single-o-ryogoku",
+    "roasterId": "roaster-single-o-japan",
+    "name": "Single O Japan 両国ローストワークス",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Sumida",
+    "address": "3-21-5 Kamezawa, Sumida-ku, Tokyo 130-0014",
+    "location": {
+      "latitude": 35.697592,
+      "longitude": 139.803986,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17002835",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://singleo.com.au/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://singleo.com.au/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tim-wendelboe-oslo",
+    "roasterId": "roaster-tim-wendelboe",
+    "name": "Tim Wendelboe Oslo",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "NO",
+    "region": "Oslo",
+    "city": "Oslo",
+    "address": "Grüners gate 1, 0552 Oslo",
+    "location": {
+      "latitude": 59.923272,
+      "longitude": 10.755825,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/2790201260",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://timwendelboe.no/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/2790201260"
+    },
+    "sourceUrls": [
+      "https://timwendelboe.no/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-la-cabra-aarhus",
+    "roasterId": "roaster-la-cabra",
+    "name": "La Cabra Aarhus",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "DK",
+    "region": "Central Denmark",
+    "city": "Aarhus",
+    "address": "Graven 20, 8000 Aarhus C",
+    "location": {
+      "latitude": 56.158761,
+      "longitude": 10.21036,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/342010606",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://lacabra.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/342010606"
+    },
+    "sourceUrls": [
+      "https://lacabra.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-april-copenhagen",
+    "roasterId": "roaster-april-coffee",
+    "name": "April Coffee Copenhagen",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "DK",
+    "region": "Capital Region of Denmark",
+    "city": "Copenhagen",
+    "address": "Ryesgade 86A, 2100 København Ø",
+    "location": {
+      "latitude": 55.696018,
+      "longitude": 12.573206,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/340542581",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.aprilcoffeeroasters.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/340542581"
+    },
+    "sourceUrls": [
+      "https://www.aprilcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-collective-frederiksberg",
+    "roasterId": "roaster-coffee-collective",
+    "name": "Coffee Collective Frederiksberg",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop",
+      "headquarters"
+    ],
+    "countryCode": "DK",
+    "region": "Capital Region of Denmark",
+    "city": "Copenhagen",
+    "address": "Godthåbsvej 34B, 2000 Frederiksberg",
+    "location": {
+      "latitude": 55.687019,
+      "longitude": 12.533428,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/340575935",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeecollective.dk/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/340575935"
+    },
+    "sourceUrls": [
+      "https://coffeecollective.dk/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-dak-amsterdam",
+    "roasterId": "roaster-dak",
+    "name": "Dak Coffee Roasters Showroom",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "NL",
+    "region": "North Holland",
+    "city": "Amsterdam",
+    "address": "Bellamyplein 16H, 1053 AS Amsterdam",
+    "location": {
+      "latitude": 52.37308,
+      "longitude": 4.892453,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/271110",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://dakcoffeeroasters.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://dakcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-friedhats-fuku",
+    "roasterId": "roaster-friedhats",
+    "name": "Friedhats Fuku Café",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "NL",
+    "region": "North Holland",
+    "city": "Amsterdam",
+    "address": "Bos en Lommerweg 136, 1055 ED Amsterdam",
+    "location": {
+      "latitude": 52.381263,
+      "longitude": 4.855066,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/9197114209",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://friedhats.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/9197114209"
+    },
+    "sourceUrls": [
+      "https://friedhats.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sey-brooklyn",
+    "roasterId": "roaster-sey",
+    "name": "SEY Coffee Brooklyn",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "US",
+    "region": "New York",
+    "city": "New York",
+    "address": "18 Grattan St, Brooklyn, NY 11206",
+    "location": {
+      "latitude": 40.705422,
+      "longitude": -73.932379,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/2838596351",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.sey.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/2838596351"
+    },
+    "sourceUrls": [
+      "https://www.sey.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-onyx-bentonville",
+    "roasterId": "roaster-onyx",
+    "name": "Onyx Coffee Lab Bentonville",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "US",
+    "region": "Arkansas",
+    "city": "Bentonville",
+    "address": "100 NW 2nd St #106, Bentonville, AR 72712",
+    "location": {
+      "latitude": 36.373042,
+      "longitude": -94.209069,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/1428865485",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://onyxcoffeelab.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://onyxcoffeelab.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-square-mile-london",
+    "roasterId": "roaster-square-mile",
+    "name": "Square Mile Coffee Roastery",
+    "isPrimary": true,
+    "types": [
+      "roastery"
+    ],
+    "countryCode": "GB",
+    "region": "London",
+    "city": "London",
+    "address": "Unit 13, Uplands Business Park, Blackhorse Lane, London E17 5QJ",
+    "location": {
+      "latitude": 51.507446,
+      "longitude": -0.127765,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/175342",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://shop.squaremilecoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shop.squaremilecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-proud-mary-collingwood",
+    "roasterId": "roaster-proud-mary",
+    "name": "Proud Mary Collingwood",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "AU",
+    "region": "Victoria",
+    "city": "Melbourne",
+    "address": "172 Oxford St, Collingwood VIC 3066",
+    "location": {
+      "latitude": -37.802337,
+      "longitude": 144.985247,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/1070249501",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://proudmarycoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/1070249501"
+    },
+    "sourceUrls": [
+      "https://proudmarycoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-morihico-main",
+    "roasterId": "roaster-morihico",
+    "name": "森彦 本店",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Hokkaido",
+    "city": "Sapporo",
+    "address": "2-18 Minami 2-jo Nishi 26-chome, Chuo-ku, Sapporo, Hokkaido 064-0802",
+    "location": {
+      "latitude": 43.053312,
+      "longitude": 141.318636,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/2466173809",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.morihico.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/2466173809"
+    },
+    "sourceUrls": [
+      "https://www.morihico.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ritaru-main",
+    "roasterId": "roaster-ritaru",
+    "name": "RITARU COFFEE 本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Hokkaido",
+    "city": "Sapporo",
+    "address": "N2 Building 1F, 3-8 Kita 3-jo Nishi 26-chome, Chuo-ku, Sapporo, Hokkaido 064-0823",
+    "location": {
+      "latitude": 43.060394,
+      "longitude": 141.317014,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/5640077",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://ritaru.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://ritaru.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-baristart-sapporo",
+    "roasterId": "roaster-baristart",
+    "name": "BARISTART COFFEE 札幌本店",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Hokkaido",
+    "city": "Sapporo",
+    "address": "Sanjo Mimatsu Building 2F, 5-14 Minami 3-jo Nishi 5-chome, Chuo-ku, Sapporo, Hokkaido 060-0063",
+    "location": {
+      "latitude": 43.056363,
+      "longitude": 141.350802,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/5884842",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.baristartcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.baristartcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-keyaki-main",
+    "roasterId": "roaster-keyaki",
+    "name": "KEYAKI COFFEE 本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Miyagi",
+    "city": "Sendai",
+    "address": "2-27-15 Nanainosato, Wakabayashi-ku, Sendai, Miyagi 984-0017",
+    "location": {
+      "latitude": 38.267755,
+      "longitude": 140.86915,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/4135014",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://keyakicoffee.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://keyakicoffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-flat-white-izumi",
+    "roasterId": "roaster-flat-white",
+    "name": "FLAT WHITE COFFEE FACTORY 仙台泉本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Miyagi",
+    "city": "Sendai",
+    "address": "6-8-8 Takamori, Izumi-ku, Sendai, Miyagi 981-3203",
+    "location": {
+      "latitude": 38.33632,
+      "longitude": 140.854365,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8524459953",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://flatwhite.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://flatwhite.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-flat-white-downtown",
+    "roasterId": "roaster-flat-white",
+    "name": "FLAT WHITE COFFEE FACTORY ダウンタウン店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Miyagi",
+    "city": "Sendai",
+    "address": "1-1-17 Kokubuncho, Aoba-ku, Sendai, Miyagi 980-0803",
+    "location": {
+      "latitude": 38.261254,
+      "longitude": 140.869596,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21300935",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://flatwhite.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://flatwhite.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-switch-meguro",
+    "roasterId": "roaster-switch-coffee",
+    "name": "SWITCH COFFEE TOKYO 目黒",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Meguro",
+    "address": "2-3-9 Meguro, Meguro-ku, Tokyo 153-0063",
+    "location": {
+      "latitude": 35.644185,
+      "longitude": 139.698986,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/182161837",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://switchcoffeetokyo.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://switchcoffeetokyo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-nozy-mishuku",
+    "roasterId": "roaster-nozy",
+    "name": "NOZY COFFEE 三宿",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "2-29-7 Shimouma, Setagaya-ku, Tokyo 154-0002",
+    "location": {
+      "latitude": 35.641063,
+      "longitude": 139.676238,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18252663",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://nozy-coffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://nozy-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-obscura-home",
+    "roasterId": "roaster-obscura",
+    "name": "OBSCURA COFFEE ROASTERS 三軒茶屋",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "1-36-10 Sangenjaya, Setagaya-ku, Tokyo 154-0024",
+    "location": {
+      "latitude": 35.641259,
+      "longitude": 139.671979,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18251960",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://obscura-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://obscura-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-obscura-lab",
+    "roasterId": "roaster-obscura",
+    "name": "OBSCURA LABORATORY 太子堂焙煎所",
+    "isPrimary": false,
+    "types": [
+      "roastery"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "4-28-9 Taishido, Setagaya-ku, Tokyo 154-0004",
+    "location": {
+      "latitude": 35.64488,
+      "longitude": 139.66839,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18243799",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://obscura-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://obscura-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-woodberry-yoga",
+    "roasterId": "roaster-woodberry",
+    "name": "WOODBERRY COFFEE 用賀本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "2-22-17 Tamagawadai, Setagaya-ku, Tokyo",
+    "location": {
+      "latitude": 35.624253,
+      "longitude": 139.629914,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18376669",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.woodberrycoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.woodberrycoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sols-kuramae",
+    "roasterId": "roaster-sols",
+    "name": "SOL'S COFFEE STAND 蔵前",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "3-19-4 Kuramae, Taito-ku, Tokyo",
+    "location": {
+      "latitude": 35.704386,
+      "longitude": 139.791569,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18158226",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://solscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://solscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sols-roastery",
+    "roasterId": "roaster-sols",
+    "name": "SOL'S COFFEE ROASTERY 浅草橋",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "3-25-7 Asakusabashi, Taito-ku, Tokyo",
+    "location": {
+      "latitude": 35.699776,
+      "longitude": 139.783553,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/15904168",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://solscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://solscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-27-coffee-tsujido",
+    "roasterId": "roaster-27-coffee",
+    "name": "27 COFFEE ROASTERS 辻堂本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Kanagawa",
+    "city": "Fujisawa",
+    "address": "5-2-24 Tsujidomotomachi, Fujisawa-shi, Kanagawa",
+    "location": {
+      "latitude": 35.338862,
+      "longitude": 139.490934,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2689443",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://27coffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://27coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sarutahiko-ebisu",
+    "roasterId": "roaster-sarutahiko",
+    "name": "猿田彦珈琲 恵比寿本店",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "1-6-6 Ebisu, Shibuya-ku, Tokyo",
+    "location": {
+      "latitude": 35.646295,
+      "longitude": 139.714385,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/9521529",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://sarutahiko.co/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sarutahiko.co/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-allpress-kiyosumi",
+    "roasterId": "roaster-allpress-japan",
+    "name": "Allpress Espresso 東京ロースタリー＆カフェ",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "3-7-2 Hirano, Koto-ku, Tokyo",
+    "location": {
+      "latitude": 35.677725,
+      "longitude": 139.804309,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17004285",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://allpressespresso.com/ja",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://allpressespresso.com/ja"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-blue-bottle-kiyosumi",
+    "roasterId": "roaster-blue-bottle-japan",
+    "name": "Blue Bottle Coffee 清澄白河フラッグシップカフェ",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "1-4-8 Hirano, Koto-ku, Tokyo",
+    "location": {
+      "latitude": 35.677765,
+      "longitude": 139.800581,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/way/606993803",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://bluebottlecoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "way/606993803"
+    },
+    "sourceUrls": [
+      "https://bluebottlecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-verve-shinjuku",
+    "roasterId": "roaster-verve-japan",
+    "name": "Verve Coffee Roasters NEWoMan新宿",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "NEWoMan Shinjuku 2F, 5-24-55 Sendagaya, Shibuya-ku, Tokyo 151-0051",
+    "location": {
+      "latitude": 35.681838,
+      "longitude": 139.707479,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054668",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://vervecoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://vervecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-koffee-mameya-omotesando",
+    "roasterId": "roaster-koffee-mameya",
+    "name": "KOFFEE MAMEYA 表参道",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "4-15-3 Jingumae, Shibuya-ku, Tokyo 150-0001",
+    "location": {
+      "latitude": 35.668203,
+      "longitude": 139.70984,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054293",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://koffee-mameya.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://koffee-mameya.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-bongen-ginza",
+    "roasterId": "roaster-bongen",
+    "name": "BONGEN COFFEE 銀座本店",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "2-16-3 Ginza, Chuo-ku, Tokyo 104-0061",
+    "location": {
+      "latitude": 35.672013,
+      "longitude": 139.76472,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/4859036",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-wrights-kuramae",
+    "roasterId": "roaster-coffee-wrights",
+    "name": "COFFEE WRIGHTS 蔵前",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "4-20-2 Kuramae, Taito-ku, Tokyo",
+    "location": {
+      "latitude": 35.704457,
+      "longitude": 139.78908,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18158225",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee-wrights.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-wrights.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ethicus-shizuoka",
+    "roasterId": "roaster-ethicus",
+    "name": "ETHICUS 静岡",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Shizuoka",
+    "city": "Shizuoka",
+    "address": "2-21-12 Takajo, Aoi-ku, Shizuoka-shi, Shizuoka",
+    "location": {
+      "latitude": 34.980101,
+      "longitude": 138.390745,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/142741253",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://ethicus.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://ethicus.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-qol-nagoya",
+    "roasterId": "roaster-qol",
+    "name": "Q.O.L. COFFEE 丸の内",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Aichi",
+    "city": "Nagoya",
+    "address": "3-5-1 Marunouchi, Naka-ku, Nagoya-shi, Aichi",
+    "location": {
+      "latitude": 35.176295,
+      "longitude": 136.894609,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2154464282",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://qolcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://qolcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-golpie-kawana",
+    "roasterId": "roaster-golpie",
+    "name": "GOLPIE COFFEE 川名店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Aichi",
+    "city": "Nagoya",
+    "address": "2-4-2 Komagata-cho, Showa-ku, Nagoya-shi, Aichi",
+    "location": {
+      "latitude": 35.185105,
+      "longitude": 136.899844,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/4576938",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://golpiecoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://golpiecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-arabica-higashiyama",
+    "roasterId": "roaster-arabica-kyoto",
+    "name": "% ARABICA Kyoto Higashiyama",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Kyoto",
+    "city": "Higashiyama",
+    "address": "87-5 Hoshinocho, Higashiyama-ku, Kyoto 605-0853",
+    "location": {
+      "latitude": 34.998295,
+      "longitude": 135.7785,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/5470287433",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://arabica.kyoto/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://arabica.kyoto/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-takamura-edobori",
+    "roasterId": "roaster-takamura",
+    "name": "TAKAMURA WINE & COFFEE ROASTERS 江戸堀",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Osaka",
+    "city": "Nishi",
+    "address": "2-2-18 Edobori, Nishi-ku, Osaka 550-0002",
+    "location": {
+      "latitude": 34.687027,
+      "longitude": 135.490015,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16663396",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://takamura-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://takamura-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-taoca-kurakuen",
+    "roasterId": "roaster-taoca",
+    "name": "TAOCA COFFEE 苦楽園本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Hyogo",
+    "city": "Nishinomiya",
+    "address": "1-8 Yunomotocho, Nishinomiya, Hyogo 662-0005",
+    "location": {
+      "latitude": 34.778212,
+      "longitude": 135.313968,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16619720",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://taocacoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://taocacoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-lima-kobe",
+    "roasterId": "roaster-lima",
+    "name": "LIMA COFFEE 神戸本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Hyogo",
+    "city": "Kobe",
+    "address": "3-2-6 Sakaemachidori, Chuo-ku, Kobe, Hyogo 650-0023",
+    "location": {
+      "latitude": 34.686583,
+      "longitude": 135.186269,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/6265937945",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://limacoffee.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://limacoffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-and-coffee-kumamoto",
+    "roasterId": "roaster-and-coffee",
+    "name": "AND COFFEE ROASTERS 上乃裏",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Kumamoto",
+    "city": "Kumamoto",
+    "address": "BR Bldg. 1F, 11-22 Kaminotormachi, Chuo-ku, Kumamoto 860-0845",
+    "location": {
+      "latitude": 32.645047,
+      "longitude": 130.634134,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1842185",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://andcoffee.base.shop/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://andcoffee.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-manu-daimyo",
+    "roasterId": "roaster-manu",
+    "name": "MANU COFFEE 大名店",
+    "isPrimary": true,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Fukuoka",
+    "city": "Fukuoka",
+    "address": "1-1-3 Daimyo, Chuo-ku, Fukuoka 810-0041",
+    "location": {
+      "latitude": 33.586853,
+      "longitude": 130.394395,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8484186709",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.manucoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.manucoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-potohoto-naha",
+    "roasterId": "roaster-potohoto",
+    "name": "COFFEE potohoto 栄町市場",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Okinawa",
+    "city": "Naha",
+    "address": "Sakaemachi Market, 388-1 Asato, Naha, Okinawa 902-0067",
+    "location": {
+      "latitude": 26.217419,
+      "longitude": 127.696766,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/168677554",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.potohoto.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.potohoto.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-horiguchi-setagaya",
+    "roasterId": "roaster-horiguchi",
+    "name": "堀口珈琲 世田谷店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "1-12-15 Funabashi, Setagaya-ku, Tokyo 156-0055",
+    "location": {
+      "latitude": 35.649998,
+      "longitude": 139.621906,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18354964",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.kohikobo.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.kohikobo.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-horiguchi-komae",
+    "roasterId": "roaster-horiguchi",
+    "name": "堀口珈琲 狛江店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Komae",
+    "address": "1-1-30 Izumihoncho, Komae-shi, Tokyo 201-0014",
+    "location": {
+      "latitude": 35.637363,
+      "longitude": 139.577442,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21421443",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.kohikobo.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.kohikobo.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-bach-minamisenju",
+    "roasterId": "roaster-cafe-bach",
+    "name": "カフェ・バッハ",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "1-23-9 Nihonzutsumi, Taito-ku, Tokyo 111-0021",
+    "location": {
+      "latitude": 35.725825,
+      "longitude": 139.798889,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18706743",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.bach-kaffee.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.bach-kaffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-arise-kiyosumi",
+    "roasterId": "roaster-arise",
+    "name": "ARiSE COFFEE ROASTERS",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "1-13-8 Hirano, Koto-ku, Tokyo 135-0023",
+    "location": {
+      "latitude": 35.677725,
+      "longitude": 139.804309,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17004285",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://arisecoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://arisecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-unlimited-coffee-oshiage",
+    "roasterId": "roaster-unlimited-coffee",
+    "name": "UNLIMITED COFFEE BAR / ROASTERS",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Sumida",
+    "address": "1-18-2 Narihira, Sumida-ku, Tokyo 130-0002",
+    "location": {
+      "latitude": 35.707493,
+      "longitude": 139.813213,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16311089",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.unlimitedcoffeeroasters.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.unlimitedcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-valley-ikebukuro",
+    "roasterId": "roaster-coffee-valley",
+    "name": "COFFEE VALLEY 池袋",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Toshima",
+    "address": "2-26-3 Minami-Ikebukuro, Toshima-ku, Tokyo 171-0022",
+    "location": {
+      "latitude": 35.726592,
+      "longitude": 139.715747,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/3048360",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeevalley.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeevalley.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-all-seasons-shinjuku",
+    "roasterId": "roaster-all-seasons",
+    "name": "4/4 SEASONS COFFEE 新宿",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shinjuku",
+    "address": "2-7-7 Shinjuku, Shinjuku-ku, Tokyo 160-0022",
+    "location": {
+      "latitude": 35.694268,
+      "longitude": 139.708654,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17081654",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://allseasonscoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://allseasonscoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-amameria-musashikoyama",
+    "roasterId": "roaster-amameria",
+    "name": "AMAMERIA ESPRESSO 武蔵小山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shinagawa",
+    "address": "Park Homes Musashi-Koyama 1F, 3-6-15 Koyama, Shinagawa-ku, Tokyo 142-0062",
+    "location": {
+      "latitude": 35.619846,
+      "longitude": 139.70549,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17086504",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.amameria.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.amameria.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-finetime-kyodo",
+    "roasterId": "roaster-finetime",
+    "name": "FINETIME COFFEE ROASTERS 経堂",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "1-12-15 Kyodo, Setagaya-ku, Tokyo 156-0052",
+    "location": {
+      "latitude": 35.650304,
+      "longitude": 139.637486,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/way/356938867",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://finetimecoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "way/356938867"
+    },
+    "sourceUrls": [
+      "http://finetimecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-the-coffeeshop-roast-works",
+    "roasterId": "roaster-the-coffeeshop",
+    "name": "THE COFFEESHOP ROAST WORKS",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "2-22-12 Tomigaya, Shibuya-ku, Tokyo 151-0063",
+    "location": {
+      "latitude": 35.664698,
+      "longitude": 139.685996,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054729",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.thecoffeeshop.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.thecoffeeshop.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-supreme-shibuya",
+    "roasterId": "roaster-coffee-supreme-japan",
+    "name": "Coffee Supreme Tokyo",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "42-3 Kamiyamacho, Shibuya-ku, Tokyo 150-0047",
+    "location": {
+      "latitude": 35.665516,
+      "longitude": 139.692371,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/5909257136",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeesupreme.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/5909257136"
+    },
+    "sourceUrls": [
+      "https://coffeesupreme.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-nog-shinagawa",
+    "roasterId": "roaster-nog",
+    "name": "NOG COFFEE ROASTERS 品川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shinagawa",
+    "address": "1-5-10 Higashishinagawa, Shinagawa-ku, Tokyo 140-0002",
+    "location": {
+      "latitude": 35.617264,
+      "longitude": 139.748864,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16885638",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://nogcoffeeroasters.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://nogcoffeeroasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-rostro-tomigaya",
+    "roasterId": "roaster-rostro",
+    "name": "ROSTRO 富ヶ谷",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "South Pia 1F, 1-14-20 Tomigaya, Shibuya-ku, Tokyo 151-0063",
+    "location": {
+      "latitude": 35.667276,
+      "longitude": 139.690501,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054728",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://rostro.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rostro.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffea-exlibris-daizawa",
+    "roasterId": "roaster-coffea-exlibris",
+    "name": "COFFEA EXLIBRIS 代沢",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "5-8-16 Daizawa, Setagaya-ku, Tokyo 155-0032",
+    "location": {
+      "latitude": 35.657172,
+      "longitude": 139.666628,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17413545",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeaexlibris.shop-pro.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeaexlibris.shop-pro.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-lonich-kuramae",
+    "roasterId": "roaster-lonich",
+    "name": "LONICH, 蔵前",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "K Building 1F, 1-7-4 Kuramae, Taito-ku, Tokyo 111-0051",
+    "location": {
+      "latitude": 35.702621,
+      "longitude": 139.791003,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18158230",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://lonich.base.shop/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lonich.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-life-size-cribe-kokubunji",
+    "roasterId": "roaster-life-size-cribe",
+    "name": "Life Size Cribe 国分寺",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Kokubunji",
+    "address": "Arigato Building 105, 3-5-5 Honcho, Kokubunji-shi, Tokyo 185-0012",
+    "location": {
+      "latitude": 35.701157,
+      "longitude": 139.480531,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21012300",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://lifesizecribe.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://lifesizecribe.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sr-coffee-kabutocho",
+    "roasterId": "roaster-sr-coffee",
+    "name": "SR COFFEE ROASTER 兜町",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "6-5 Nihonbashi-kabutocho, Chuo-ku, Tokyo 103-0026",
+    "location": {
+      "latitude": 35.682086,
+      "longitude": 139.779167,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/2827009273",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://stockholmroast.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/2827009273"
+    },
+    "sourceUrls": [
+      "https://stockholmroast.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-bear-pond-shimokitazawa",
+    "roasterId": "roaster-bear-pond",
+    "name": "BEAR POND ESPRESSO 下北沢",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "2-36-12 Kitazawa, Setagaya-ku, Tokyo 155-0031",
+    "location": {
+      "latitude": 35.662013,
+      "longitude": 139.668297,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17412463",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://bearpondespresso.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://bearpondespresso.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-little-nap-yoyogi",
+    "roasterId": "roaster-little-nap",
+    "name": "Little Nap COFFEE STAND 代々木公園",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "5-65-4 Yoyogi, Shibuya-ku, Tokyo 151-0053",
+    "location": {
+      "latitude": 35.673692,
+      "longitude": 139.690105,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054673",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.littlenap.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.littlenap.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-paul-bassett-shinjuku",
+    "roasterId": "roaster-paul-bassett",
+    "name": "Paul Bassett 新宿",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shinjuku",
+    "address": "Shinjuku Nomura Building B1F, 1-26-2 Nishi-Shinjuku, Shinjuku-ku, Tokyo 163-0590",
+    "location": {
+      "latitude": 35.690719,
+      "longitude": 139.694153,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17081666",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.paulbassett.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.paulbassett.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-de-lambre-ginza",
+    "roasterId": "roaster-cafe-de-lambre",
+    "name": "カフェ・ド・ランブル 銀座",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "8-10-15 Ginza, Chuo-ku, Tokyo 104-0061",
+    "location": {
+      "latitude": 35.674008,
+      "longitude": 139.772141,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/706016194",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafedelambre.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafedelambre.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-hagan-organic-kiyosumi",
+    "roasterId": "roaster-hagan-organic",
+    "name": "HAGAN ORGANIC COFFEE 清澄白河",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "3-7-21 Hirano, Koto-ku, Tokyo 135-0023",
+    "location": {
+      "latitude": 35.677725,
+      "longitude": 139.804309,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17004285",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://haganorganiccoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://haganorganiccoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-brewman-tokyo-yoyogi",
+    "roasterId": "roaster-brewman-tokyo",
+    "name": "Brewman Tokyo 代々木上原",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "SMI:RE YOYOGI 1C, 3-13-1 Yoyogi, Shibuya-ku, Tokyo 151-0053",
+    "location": {
+      "latitude": 35.682304,
+      "longitude": 139.691736,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054674",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.brewmantokyo.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.brewmantokyo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-bsquared-kiyosumi",
+    "roasterId": "roaster-bsquared",
+    "name": "B² 清澄白河",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "1-9-10 Fukagawa, Koto-ku, Tokyo 135-0033",
+    "location": {
+      "latitude": 35.676825,
+      "longitude": 139.797264,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17004711",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://bsquared.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://bsquared.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-yanaka-coffee-yanaka",
+    "roasterId": "roaster-yanaka-coffee",
+    "name": "やなか珈琲店 谷中店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Taito",
+    "address": "3-8-6 Yanaka, Taito-ku, Tokyo 110-0001",
+    "location": {
+      "latitude": 35.726835,
+      "longitude": 139.765835,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18711636",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.yanaka-coffeeten.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.yanaka-coffeeten.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-elementary-school-kinshi",
+    "roasterId": "roaster-coffee-elementary-school",
+    "name": "私立珈琲小学校 錦糸公園校舎",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Sumida",
+    "address": "4-9-9 Kinshi, Sumida-ku, Tokyo 130-0013",
+    "location": {
+      "latitude": 35.698602,
+      "longitude": 139.817174,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16310515",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeeelementaryschool.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeeelementaryschool.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ignis-sendagi",
+    "roasterId": "roaster-ignis",
+    "name": "IGNIS 千駄木",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Bunkyo",
+    "address": "3-44-11 Sendagi, Bunkyo-ku, Tokyo 113-0022",
+    "location": {
+      "latitude": 35.728732,
+      "longitude": 139.764361,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/14163286008",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://igniscoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/14163286008"
+    },
+    "sourceUrls": [
+      "https://igniscoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-pnb-coffee-aobadai",
+    "roasterId": "roaster-pnb-coffee",
+    "name": "PNB Coffee 青葉台",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Meguro",
+    "address": "Granduo Aobadai 1F, 3-13-14 Aobadai, Meguro-ku, Tokyo",
+    "location": {
+      "latitude": 35.651368,
+      "longitude": 139.6934,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18447136",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.pnbcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.pnbcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kitasando-coffee-sendagaya",
+    "roasterId": "roaster-kitasando-coffee",
+    "name": "KITASANDO COFFEE",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "4-12-8 Sendagaya, Shibuya-ku, Tokyo",
+    "location": {
+      "latitude": 35.681838,
+      "longitude": 139.707479,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17054668",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://kitasandocoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://kitasandocoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tailored-cafe-shibuya",
+    "roasterId": "roaster-tailored-cafe",
+    "name": "TAILORED CAFE SHIBUYA",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "21-1 Udagawacho, Shibuya-ku, Tokyo 150-0042",
+    "location": {
+      "latitude": 35.661001,
+      "longitude": 139.699533,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/way/136692138",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://tailoredcafe.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "way/136692138"
+    },
+    "sourceUrls": [
+      "https://tailoredcafe.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-chouette-gotokuji",
+    "roasterId": "roaster-chouette",
+    "name": "chouette torréfacteur laboratoire 豪徳寺",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "1-22-3 Gotokuji, Setagaya-ku, Tokyo",
+    "location": {
+      "latitude": 35.650411,
+      "longitude": 139.647322,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18243717",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://torrefacteur-lab.tokyo/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://torrefacteur-lab.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sidewalk-shimokitazawa",
+    "roasterId": "roaster-sidewalk-coffee",
+    "name": "SIDEWALK COFFEE ROASTERS 下北沢",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "Mustard Hotel 1F, 3-9-19 Kitazawa, Setagaya-ku, Tokyo",
+    "location": {
+      "latitude": 35.665148,
+      "longitude": 139.669101,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17412464",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://sidewalk.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sidewalk.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-roastery-meguro",
+    "roasterId": "roaster-coffee-roastery-meguro",
+    "name": "COFFEE ROASTERY MEGURO",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Meguro",
+    "address": null,
+    "location": {
+      "latitude": 35.640835,
+      "longitude": 139.698538,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1758936",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://roasterymeguro.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://roasterymeguro.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-postcoffee-meguro",
+    "roasterId": "roaster-postcoffee",
+    "name": "PostCoffee Roastery & Factory 目黒",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "headquarters"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Meguro",
+    "address": "Suda Building 1F, 4-11-7 Meguro, Meguro-ku, Tokyo",
+    "location": {
+      "latitude": 35.644459,
+      "longitude": 139.6991,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/182161845",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://postcoffee.co/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://postcoffee.co/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-roar-coffee-kayabacho",
+    "roasterId": "roaster-roar-coffee",
+    "name": "ROAR COFFEE HOUSE & ROASTERY 茅場町",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "3-8-12 Nihonbashi-kayabacho, Chuo-ku, Tokyo",
+    "location": {
+      "latitude": 35.679139,
+      "longitude": 139.77931,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16170636",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://roar-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://roar-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-aaliya-coffee-shinjuku",
+    "roasterId": "roaster-aaliya-coffee",
+    "name": "AALIYA COFFEE ROASTERS 新宿",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shinjuku",
+    "address": "2F, 3-1-17 Shinjuku, Shinjuku-ku, Tokyo",
+    "location": {
+      "latitude": 35.694268,
+      "longitude": 139.708654,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17081654",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-amp-koenji",
+    "roasterId": "roaster-coffee-amp",
+    "name": "COFFEE AMP 高円寺",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Suginami",
+    "address": "Core Building 102, 2-20-13 Koenjiminami, Suginami-ku, Tokyo",
+    "location": {
+      "latitude": 35.703068,
+      "longitude": 139.649634,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/721961709",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.coffee-amp.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.coffee-amp.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-muto-coffee-nakano",
+    "roasterId": "roaster-muto-coffee",
+    "name": "MUTO coffee roastery 中野",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Nakano",
+    "address": "2-29-1 Nakano, Nakano-ku, Tokyo",
+    "location": {
+      "latitude": 35.705828,
+      "longitude": 139.670936,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18612993",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://muto-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://muto-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-67-baisenjo-nerima",
+    "roasterId": "roaster-67-baisenjo",
+    "name": "67焙煎所 練馬",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Nerima",
+    "address": "Green Corpo Toyotama 1F, 3-14-12 Toyotamanaka, Nerima-ku, Tokyo",
+    "location": {
+      "latitude": 35.731701,
+      "longitude": 139.654697,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18478763",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee67.tokyo/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee67.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-suikosha-itabashi",
+    "roasterId": "roaster-suikosha",
+    "name": "自家焙煎珈琲水工社 中板橋",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Itabashi",
+    "address": "4-16 Nakaitabashi, Itabashi-ku, Tokyo",
+    "location": {
+      "latitude": 35.755932,
+      "longitude": 139.698088,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17555417",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeesuikosha.tokyo/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeesuikosha.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-roasting-cafe-ikegami",
+    "roasterId": "roaster-roasting-cafe-ikegami",
+    "name": "珈琲豆焙煎工房 ROASTING CAFE 池上",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Ota",
+    "address": "6-1-4 Ikegami, Ota-ku, Tokyo",
+    "location": {
+      "latitude": 35.574425,
+      "longitude": 139.704162,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18042575",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.roastingcafe.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.roastingcafe.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-roast-natural-omori",
+    "roasterId": "roaster-coffee-roast-natural",
+    "name": "Coffee roast Natural 大森西",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Ota",
+    "address": "3-12-28 Omorinishi, Ota-ku, Tokyo",
+    "location": {
+      "latitude": 35.561206,
+      "longitude": 139.715843,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1758947",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee-r-n.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-r-n.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-hara-coffee-ota",
+    "roasterId": "roaster-hara-coffee",
+    "name": "HARA COFFEE ROASTERY 雪が谷大塚",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Ota",
+    "address": null,
+    "location": {
+      "latitude": 35.561206,
+      "longitude": 139.715843,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1758947",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee-hara.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-hara.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sakurapierce-oji",
+    "roasterId": "roaster-sakurapierce",
+    "name": "王子珈琲焙煎所 サクラピアス 王子",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Kita",
+    "address": "Tosho Dai-1 Bldg 1F/2F, 1-5-4 Oji, Kita-ku, Tokyo 114-0002",
+    "location": {
+      "latitude": 35.75867,
+      "longitude": 139.738091,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16942235",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.sakurapierce.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.sakurapierce.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-blackhole-coffee-machiya",
+    "roasterId": "roaster-blackhole-coffee",
+    "name": "Blackhole Coffee Roaster 町屋",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Arakawa",
+    "address": "4-31-11 Machiya, Arakawa-ku, Tokyo",
+    "location": {
+      "latitude": 35.747357,
+      "longitude": 139.778124,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18158930",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://blackholecoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://blackholecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-lush-coffee-senju",
+    "roasterId": "roaster-lush-coffee",
+    "name": "LUSH-COFFEE Roaster & Laboratory 北千住",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Adachi",
+    "address": "3-33 Senju, Adachi-ku, Tokyo",
+    "location": {
+      "latitude": 35.753081,
+      "longitude": 139.803345,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16675716",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-roots-adachi",
+    "roasterId": "roaster-coffee-roots",
+    "name": "COFFEE ROOTS 保木間",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Adachi",
+    "address": "1-15-9 Hokima, Adachi-ku, Tokyo",
+    "location": {
+      "latitude": 35.798528,
+      "longitude": 139.806049,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16653686",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeeroots.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeeroots.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tama-coffee-senju",
+    "roasterId": "roaster-tama-coffee-roaster",
+    "name": "TamaCoffeeRoaster 千住龍田町",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Adachi",
+    "address": "17-8 Senjutatsutacho, Adachi-ku, Tokyo",
+    "location": {
+      "latitude": 35.750726,
+      "longitude": 139.794357,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/308013873",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://tamacoffeeroaster.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tamacoffeeroaster.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-yazawa-coffee-tateishi",
+    "roasterId": "roaster-yazawa-coffee",
+    "name": "YAZAWA COFFEE ROASTERS 立石",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Katsushika",
+    "address": "1-14-5 Tateishi, Katsushika-ku, Tokyo",
+    "location": {
+      "latitude": 35.737208,
+      "longitude": 139.846839,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18129680",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://yazawacoffee.exblog.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yazawacoffee.exblog.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-the-word-coffee-okudo",
+    "roasterId": "roaster-the-word-coffee",
+    "name": "THE WORD COFFEE ROASTERS 奥戸",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Katsushika",
+    "address": "1-19-3-1B Okudo, Katsushika-ku, Tokyo",
+    "location": {
+      "latitude": 35.743391,
+      "longitude": 139.847347,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1761718",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://thewordcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://thewordcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kamome-roastery-kameari",
+    "roasterId": "roaster-kamome-roastery-tokyo",
+    "name": "カモメロースタリ東京 亀有",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Katsushika",
+    "address": null,
+    "location": {
+      "latitude": 35.743391,
+      "longitude": 139.847347,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1761718",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://kamome-tokyo.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://kamome-tokyo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-micro-coffee-edogawa",
+    "roasterId": "roaster-micro-coffee-roasters",
+    "name": "micro coffee roasters 江戸川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Edogawa",
+    "address": "4-29-11 Kamishinozaki, Edogawa-ku, Tokyo",
+    "location": {
+      "latitude": 35.708502,
+      "longitude": 139.899256,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17971456",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://micro-coffee-roasters.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://micro-coffee-roasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-srm-edogawa-chuo",
+    "roasterId": "roaster-srm-edogawa",
+    "name": "珈琲焙煎作業所SRM江戸川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Edogawa",
+    "address": "Ebiya Bldg 201, 2-27-2 Chuo, Edogawa-ku, Tokyo",
+    "location": {
+      "latitude": 35.709784,
+      "longitude": 139.870224,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17961732",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://srm-tokyo-coffee.shop/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://srm-tokyo-coffee.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-amenokina-kichijoji",
+    "roasterId": "roaster-amenokina-coffee",
+    "name": "雨の木なコーヒー 吉祥寺",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Musashino",
+    "address": null,
+    "location": {
+      "latitude": 35.717724,
+      "longitude": 139.56598,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1761804",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://amenokina.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://amenokina.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-go-cafe-musashino",
+    "roasterId": "roaster-go-cafe",
+    "name": "go café and coffee roastery 三鷹",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Musashino",
+    "address": null,
+    "location": {
+      "latitude": 35.717724,
+      "longitude": 139.56598,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1761804",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://go-cafe.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://go-cafe.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-baisensya-fuchu",
+    "roasterId": "roaster-coffee-baisensya",
+    "name": "手網焙煎 珈琲焙煎舎 府中",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Fuchu",
+    "address": "2-17-10 Miyoshicho, Fuchu-shi, Tokyo",
+    "location": {
+      "latitude": 35.675544,
+      "longitude": 139.466242,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8835988316",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee-baisensya.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-baisensya.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-nanpou-yuubinki-fuchu",
+    "roasterId": "roaster-nanpou-yuubinki",
+    "name": "自家焙煎珈琲工房 南方郵便機 府中",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Fuchu",
+    "address": "Endo Bldg 1F, 2-20-13 Fuchucho, Fuchu-shi, Tokyo",
+    "location": {
+      "latitude": 35.674661,
+      "longitude": 139.483145,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8836007022",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.nanpouyuubinki.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.nanpouyuubinki.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-nisshin-coffee-fuchu",
+    "roasterId": "roaster-nisshin-coffee-beans",
+    "name": "自家焙煎珈琲 日伸珈琲beans 府中",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Fuchu",
+    "address": "4-48-19 Sumiyoshicho, Fuchu-shi, Tokyo",
+    "location": {
+      "latitude": 35.656894,
+      "longitude": 139.45381,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8836007026",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.nisshin-coffeebeans.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.nisshin-coffeebeans.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tokyo-coffee-tachikawa",
+    "roasterId": "roaster-tokyo-coffee",
+    "name": "TOKYO COFFEE 立川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Tachikawa",
+    "address": "3-1 Midoricho, Tachikawa-shi, Tokyo",
+    "location": {
+      "latitude": 35.707331,
+      "longitude": 139.408413,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/20586495",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.tokyocoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.tokyocoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-porters-coffee-tachikawa",
+    "roasterId": "roaster-porters-coffee",
+    "name": "PORTERS COFFEE 立川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Tachikawa",
+    "address": "2-12-20 Shibasakicho, Tachikawa-shi, Tokyo",
+    "location": {
+      "latitude": 35.693234,
+      "longitude": 139.407035,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/20613178",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://porterscoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://porterscoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-bun-tachikawa",
+    "roasterId": "roaster-coffee-bun",
+    "name": "珈琲ぶん ROAST FACTORY",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Tachikawa",
+    "address": null,
+    "location": {
+      "latitude": 35.713906,
+      "longitude": 139.40777,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1761771",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeebun.thebase.in/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeebun.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-lamp-coffee-hachioji",
+    "roasterId": "roaster-lamp-coffee",
+    "name": "LAMP COFFEE 八王子",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Hachioji",
+    "address": "1-8-14 Koyasumachi, Hachioji-shi, Tokyo",
+    "location": {
+      "latitude": 35.653869,
+      "longitude": 139.336679,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/7837329889",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.instagram.com/lamp_coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-khazana-coffee-hachioji",
+    "roasterId": "roaster-khazana-coffee",
+    "name": "Khazana Coffee 八王子",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Hachioji",
+    "address": "13-4 Honcho, Hachioji-shi, Tokyo",
+    "location": {
+      "latitude": 35.662726,
+      "longitude": 139.33181,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8832210185",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.khazanacoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.khazanacoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-velvet-coffee-chofu",
+    "roasterId": "roaster-velvet-coffee",
+    "name": "Velvet Coffee 調布",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chofu",
+    "address": "5-1-1 Fuda, Chofu-shi, Tokyo",
+    "location": {
+      "latitude": 35.649196,
+      "longitude": 139.546157,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21847840",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://velvet-coffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://velvet-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-rosse-machida",
+    "roasterId": "roaster-coffee-rosse",
+    "name": "珈琲舎 ロッセ 町田",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Machida",
+    "address": "4-3-6 Haramachida, Machida-shi, Tokyo",
+    "location": {
+      "latitude": 35.543109,
+      "longitude": 139.45058,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16849862",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.coffee-rosse.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.coffee-rosse.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-hills-cabo-machida",
+    "roasterId": "roaster-hills-cabo",
+    "name": "町田焙煎珈琲 ヒルズ珈房",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Machida",
+    "address": "3450-12 Honmachida, Machida-shi, Tokyo",
+    "location": {
+      "latitude": 35.565718,
+      "longitude": 139.443152,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/7680725685",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://shop.hillscabo.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shop.hillscabo.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-page-coffee-machida",
+    "roasterId": "roaster-page-coffee",
+    "name": "PAGE COFFEE ROASTERY 町田",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Machida",
+    "address": null,
+    "location": {
+      "latitude": 35.54668,
+      "longitude": 139.4387,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/5100276",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.page-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.page-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-saza-hitachinaka",
+    "roasterId": "roaster-saza-coffee",
+    "name": "サザコーヒー 本店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop",
+      "headquarters"
+    ],
+    "countryCode": "JP",
+    "region": "Ibaraki",
+    "city": "Hitachinaka",
+    "address": "8-18 Kyoeicho, Hitachinaka-shi, Ibaraki 312-0043",
+    "location": {
+      "latitude": 36.396124,
+      "longitude": 140.53534,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2682892",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://saza.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://saza.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-saza-shinagawa",
+    "roasterId": "roaster-saza-coffee",
+    "name": "サザコーヒー エキュート品川店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Minato",
+    "address": "ecute Shinagawa 1F, 3-26-27 Takanawa, Minato-ku, Tokyo",
+    "location": {
+      "latitude": 35.628741,
+      "longitude": 139.739352,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/1952292836",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://saza.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/1952292836"
+    },
+    "sourceUrls": [
+      "https://saza.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-saza-kitte",
+    "roasterId": "roaster-saza-coffee",
+    "name": "サザコーヒー KITTE丸の内店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chiyoda",
+    "address": "JP Tower KITTE 1F, 2-7-2 Marunouchi, Chiyoda-ku, Tokyo",
+    "location": {
+      "latitude": 35.67907,
+      "longitude": 139.765299,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/3544394",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://saza.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://saza.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mamenakano-chiba",
+    "roasterId": "roaster-mamenakano",
+    "name": "豆NAKANO 千葉",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Chiba",
+    "address": "1-1-2 Benten, Chuo-ku, Chiba-shi, Chiba",
+    "location": {
+      "latitude": 35.615838,
+      "longitude": 140.11248,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2905588",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.mamenakano.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.mamenakano.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-eureka-coffee-inage",
+    "roasterId": "roaster-eureka-coffee",
+    "name": "EUREKA COFFEE ROASTERS 稲毛",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Chiba",
+    "address": "1-20-7 Midoricho, Inage-ku, Chiba-shi, Chiba",
+    "location": {
+      "latitude": 35.623334,
+      "longitude": 140.09667,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1926501749",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.instagram.com/eurekacoffeeroasters/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-rin-chiba",
+    "roasterId": "roaster-coffee-rin",
+    "name": "COFFEE RIN 千葉",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Chiba",
+    "address": "Westrio 2 3F, 1-4-2 Shinchiba, Chuo-ku, Chiba-shi, Chiba",
+    "location": {
+      "latitude": 35.613829,
+      "longitude": 140.109919,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2905598",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee-rin.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-rin.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cote-cafe-wakaba",
+    "roasterId": "roaster-cote-cafe-tomio",
+    "name": "Cote Cafe COFFEE & ROASTERY 若葉",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Chiba",
+    "address": "250-1 Takashinacho, Wakaba-ku, Chiba-shi, Chiba",
+    "location": {
+      "latitude": 35.625077,
+      "longitude": 140.137915,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1926576750",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://tomiovillage.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tomiovillage.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-beans-asumigaoka",
+    "roasterId": "roaster-beans-asumigaoka",
+    "name": "珈琲工房Beans あすみが丘",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Chiba",
+    "address": "1-24-1 Asumigaoka, Midori-ku, Chiba-shi, Chiba",
+    "location": {
+      "latitude": 35.529708,
+      "longitude": 140.269613,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1928276512",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sprout-coffee-funabashi",
+    "roasterId": "roaster-sprout-coffee",
+    "name": "SPROUT COFFEE STAND 船橋",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Funabashi",
+    "address": "4-4-1 Honcho, Funabashi-shi, Chiba",
+    "location": {
+      "latitude": 35.700096,
+      "longitude": 139.98389,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8043660201",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://sprout2018.thebase.in/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sprout2018.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-256nicom-funabashi",
+    "roasterId": "roaster-256nicom",
+    "name": "256nicom 本中山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Funabashi",
+    "address": "1-16-4 Motonakayama, Funabashi-shi, Chiba",
+    "location": {
+      "latitude": 35.711737,
+      "longitude": 139.94089,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1420742683",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://256nicom.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://256nicom.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-brown-sound-tsudanuma",
+    "roasterId": "roaster-brown-sound",
+    "name": "BROWN SOUND COFFEE 津田沼",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Narashino",
+    "address": "2-8-11 Tsudanuma, Narashino-shi, Chiba",
+    "location": {
+      "latitude": 35.691534,
+      "longitude": 140.020367,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/3276686406",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://brownsoundcoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://brownsoundcoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tones-coffee-kashiwa",
+    "roasterId": "roaster-tones-coffee",
+    "name": "TONÉS COFFEE ROASTERS 柏",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kashiwa",
+    "address": "1-3-6 Asahicho, Kashiwa-shi, Chiba",
+    "location": {
+      "latitude": 35.856688,
+      "longitude": 139.963645,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2926984804",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://tonescoffee.base.shop/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tonescoffee.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ease-coffee-kashiwa",
+    "roasterId": "roaster-ease-coffee",
+    "name": "ease coffee 柏",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kashiwa",
+    "address": null,
+    "location": {
+      "latitude": 35.867622,
+      "longitude": 139.975688,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679925",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://easecoffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://easecoffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mameichi-kashiwa",
+    "roasterId": "roaster-mameichi-coffee",
+    "name": "珈琲工房 豆壱 柏",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kashiwa",
+    "address": null,
+    "location": {
+      "latitude": 35.867622,
+      "longitude": 139.975688,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679925",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://mameichi-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://mameichi-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-slow-coffee-matsudo",
+    "roasterId": "roaster-slow-coffee",
+    "name": "SlowCoffee 松戸",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Matsudo",
+    "address": "27-1 Matsudoshinden, Matsudo-shi, Chiba",
+    "location": {
+      "latitude": 35.790608,
+      "longitude": 139.922617,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2651213643",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://slow-coffee.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://slow-coffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-your-coffee-matsudo",
+    "roasterId": "roaster-your-coffee",
+    "name": "Your Coffee 新松戸",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Matsudo",
+    "address": null,
+    "location": {
+      "latitude": 35.787267,
+      "longitude": 139.904904,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679924",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://yourcoffee.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yourcoffee.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-aso-coffee-ichikawa",
+    "roasterId": "roaster-aso-coffee",
+    "name": "麻生珈琲店 市川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Ichikawa",
+    "address": "1-14-11 Mama, Ichikawa-shi, Chiba",
+    "location": {
+      "latitude": 35.731325,
+      "longitude": 139.911473,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/4557424776",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://asocoffee.raku-uru.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://asocoffee.raku-uru.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-my-roast-ichikawa",
+    "roasterId": "roaster-my-roast",
+    "name": "自家焙煎 MY ROAST 南行徳",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Ichikawa",
+    "address": "2-11-8 Minamigyotoku, Ichikawa-shi, Chiba",
+    "location": {
+      "latitude": 35.671771,
+      "longitude": 139.903172,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1420729985",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafemy.net/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafemy.net/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-yamanekoya-nagareyama",
+    "roasterId": "roaster-yamanekoya",
+    "name": "山猫屋珈琲店 南流山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Nagareyama",
+    "address": "3-1-9 Minaminagareyama, Nagareyama-shi, Chiba",
+    "location": {
+      "latitude": 35.836768,
+      "longitude": 139.899246,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1420729953",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.yamanekoya-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.yamanekoya-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-scrop-nagareyama",
+    "roasterId": "roaster-scrop",
+    "name": "Scrop COFFEE ROASTERS 流山おおたかの森",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Nagareyama",
+    "address": "1-5-1 Otakanomoriminami, Nagareyama-shi, Chiba",
+    "location": {
+      "latitude": 35.855584,
+      "longitude": 139.902782,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679928",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.scrop-coffee-roasters.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.scrop-coffee-roasters.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-roast-urayasu",
+    "roasterId": "roaster-coffee-roast-urayasu",
+    "name": "豆工房 コーヒーロースト浦安",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Urayasu",
+    "address": "2-20-23 Kitazakae, Urayasu-shi, Chiba",
+    "location": {
+      "latitude": 35.668938,
+      "longitude": 139.897345,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/19021928",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cr-urayasu.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cr-urayasu.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-coruja-yachiyo",
+    "roasterId": "roaster-cafe-coruja",
+    "name": "自家焙煎珈琲 Cafeふくろう 八千代台",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Yachiyo",
+    "address": "1-38-2 Yachiyodaihigashi, Yachiyo-shi, Chiba",
+    "location": {
+      "latitude": 35.703416,
+      "longitude": 140.097352,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/13644505807",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://cafe-coruja.net/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://cafe-coruja.net/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-suzuki-masami-abiko",
+    "roasterId": "roaster-suzuki-masami",
+    "name": "焙煎職人 鈴木正美の店 我孫子",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Abiko",
+    "address": "139-4 Wakamatsu, Abiko-shi, Chiba",
+    "location": {
+      "latitude": 35.863828,
+      "longitude": 140.026822,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2925460926",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://suzukimasami.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://suzukimasami.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ide-cafe-kamagaya",
+    "roasterId": "roaster-ide-cafe",
+    "name": "イデカフェ 鎌ケ谷",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kamagaya",
+    "address": "862-24 Hatsutomi, Kamagaya-shi, Chiba",
+    "location": {
+      "latitude": 35.772209,
+      "longitude": 140.00056,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/7962936940",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://idecafe.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://idecafe.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tabei-coffee-yotsukaido",
+    "roasterId": "roaster-tabei-coffee",
+    "name": "たべいコーヒー 四街道",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Yotsukaido",
+    "address": null,
+    "location": {
+      "latitude": 35.669655,
+      "longitude": 140.167945,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679907",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://tabei-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://tabei-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-ein-sakura",
+    "roasterId": "roaster-cafe-ein",
+    "name": "Cafe EIN 佐倉",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Sakura",
+    "address": "3-12-1 Omotecho, Sakura-shi, Chiba",
+    "location": {
+      "latitude": 35.723462,
+      "longitude": 140.224016,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679899",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafe-ein.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafe-ein.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-wagen-sakura",
+    "roasterId": "roaster-coffee-wagen",
+    "name": "珈琲工房 わげん 佐倉",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Sakura",
+    "address": "19-5 Sakaemachi, Sakura-shi, Chiba",
+    "location": {
+      "latitude": 35.723462,
+      "longitude": 140.224016,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679899",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.coffee-wagen.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.coffee-wagen.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kodachi-inzai",
+    "roasterId": "roaster-kodachi-inzai",
+    "name": "自家焙煎珈琲 木だち 印西",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Inzai",
+    "address": null,
+    "location": {
+      "latitude": 35.832258,
+      "longitude": 140.145298,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679905",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://kodachi.c.ooco.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://kodachi.c.ooco.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-pam-inzai",
+    "roasterId": "roaster-cafe-pam",
+    "name": "我が家のコーヒー屋さん パム 印西",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Inzai",
+    "address": null,
+    "location": {
+      "latitude": 35.832258,
+      "longitude": 140.145298,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679905",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafepam.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafepam.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-niwaniwani-inzai",
+    "roasterId": "roaster-niwaniwani",
+    "name": "NIWANIWANI COFFEE BEANS 印西",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Inzai",
+    "address": "1-7-5 Kobayashidaimonshita, Inzai-shi, Chiba",
+    "location": {
+      "latitude": 35.832258,
+      "longitude": 140.145298,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679905",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-houei-coffee-narita",
+    "roasterId": "roaster-houei-coffee",
+    "name": "HOUEI COFFEE 成田",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Narita",
+    "address": "601-2 Azumacho, Narita-shi, Chiba",
+    "location": {
+      "latitude": 35.782935,
+      "longitude": 140.320037,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/1420739473",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://houeicoffee.thebase.in/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://houeicoffee.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-routemap-narita",
+    "roasterId": "roaster-routemap",
+    "name": "ROUTEMAP COFFEE ROASTERS 成田",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Narita",
+    "address": "523 Hanasakicho, Narita-shi, Chiba",
+    "location": {
+      "latitude": 35.776768,
+      "longitude": 140.318338,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679917",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://routemapcoffee.thebase.in/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://routemapcoffee.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mamesha-narita",
+    "roasterId": "roaster-mamesha",
+    "name": "珈琲豆舎 成田",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Narita",
+    "address": "72-1 Tamachi, Narita-shi, Chiba",
+    "location": {
+      "latitude": 35.776768,
+      "longitude": 140.318338,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679917",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.mamesha.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.mamesha.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-tamazawa-katori",
+    "roasterId": "roaster-coffee-tamazawa",
+    "name": "珈琲玉澤 佐原",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Katori",
+    "address": "I-3401 Sawara, Katori-shi, Chiba",
+    "location": {
+      "latitude": 35.894546,
+      "longitude": 140.494077,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2559434150",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffee-tamazawa.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffee-tamazawa.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-yohaku-coffee-katori",
+    "roasterId": "roaster-yohaku-coffee",
+    "name": "自家焙煎コーヒー豆 余白 佐原",
+    "isPrimary": true,
+    "types": [
+      "roastery"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Katori",
+    "address": null,
+    "location": {
+      "latitude": 35.897827,
+      "longitude": 140.499279,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679948",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://yohaku-coffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yohaku-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-typica-choshi",
+    "roasterId": "roaster-typica-choshi",
+    "name": "TYPICA 銚子",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Choshi",
+    "address": "5-8 Higashishibacho, Choshi-shi, Chiba",
+    "location": {
+      "latitude": 35.734534,
+      "longitude": 140.827267,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679941",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.typica2018.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.typica2018.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-deco-coffee-togane",
+    "roasterId": "roaster-deco-coffee",
+    "name": "自家焙煎珈琲 DECO 東金",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Togane",
+    "address": null,
+    "location": {
+      "latitude": 35.560031,
+      "longitude": 140.366259,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679923",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://decocoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://decocoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-peace-coffee-mobara",
+    "roasterId": "roaster-peace-coffee",
+    "name": "PEACE COFFEE ROASTERS 茂原",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Mobara",
+    "address": "Yamada Bldg 1F, 15-5 Mobara, Mobara-shi, Chiba",
+    "location": {
+      "latitude": 35.432213,
+      "longitude": 140.297492,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/115598633",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://peace-coffee.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://peace-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kusa-kissa-chosei",
+    "roasterId": "roaster-kusa-kissa",
+    "name": "KUSA.喫茶 長生村",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Chosei",
+    "address": "1987-14 Hitotsumatsu-otsu, Chosei-mura, Chosei-gun, Chiba",
+    "location": {
+      "latitude": 35.391224,
+      "longitude": 140.37887,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8463671067",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.kusacafe.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.kusacafe.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tonegawa-coffee-ichinomiya",
+    "roasterId": "roaster-tonegawa-coffee",
+    "name": "TONEGAWA COFFEE 一宮",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Ichinomiya",
+    "address": "1921-10 Shinchi-ko, Ichinomiya-machi, Chosei-gun, Chiba",
+    "location": {
+      "latitude": 35.372802,
+      "longitude": 140.368662,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679897",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.beans-shop.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.beans-shop.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-shiigi-isumi",
+    "roasterId": "roaster-shiigi",
+    "name": "椎木焙煎工房 いすみ",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Isumi",
+    "address": null,
+    "location": {
+      "latitude": 35.253939,
+      "longitude": 140.384946,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679896",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://shiigi-bk.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://shiigi-bk.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-spaice-coffee-katsuura",
+    "roasterId": "roaster-spaice-coffee",
+    "name": "SPAiCE COFFEE HOUSE 勝浦",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Katsuura",
+    "address": "111 Katsuura, Katsuura-shi, Chiba",
+    "location": {
+      "latitude": 35.14417,
+      "longitude": 140.316584,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8463411896",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://spaicecoffee.base.shop/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://spaicecoffee.base.shop/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-hoshinofuru-kamogawa",
+    "roasterId": "roaster-hoshinofuru-coffee",
+    "name": "星の降る珈琲屋 鴨川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kamogawa",
+    "address": "925-1 Dai, Kamogawa-shi, Chiba",
+    "location": {
+      "latitude": 35.087273,
+      "longitude": 140.068254,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8790798361",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kamogawa-coffee",
+    "roasterId": "roaster-kamogawa-coffee",
+    "name": "カモガワ珈琲 鴨川",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kamogawa",
+    "address": "1224-8 Yokosuka, Kamogawa-shi, Chiba",
+    "location": {
+      "latitude": 35.107321,
+      "longitude": 140.10106,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/7444410269",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-botarhythm-minamiboso",
+    "roasterId": "roaster-botarhythm",
+    "name": "Botarhythm Coffee Roaster 南房総",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Minamiboso",
+    "address": null,
+    "location": {
+      "latitude": 35.038749,
+      "longitude": 139.83714,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679904",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://botarhythm.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://botarhythm.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-blower-coffee-tateyama",
+    "roasterId": "roaster-blower-coffee",
+    "name": "ブロワ珈琲焙煎所 館山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Tateyama",
+    "address": "78-3 Miyagi, Tateyama-shi, Chiba",
+    "location": {
+      "latitude": 34.974236,
+      "longitude": 139.840086,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/15936560",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.blowercoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.blowercoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-salvia-coffee-tateyama",
+    "roasterId": "roaster-salvia-coffee",
+    "name": "珈琲館サルビア 館山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Tateyama",
+    "address": "2576 Hojo, Tateyama-shi, Chiba",
+    "location": {
+      "latitude": 34.99723,
+      "longitude": 139.871722,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/15467223",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.salvia-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.salvia-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-es-bluht-tateyama",
+    "roasterId": "roaster-es-bluht",
+    "name": "Es blüht 館山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Tateyama",
+    "address": "1543-1 Hojo, Tateyama-shi, Chiba",
+    "location": {
+      "latitude": 34.994923,
+      "longitude": 139.866548,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/7050906202",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://esbluht.thebase.in/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://esbluht.thebase.in/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-the-coffee-kisarazu",
+    "roasterId": "roaster-the-coffee",
+    "name": "THE COFFEE 木更津",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kisarazu",
+    "address": "1-1-1 Chuo, Kisarazu-shi, Chiba",
+    "location": {
+      "latitude": 35.381169,
+      "longitude": 139.931193,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18111280",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://thecoffee2019.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://thecoffee2019.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-787-nanohana-ichihara",
+    "roasterId": "roaster-787-nanohana",
+    "name": "787 Nanohana Coffee Roaster 市原",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Ichihara",
+    "address": "8-2 Higashigosho, Ichihara-shi, Chiba",
+    "location": {
+      "latitude": 35.497775,
+      "longitude": 140.1157,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679914",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://787roaster.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://787roaster.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-bellwood-kimitsu",
+    "roasterId": "roaster-cafe-bellwood",
+    "name": "Cafe Bellwood 君津",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Kimitsu",
+    "address": null,
+    "location": {
+      "latitude": 35.330238,
+      "longitude": 139.902551,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679906",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafebellwood.7circle.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafebellwood.7circle.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-3110-coffee-futtsu",
+    "roasterId": "roaster-3110-coffee",
+    "name": "3110 COFFEE LABORATORY 富津",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Futtsu",
+    "address": "549 Aoki, Futtsu-shi, Chiba",
+    "location": {
+      "latitude": 35.321253,
+      "longitude": 139.844745,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/20203455",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://3110coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://3110coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mutsuno-coffee-futtsu",
+    "roasterId": "roaster-mutsuno-coffee",
+    "name": "六野コーヒー 富津",
+    "isPrimary": true,
+    "types": [
+      "roastery"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Futtsu",
+    "address": null,
+    "location": {
+      "latitude": 35.303915,
+      "longitude": 139.85705,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679911",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.mutsuno.coffee/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.mutsuno.coffee/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-ozzi-sodegaura",
+    "roasterId": "roaster-coffee-ozzi",
+    "name": "〜寄り道〜コーヒー Ozzi 袖ケ浦",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Sodegaura",
+    "address": "GAULAB -Yokota- 1F, 2211 Yokota, Sodegaura-shi, Chiba",
+    "location": {
+      "latitude": 35.386109,
+      "longitude": 140.020341,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/3014683066",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-koffee-mameya-kakeru",
+    "roasterId": "roaster-koffee-mameya",
+    "name": "KOFFEE MAMEYA -Kakeru-",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "2-16-14 Hirano, Koto-ku, Tokyo 135-0023",
+    "location": {
+      "latitude": 35.676459,
+      "longitude": 139.804271,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/13457858172",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://koffee-mameya.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/13457858172"
+    },
+    "sourceUrls": [
+      "https://koffee-mameya.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-sarutahiko-chofu",
+    "roasterId": "roaster-sarutahiko",
+    "name": "猿田彦珈琲 調布焙煎ホール",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chofu",
+    "address": "Trie Keio Chofu C-kan 1F, 2-61-1 Kojimacho, Chofu-shi, Tokyo 182-0026",
+    "location": {
+      "latitude": 35.650266,
+      "longitude": 139.539437,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21847833",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://sarutahiko.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://sarutahiko.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-maruyama-nishiazabu",
+    "roasterId": "roaster-maruyama",
+    "name": "丸山珈琲 西麻布店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Minato",
+    "address": "1F, 3-13-3 Nishiazabu, Minato-ku, Tokyo",
+    "location": {
+      "latitude": 35.660027,
+      "longitude": 139.723807,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/18212415",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.maruyamacoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.maruyamacoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-ogawa-sakurashinmachi",
+    "roasterId": "roaster-ogawa-coffee",
+    "name": "OGAWA COFFEE LABORATORY 桜新町",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Setagaya",
+    "address": "Escalier Sakurashinmachi 1F, 3-23-8 Shinmachi, Setagaya-ku, Tokyo 154-0014",
+    "location": {
+      "latitude": 35.629913,
+      "longitude": 139.652241,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/47097301",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.oc-ogawa.co.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.oc-ogawa.co.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-passage-roastery-mitaka",
+    "roasterId": "roaster-passage",
+    "name": "PASSAGE COFFEE ROASTERY 三鷹台",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Mitaka",
+    "address": "MITAKADAI STREET 1F, 1-30-20 Inokashira, Mitaka-shi, Tokyo",
+    "location": {
+      "latitude": 35.693653,
+      "longitude": 139.583691,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21293828",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://passagecoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://passagecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-philocoffea-roastery",
+    "roasterId": "roaster-philocoffea",
+    "name": "PHILOCOFFEA 本社・新焙煎所",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "headquarters"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Funabashi",
+    "address": "1-1544-1 Kaijincho-minami, Funabashi-shi, Chiba",
+    "location": {
+      "latitude": 35.694584,
+      "longitude": 139.982539,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679935",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://philocoffea.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://philocoffea.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-facon-daikanyama",
+    "roasterId": "roaster-cafe-facon",
+    "name": "CAFÉ FACON ROASTER ATELIER 代官山",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "10-1 Daikanyamacho, Shibuya-ku, Tokyo",
+    "location": {
+      "latitude": 35.650732,
+      "longitude": 139.704675,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17022574",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafefacon.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafefacon.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-iki-espresso-kiyosumi",
+    "roasterId": "roaster-iki-espresso",
+    "name": "iki Espresso 清澄白河",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koto",
+    "address": "2-2-12 Tokiwa, Koto-ku, Tokyo",
+    "location": {
+      "latitude": 35.684643,
+      "longitude": 139.796089,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/16929044",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://iki-espresso.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://iki-espresso.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-1310-coffee-nishiogikubo",
+    "roasterId": "roaster-1310-coffee",
+    "name": "1310 COFFEE ROASTER 西荻窪",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Suginami",
+    "address": "3-4-1 Nishiogiminami, Suginami-ku, Tokyo",
+    "location": {
+      "latitude": 35.701005,
+      "longitude": 139.603093,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17323281",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://1310.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://1310.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-cafe-shima-ogikubo",
+    "roasterId": "roaster-cafe-shima",
+    "name": "cafe shima coffee roaster 荻窪",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Suginami",
+    "address": null,
+    "location": {
+      "latitude": 35.699493,
+      "longitude": 139.636288,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1543055",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://cafeshima.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://cafeshima.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-zaguri-asagaya",
+    "roasterId": "roaster-zaguri-coffee",
+    "name": "ザグリ珈琲 阿佐ヶ谷",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Suginami",
+    "address": null,
+    "location": {
+      "latitude": 35.699493,
+      "longitude": 139.636288,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1543055",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://zaguri.tokyo/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://zaguri.tokyo/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-fresco-asagaya",
+    "roasterId": "roaster-fresco-coffee",
+    "name": "FRESCO COFFEE ROASTERS 阿佐ヶ谷",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Suginami",
+    "address": "3-31-1 Asagayaminami, Suginami-ku, Tokyo",
+    "location": {
+      "latitude": 35.70205,
+      "longitude": 139.637306,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17326983",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://caffe-fresco.net/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://caffe-fresco.net/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-kunitachi-coffee-roaster",
+    "roasterId": "roaster-kunitachi-coffee-roaster",
+    "name": "国立コーヒーロースター 国立",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Kunitachi",
+    "address": "Apart Kunitachi 1F, 1-5-15 Kita, Kunitachi-shi, Tokyo",
+    "location": {
+      "latitude": 35.700006,
+      "longitude": 139.435064,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/20628201",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://kunicoro.exblog.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://kunicoro.exblog.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-coffee-roast-koganei",
+    "roasterId": "roaster-coffee-roast-koganei",
+    "name": "コーヒーロースト 小金井店",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Koganei",
+    "address": "2-6-3 Honcho, Koganei-shi, Tokyo",
+    "location": {
+      "latitude": 35.703319,
+      "longitude": 139.509233,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/21065696",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeeroast.info/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeeroast.info/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-comodo-coffee-tanashi",
+    "roasterId": "roaster-comodo-coffee",
+    "name": "Comodo Coffee Roasters 田無",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Nishitokyo",
+    "address": "3-3-19 Minamicho, Nishitokyo-shi, Tokyo",
+    "location": {
+      "latitude": 35.724815,
+      "longitude": 139.543358,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/20068475",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-satei-yamaboshi-noda",
+    "roasterId": "roaster-satei-yamaboshi",
+    "name": "珈琲工房 茶亭 山ぼうし 野田",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Noda",
+    "address": "2-62-1 Iwana, Noda-shi, Chiba",
+    "location": {
+      "latitude": 35.957494,
+      "longitude": 139.847897,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8790993869",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.yama-boshi.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.yama-boshi.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-muni-coffee-shiroi",
+    "roasterId": "roaster-muni-coffee",
+    "name": "muni coffee 白井",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Shiroi",
+    "address": "719-4 Kiyodo, Shiroi-shi, Chiba",
+    "location": {
+      "latitude": 35.791454,
+      "longitude": 140.056063,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679930",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-tohyama-coffee-shiroi",
+    "roasterId": "roaster-tohyama-coffee",
+    "name": "遠山珈琲 白井",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "headquarters"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Shiroi",
+    "address": "1889-6 Ne, Shiroi-shi, Chiba",
+    "location": {
+      "latitude": 35.788501,
+      "longitude": 140.031293,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/2057079427",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.tcc-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://www.tcc-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-yachimata-cross",
+    "roasterId": "roaster-yachimata-cross",
+    "name": "ヤチマタクロス珈琲豆焙煎所 八街",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Yachimata",
+    "address": "316-19 Yachimata-ho, Yachimata-shi, Chiba",
+    "location": {
+      "latitude": 35.654644,
+      "longitude": 140.309043,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8790675609",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://yachicro.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://yachicro.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-mamenoyakata-sanmu",
+    "roasterId": "roaster-mamenoyakata",
+    "name": "自家焙煎珈琲豆の館 成東",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Sanmu",
+    "address": "Furaku Mall 1A, 668-6 Naruto, Sanmu-shi, Chiba",
+    "location": {
+      "latitude": 35.607027,
+      "longitude": 140.411382,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/way/1274175137",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://coffeemamenoyakata.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://coffeemamenoyakata.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-deux-moutons-sosa",
+    "roasterId": "roaster-deux-moutons",
+    "name": "自家焙煎珈琲店 ドゥ ムートン 匝瑳",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Sosa",
+    "address": "198-2 Kamezaki, Sosa-shi, Chiba",
+    "location": {
+      "latitude": 35.70794,
+      "longitude": 140.564514,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/2679903",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "http://www.deuxmoutons.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "http://www.deuxmoutons.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-rising-sun-oami",
+    "roasterId": "roaster-the-rising-sun-coffee",
+    "name": "The Rising Sun Coffee 大網",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Oamishirasato",
+    "address": "179-10 Komagome, Oamishirasato-shi, Chiba",
+    "location": {
+      "latitude": 35.520229,
+      "longitude": 140.312477,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/9892953206",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-groovy-coffee-asahi",
+    "roasterId": "roaster-groovy-coffee-stand",
+    "name": "Groovy coffee stand 旭",
+    "isPrimary": true,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Chiba",
+    "city": "Asahi",
+    "address": "Ni-1838-7, Asahi-shi, Chiba",
+    "location": {
+      "latitude": 35.72047,
+      "longitude": 140.629844,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/node/8790939171",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": null,
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-rec-shibuya-higashi",
+    "roasterId": "roaster-rec-coffee",
+    "name": "REC COFFEE 渋谷東店",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "Shoho Bldg 1F, 1-4-1 Higashi, Shibuya-ku, Tokyo",
+    "location": {
+      "latitude": 35.653138,
+      "longitude": 139.711458,
+      "precision": "approximate",
+      "sourceUrl": "https://www.openstreetmap.org/relation/17022654",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://rec-coffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://rec-coffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-nozy-the-roastery",
+    "roasterId": "roaster-nozy",
+    "name": "THE ROASTERY BY NOZY COFFEE",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Shibuya",
+    "address": "5-17-13 Jingumae, Shibuya-ku, Tokyo",
+    "location": {
+      "latitude": 35.665494,
+      "longitude": 139.70489,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/way/138932725",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://www.tysons.jp/roastery/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "way/138932725"
+    },
+    "sourceUrls": [
+      "https://www.tysons.jp/roastery/",
+      "https://nozy-coffee.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-single-o-hamacho",
+    "roasterId": "roaster-single-o-japan",
+    "name": "Single O Hamacho",
+    "isPrimary": false,
+    "types": [
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Chuo",
+    "address": "Sprout Nihonbashi Hamacho 1F, 3-16-7 Nihonbashi-hamacho, Chuo-ku, Tokyo",
+    "location": {
+      "latitude": 35.68413,
+      "longitude": 139.789337,
+      "precision": "exact",
+      "sourceUrl": "https://www.openstreetmap.org/node/9920804690",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://singleo.jp/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": "node/9920804690"
+    },
+    "sourceUrls": [
+      "https://singleo.jp/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "location-woodberry-ogikubo",
+    "roasterId": "roaster-woodberry",
+    "name": "WOODBERRY COFFEE 荻窪店",
+    "isPrimary": false,
+    "types": [
+      "roastery",
+      "shop"
+    ],
+    "countryCode": "JP",
+    "region": "Tokyo",
+    "city": "Suginami",
+    "address": null,
+    "location": {
+      "latitude": 35.699493,
+      "longitude": 139.636288,
+      "precision": "locality",
+      "sourceUrl": "https://www.openstreetmap.org/relation/1543055",
+      "verifiedAt": "2026-12-09"
+    },
+    "website": "https://woodberrycoffee.com/",
+    "status": "active",
+    "externalIds": {
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "sourceUrls": [
+      "https://woodberrycoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  }
+]

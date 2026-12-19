@@ -16,30 +16,31 @@ export const PREFERRED_VIDEO_HEIGHT = 2160 as const;
 /** 録画中タイムコード表示の更新間隔（ミリ秒・30fpsフレーム表示連動用） */
 export const RECORDING_TIMER_INTERVAL_MS = 33 as const;
 
+import { APP_THEME } from '../../shared/theme';
+
 /**
- * Earth-Tone Palette (Espresso, Umber, Taupe, Oatmeal Beige, Warm Ivory) + Functional Primary Colors
- * pour_frame_side_view_edition (2).html 準拠
+ * Earth-Tone Palette + Functional Primary Colors (設計書 §13 準拠)
  */
 export const BREW_THEME = {
-  ink: '#17120f',
-  topBarBg: '#1b1512',
-  railBg: '#17120e',
-  centerBg: '#1c1612',
-  panel: '#211a15',
-  panel2: '#2b221c',
-  inspHeadBg: '#251d17',
-  inspBottomBg: '#1d1612',
-  taupe: '#382d25',
-  edge: '#46392f',
-  soft: '#a89988',
-  oatmeal: '#e8dfd1',
-  oatmealEdge: '#cfc2ae',
-  oatmealInk: '#1e1713',
-  ivory: '#f7f4ec',
-  cobalt: '#355aff',
-  cobalt2: '#7d96ff',
-  verm: '#ff493d',
-  acid: '#dbfb50',
+  ink: APP_THEME.black,
+  topBarBg: APP_THEME.surface0,
+  railBg: APP_THEME.surface0,
+  centerBg: APP_THEME.surface1,
+  panel: APP_THEME.surface2,
+  panel2: APP_THEME.charcoal,
+  inspHeadBg: APP_THEME.surface2,
+  inspBottomBg: APP_THEME.surface0,
+  taupe: APP_THEME.charcoal,
+  edge: APP_THEME.edge,
+  soft: APP_THEME.textMuted,
+  oatmeal: APP_THEME.beige,
+  oatmealEdge: APP_THEME.beigeEdge,
+  oatmealInk: APP_THEME.black,
+  ivory: APP_THEME.ivory,
+  cobalt: APP_THEME.cobalt,
+  cobalt2: APP_THEME.cobaltLight,
+  verm: APP_THEME.vermilion,
+  acid: APP_THEME.acidLime,
 } as const;
 
 /** 露出補正（EV）の選択候補（-2.0 〜 +2.0） */

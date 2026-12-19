@@ -1,14 +1,21 @@
 import React from 'react';
 import { StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { CameraScreen } from './src/features/camera/screens/CameraScreen';
+import { AppShell } from './src/app/AppShell';
+import { APP_THEME } from './src/shared/theme';
 
-export default function App(): React.JSX.Element {
+export interface AppProps {
+  readonly googleMapsApiKeyConfigured?: boolean;
+}
+
+export default function App({
+  googleMapsApiKeyConfigured,
+}: AppProps): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" hidden={true} />
       <SafeAreaView style={styles.container} edges={['left', 'right']}>
-        <CameraScreen />
+        <AppShell googleMapsApiKeyConfigured={googleMapsApiKeyConfigured} />
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -17,6 +24,6 @@ export default function App(): React.JSX.Element {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080808',
+    backgroundColor: APP_THEME.black,
   },
 });

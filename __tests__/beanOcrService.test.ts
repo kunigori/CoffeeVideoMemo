@@ -41,7 +41,7 @@ describe('beanOcrService & equipmentInferenceService', () => {
     });
     expect(result.state).toBe('matched');
     expect(result.matchOutput?.bestMatch?.bean.id).toBe(
-      'glitch-ethiopia-tamiru',
+      'coffee-glitch-ethiopia-tamiru',
     );
     expect(result.matchOutput?.bestMatch?.bean.displaySummary).toBe(
       'Glitch / エチオピア・タミル (Natural)',

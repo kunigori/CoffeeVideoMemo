@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coffeevideomemo.app/schemas/coffees.schema.json",
+  "title": "Coffee Master — Coffees",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "roasterId",
+      "originIds",
+      "name",
+      "nameJa",
+      "aliases",
+      "coffeeType",
+      "varieties",
+      "process",
+      "processDetail",
+      "roastLevel",
+      "tastingNotes",
+      "harvestYear",
+      "lotNumber",
+      "productUrl",
+      "status",
+      "sourceUrls",
+      "verifiedAt"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^coffee-[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "roasterId": {
+        "type": "string",
+        "pattern": "^roaster-[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "originIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^origin-[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "uniqueItems": true
+      },
+      "name": { "type": "string", "minLength": 1 },
+      "nameJa": { "type": ["string", "null"] },
+      "aliases": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "uniqueItems": true
+      },
+      "coffeeType": {
+        "type": "string",
+        "enum": ["single_origin", "blend", "unknown"]
+      },
+      "varieties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      },
+      "process": {
+        "type": "string",
+        "enum": [
+          "washed",
+          "natural",
+          "honey",
+          "anaerobic_natural",
+          "anaerobic_washed",
+          "double_anaerobic_washed",
+          "wet_hulled",
+          "carbonic_maceration",
+          "other",
+          "unknown"
+        ]
+      },
+      "processDetail": { "type": ["string", "null"] },
+      "roastLevel": {
+        "type": "string",
+        "enum": ["light", "light_medium", "medium", "medium_dark", "dark", "unknown"]
+      },
+      "tastingNotes": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      },
+      "harvestYear": { "type": ["integer", "null"], "minimum": 1990, "maximum": 2100 },
+      "lotNumber": { "type": ["string", "null"] },
+      "productUrl": { "type": ["string", "null"], "format": "uri" },
+      "status": {
+        "type": "string",
+        "enum": ["available", "sold_out", "discontinued", "unknown"]
+      },
+      "sourceUrls": {
+        "type": "array",
+        "items": { "type": "string", "format": "uri" }
+      },
+      "verifiedAt": {
+        "type": ["string", "null"],
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      }
+    }
+  }
+}

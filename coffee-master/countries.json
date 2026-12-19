@@ -1,0 +1,452 @@
+[
+  {
+    "code": "JP",
+    "name": "Japan",
+    "nameJa": "日本",
+    "aliases": ["JAPAN", "日本", "JPN"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 36.2048,
+      "longitude": 138.2529,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q17",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "1861060", "wikidata": "Q17" }
+  },
+  {
+    "code": "ET",
+    "name": "Ethiopia",
+    "nameJa": "エチオピア",
+    "aliases": ["ETHIOPIA", "エチオピア", "ETH"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 9.145,
+      "longitude": 40.4897,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q115",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "337996", "wikidata": "Q115" }
+  },
+  {
+    "code": "KE",
+    "name": "Kenya",
+    "nameJa": "ケニア",
+    "aliases": ["KENYA", "ケニア", "KEN"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -0.0236,
+      "longitude": 37.9062,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q114",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "192950", "wikidata": "Q114" }
+  },
+  {
+    "code": "CO",
+    "name": "Colombia",
+    "nameJa": "コロンビア",
+    "aliases": ["COLOMBIA", "コロンビア", "COL"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 4.5709,
+      "longitude": -74.2973,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q739",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3686110", "wikidata": "Q739" }
+  },
+  {
+    "code": "PA",
+    "name": "Panama",
+    "nameJa": "パナマ",
+    "aliases": ["PANAMA", "パナマ", "PAN"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 8.538,
+      "longitude": -80.7821,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q804",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3703430", "wikidata": "Q804" }
+  },
+  {
+    "code": "CR",
+    "name": "Costa Rica",
+    "nameJa": "コスタリカ",
+    "aliases": ["COSTA RICA", "コスタリカ", "CRI"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 9.7489,
+      "longitude": -83.7534,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q800",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3624060", "wikidata": "Q800" }
+  },
+  {
+    "code": "GT",
+    "name": "Guatemala",
+    "nameJa": "グアテマラ",
+    "aliases": ["GUATEMALA", "グアテマラ", "ガテマラ", "GTM"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 15.7835,
+      "longitude": -90.2308,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q774",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3595528", "wikidata": "Q774" }
+  },
+  {
+    "code": "RW",
+    "name": "Rwanda",
+    "nameJa": "ルワンダ",
+    "aliases": ["RWANDA", "ルワンダ", "RWA"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -1.9403,
+      "longitude": 29.8739,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q1037",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "49518", "wikidata": "Q1037" }
+  },
+  {
+    "code": "BI",
+    "name": "Burundi",
+    "nameJa": "ブルンジ",
+    "aliases": ["BURUNDI", "ブルンジ", "BDI"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -3.3731,
+      "longitude": 29.9189,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q967",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "433561", "wikidata": "Q967" }
+  },
+  {
+    "code": "BR",
+    "name": "Brazil",
+    "nameJa": "ブラジル",
+    "aliases": ["BRAZIL", "BRASIL", "ブラジル", "BRA"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -14.235,
+      "longitude": -51.9253,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q155",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3469034", "wikidata": "Q155" }
+  },
+  {
+    "code": "PE",
+    "name": "Peru",
+    "nameJa": "ペルー",
+    "aliases": ["PERU", "ペルー", "PER"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -9.19,
+      "longitude": -75.0152,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q419",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3932488", "wikidata": "Q419" }
+  },
+  {
+    "code": "EC",
+    "name": "Ecuador",
+    "nameJa": "エクアドル",
+    "aliases": ["ECUADOR", "エクアドル", "ECU"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -1.8312,
+      "longitude": -78.1834,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q736",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3658394", "wikidata": "Q736" }
+  },
+  {
+    "code": "HN",
+    "name": "Honduras",
+    "nameJa": "ホンジュラス",
+    "aliases": ["HONDURAS", "ホンジュラス", "HND"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 15.2,
+      "longitude": -86.2419,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q783",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3608932", "wikidata": "Q783" }
+  },
+  {
+    "code": "SV",
+    "name": "El Salvador",
+    "nameJa": "エルサルバドル",
+    "aliases": ["EL SALVADOR", "エルサルバドル", "SLV"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 13.7942,
+      "longitude": -88.8965,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q792",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3585968", "wikidata": "Q792" }
+  },
+  {
+    "code": "NI",
+    "name": "Nicaragua",
+    "nameJa": "ニカラグア",
+    "aliases": ["NICARAGUA", "ニカラグア", "NIC"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 12.8654,
+      "longitude": -85.2072,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q811",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3617476", "wikidata": "Q811" }
+  },
+  {
+    "code": "MX",
+    "name": "Mexico",
+    "nameJa": "メキシコ",
+    "aliases": ["MEXICO", "メキシコ", "MEX"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 23.6345,
+      "longitude": -102.5528,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q96",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3996063", "wikidata": "Q96" }
+  },
+  {
+    "code": "BO",
+    "name": "Bolivia",
+    "nameJa": "ボリビア",
+    "aliases": ["BOLIVIA", "ボリビア", "BOL"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -16.2902,
+      "longitude": -63.5887,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q750",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3923057", "wikidata": "Q750" }
+  },
+  {
+    "code": "ID",
+    "name": "Indonesia",
+    "nameJa": "インドネシア",
+    "aliases": ["INDONESIA", "インドネシア", "IDN"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -0.7893,
+      "longitude": 113.9213,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q252",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "1643084", "wikidata": "Q252" }
+  },
+  {
+    "code": "YE",
+    "name": "Yemen",
+    "nameJa": "イエメン",
+    "aliases": ["YEMEN", "イエメン", "YEM"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 15.5527,
+      "longitude": 48.5164,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q805",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "69543", "wikidata": "Q805" }
+  },
+  {
+    "code": "TZ",
+    "name": "Tanzania",
+    "nameJa": "タンザニア",
+    "aliases": ["TANZANIA", "タンザニア", "TZA"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": -6.369,
+      "longitude": 34.8888,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q924",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "149590", "wikidata": "Q924" }
+  },
+  {
+    "code": "UG",
+    "name": "Uganda",
+    "nameJa": "ウガンダ",
+    "aliases": ["UGANDA", "ウガンダ", "UGA"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 1.3733,
+      "longitude": 32.2903,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q1036",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "226074", "wikidata": "Q1036" }
+  },
+  {
+    "code": "IN",
+    "name": "India",
+    "nameJa": "インド",
+    "aliases": ["INDIA", "インド", "IND"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 20.5937,
+      "longitude": 78.9629,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q668",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "1269750", "wikidata": "Q668" }
+  },
+  {
+    "code": "CN",
+    "name": "China",
+    "nameJa": "中国",
+    "aliases": ["CHINA", "中国", "YUNNAN", "雲南"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 35.8617,
+      "longitude": 104.1954,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q148",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "1814991", "wikidata": "Q148" }
+  },
+  {
+    "code": "TW",
+    "name": "Taiwan",
+    "nameJa": "台湾",
+    "aliases": ["TAIWAN", "台湾", "TWN"],
+    "isCoffeeProducer": true,
+    "location": {
+      "latitude": 23.6978,
+      "longitude": 120.9605,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q865",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "1668284", "wikidata": "Q865" }
+  },
+  {
+    "code": "NO",
+    "name": "Norway",
+    "nameJa": "ノルウェー",
+    "aliases": ["NORWAY", "ノルウェー", "NOR"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 60.472,
+      "longitude": 8.4689,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q20",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "3144096", "wikidata": "Q20" }
+  },
+  {
+    "code": "DK",
+    "name": "Denmark",
+    "nameJa": "デンマーク",
+    "aliases": ["DENMARK", "デンマーク", "DNK"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 56.2639,
+      "longitude": 9.5018,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q35",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "2623032", "wikidata": "Q35" }
+  },
+  {
+    "code": "NL",
+    "name": "Netherlands",
+    "nameJa": "オランダ",
+    "aliases": ["NETHERLANDS", "オランダ", "NLD"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 52.1326,
+      "longitude": 5.2913,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q55",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "2750405", "wikidata": "Q55" }
+  },
+  {
+    "code": "GB",
+    "name": "United Kingdom",
+    "nameJa": "イギリス",
+    "aliases": ["UK", "UNITED KINGDOM", "イギリス", "英国"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 55.3781,
+      "longitude": -3.436,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q145",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "2635167", "wikidata": "Q145" }
+  },
+  {
+    "code": "US",
+    "name": "United States",
+    "nameJa": "アメリカ合衆国",
+    "aliases": ["USA", "UNITED STATES", "アメリカ", "米国"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 37.0902,
+      "longitude": -95.7129,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q30",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "6252001", "wikidata": "Q30" }
+  },
+  {
+    "code": "AU",
+    "name": "Australia",
+    "nameJa": "オーストラリア",
+    "aliases": ["AUSTRALIA", "オーストラリア", "AUS"],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": -25.2744,
+      "longitude": 133.7751,
+      "precision": "country",
+      "sourceUrl": "https://www.wikidata.org/wiki/Q408",
+      "verifiedAt": "2026-12-09"
+    },
+    "externalIds": { "geonames": "2077456", "wikidata": "Q408" }
+  }
+]

@@ -395,3 +395,68 @@ export async function cancelRecordingSession(
     throw new RecordingServiceError('capture/cancel-failed', message);
   }
 }
+
+export interface ThumbnailGeneratorAdapter {
+  generateVideoThumbnail: (
+    videoPath: string,
+    sessionId: string,
+    atTimeMs: number,
+  ) => Promise<string>;
+}
+
+interface NativeThumbnailModule {
+  generateVideoThumbnail?: (
+    videoPath: string,
+    sessionId: string,
+    atTimeMs: number,
+  ) => Promise<string>;
+}
+
+function createNativeThumbnailAdapter(): ThumbnailGeneratorAdapter {
+  return {
+    async generateVideoThumbnail(videoPath, sessionId, atTimeMs) {
+      const mod = (NativeModules as { CameraView?: NativeThumbnailModule })
+        .CameraView;
+      if (!mod || typeof mod.generateVideoThumbnail !== 'function') {
+        throw new RecordingServiceError(
+          'thumbnail/bridge-unavailable',
+          'サムネイル抽出用ネイティブブリッジが未リンクです。',
+        );
+      }
+      return mod.generateVideoThumbnail(videoPath, sessionId, atTimeMs);
+    },
+  };
+}
+
+let activeThumbnailAdapter: ThumbnailGeneratorAdapter =
+  createNativeThumbnailAdapter();
+
+export function setThumbnailGeneratorAdapter(
+  adapter: ThumbnailGeneratorAdapter | null,
+): void {
+  activeThumbnailAdapter = adapter ?? createNativeThumbnailAdapter();
+}
+
+/**
+ * 録画完了後の原本動画から一覧表示用の thumbnail.jpg を自動生成する（設計書 §06.1）。
+ * ネイティブ未リンクや生成失敗時は null を返さず呼び出し側で安全にフォールバックできるよう明示処理する。
+ */
+export async function generateSessionThumbnail(
+  videoPath: string,
+  sessionId: string,
+  atTimeMs: number = 1000,
+): Promise<string | null> {
+  if (!videoPath || !videoPath.trim()) {
+    return null;
+  }
+  try {
+    const outPath = await activeThumbnailAdapter.generateVideoThumbnail(
+      videoPath,
+      sessionId,
+      Math.max(0, Math.round(atTimeMs)),
+    );
+    return outPath && outPath.trim() ? outPath.trim() : null;
+  } catch {
+    return null;
+  }
+}

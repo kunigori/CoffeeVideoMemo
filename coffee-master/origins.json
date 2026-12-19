@@ -1,0 +1,3798 @@
+[
+  {
+    "id": "origin-ethiopia-sidama",
+    "parentOriginId": null,
+    "name": "Sidama",
+    "nameJa": "シダマ",
+    "type": "region",
+    "aliases": [
+      "SIDAMA",
+      "SIDAMO",
+      "シダマ",
+      "シダモ"
+    ],
+    "countryCode": "ET",
+    "region": "Sidama",
+    "subRegion": null,
+    "regionAliases": [
+      "SIDAMA",
+      "シダマ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 6.6667,
+      "longitude": 38.5,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1700,
+      "max": 2480,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-yirgacheffe",
+    "parentOriginId": null,
+    "name": "Yirgacheffe",
+    "nameJa": "イルガチェフェ",
+    "type": "region",
+    "aliases": [
+      "YIRGACHEFFE",
+      "GEDEO",
+      "イルガチェフェ",
+      "イルガチェフ",
+      "ゲデオ"
+    ],
+    "countryCode": "ET",
+    "region": "Yirgacheffe",
+    "subRegion": "Gedeo",
+    "regionAliases": [
+      "YIRGACHEFFE",
+      "GEDEO",
+      "イルガチェフェ",
+      "ゲデオ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 6.1667,
+      "longitude": 38.2,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1750,
+      "max": 2300,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-guji",
+    "parentOriginId": null,
+    "name": "Guji",
+    "nameJa": "グジ",
+    "type": "region",
+    "aliases": [
+      "GUJI",
+      "グジ"
+    ],
+    "countryCode": "ET",
+    "region": "Guji",
+    "subRegion": null,
+    "regionAliases": [
+      "GUJI",
+      "グジ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 5.6667,
+      "longitude": 39,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1800,
+      "max": 2350,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-nyeri",
+    "parentOriginId": null,
+    "name": "Nyeri",
+    "nameJa": "ニエリ",
+    "type": "region",
+    "aliases": [
+      "NYERI",
+      "ニエリ"
+    ],
+    "countryCode": "KE",
+    "region": "Nyeri",
+    "subRegion": null,
+    "regionAliases": [
+      "NYERI",
+      "ニエリ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -0.4167,
+      "longitude": 36.95,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2100,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-kirinyaga",
+    "parentOriginId": null,
+    "name": "Kirinyaga",
+    "nameJa": "キリニャガ",
+    "type": "region",
+    "aliases": [
+      "KIRINYAGA",
+      "キリニャガ"
+    ],
+    "countryCode": "KE",
+    "region": "Kirinyaga",
+    "subRegion": null,
+    "regionAliases": [
+      "KIRINYAGA",
+      "キリニャガ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -0.5,
+      "longitude": 37.2833,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-huila",
+    "parentOriginId": null,
+    "name": "Huila",
+    "nameJa": "ウイラ",
+    "type": "region",
+    "aliases": [
+      "HUILA",
+      "ウイラ",
+      "ウィラ"
+    ],
+    "countryCode": "CO",
+    "region": "Huila",
+    "subRegion": null,
+    "regionAliases": [
+      "HUILA",
+      "ウイラ",
+      "ウィラ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 2.5,
+      "longitude": -75.6667,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2100,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-tolima",
+    "parentOriginId": null,
+    "name": "Tolima",
+    "nameJa": "トリマ",
+    "type": "region",
+    "aliases": [
+      "TOLIMA",
+      "トリマ"
+    ],
+    "countryCode": "CO",
+    "region": "Tolima",
+    "subRegion": null,
+    "regionAliases": [
+      "TOLIMA",
+      "トリマ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 4.05,
+      "longitude": -75.25,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2100,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-cauca",
+    "parentOriginId": null,
+    "name": "Cauca",
+    "nameJa": "カウカ",
+    "type": "region",
+    "aliases": [
+      "CAUCA",
+      "カウカ"
+    ],
+    "countryCode": "CO",
+    "region": "Cauca",
+    "subRegion": null,
+    "regionAliases": [
+      "CAUCA",
+      "カウカ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 2.2833,
+      "longitude": -76.85,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2150,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-cundinamarca",
+    "parentOriginId": null,
+    "name": "Cundinamarca",
+    "nameJa": "クンディナマルカ",
+    "type": "region",
+    "aliases": [
+      "CUNDINAMARCA",
+      "クンディナマルカ"
+    ],
+    "countryCode": "CO",
+    "region": "Cundinamarca",
+    "subRegion": null,
+    "regionAliases": [
+      "CUNDINAMARCA",
+      "クンディナマルカ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": null,
+      "max": null,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-boquete",
+    "parentOriginId": null,
+    "name": "Boquete",
+    "nameJa": "ボケテ",
+    "type": "region",
+    "aliases": [
+      "BOQUETE",
+      "ボケテ"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Boquete",
+    "regionAliases": [
+      "CHIRIQUI",
+      "BOQUETE",
+      "チリキ",
+      "ボケテ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 8.78,
+      "longitude": -82.4328,
+      "precision": "locality",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-volcan",
+    "parentOriginId": null,
+    "name": "Volcán",
+    "nameJa": "ボルカン",
+    "type": "region",
+    "aliases": [
+      "VOLCAN",
+      "VOLCÁN",
+      "ボルカン"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Volcán",
+    "regionAliases": [
+      "CHIRIQUI",
+      "VOLCAN",
+      "チリキ",
+      "ボルカン"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-tarrazu",
+    "parentOriginId": null,
+    "name": "Tarrazú",
+    "nameJa": "タラス",
+    "type": "region",
+    "aliases": [
+      "TARRAZU",
+      "TARRAZÚ",
+      "タラス"
+    ],
+    "countryCode": "CR",
+    "region": "Tarrazú",
+    "subRegion": null,
+    "regionAliases": [
+      "TARRAZU",
+      "タラス"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 9.5833,
+      "longitude": -84,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1200,
+      "max": 1950,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-central-valley",
+    "parentOriginId": null,
+    "name": "Central Valley",
+    "nameJa": "セントラルバレー",
+    "type": "region",
+    "aliases": [
+      "CENTRAL VALLEY",
+      "ALAJUELA",
+      "セントラルバレー",
+      "アラフエラ"
+    ],
+    "countryCode": "CR",
+    "region": "Central Valley",
+    "subRegion": "Alajuela",
+    "regionAliases": [
+      "CENTRAL VALLEY",
+      "ALAJUELA",
+      "セントラルバレー"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1200,
+      "max": 1700,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-guatemala-huehuetenango",
+    "parentOriginId": null,
+    "name": "Huehuetenango",
+    "nameJa": "ウエウエテナンゴ",
+    "type": "region",
+    "aliases": [
+      "HUEHUETENANGO",
+      "ウエウエテナンゴ",
+      "ウェウェテナンゴ"
+    ],
+    "countryCode": "GT",
+    "region": "Huehuetenango",
+    "subRegion": null,
+    "regionAliases": [
+      "HUEHUETENANGO",
+      "ウエウエテナンゴ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 15.3147,
+      "longitude": -91.4761,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-guatemala-antigua",
+    "parentOriginId": null,
+    "name": "Antigua",
+    "nameJa": "アンティグア",
+    "type": "region",
+    "aliases": [
+      "ANTIGUA",
+      "アンティグア"
+    ],
+    "countryCode": "GT",
+    "region": "Sacatepéquez",
+    "subRegion": "Antigua",
+    "regionAliases": [
+      "ANTIGUA",
+      "アンティグア"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 14.5564,
+      "longitude": -90.7339,
+      "precision": "locality",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 1700,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-rwanda-nyamasheke",
+    "parentOriginId": null,
+    "name": "Nyamasheke",
+    "nameJa": "ニャマシェケ",
+    "type": "region",
+    "aliases": [
+      "NYAMASHEKE",
+      "ニャマシェケ"
+    ],
+    "countryCode": "RW",
+    "region": "Western Province",
+    "subRegion": "Nyamasheke",
+    "regionAliases": [
+      "NYAMASHEKE",
+      "ニャマシェケ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -2.3667,
+      "longitude": 29.15,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 2100,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-rwanda-huye",
+    "parentOriginId": null,
+    "name": "Huye",
+    "nameJa": "フイエ",
+    "type": "region",
+    "aliases": [
+      "HUYE",
+      "フイエ"
+    ],
+    "countryCode": "RW",
+    "region": "Southern Province",
+    "subRegion": "Huye",
+    "regionAliases": [
+      "HUYE",
+      "フイエ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -2.4333,
+      "longitude": 29.6667,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-burundi-kayanza",
+    "parentOriginId": null,
+    "name": "Kayanza",
+    "nameJa": "カヤンザ",
+    "type": "region",
+    "aliases": [
+      "KAYANZA",
+      "カヤンザ"
+    ],
+    "countryCode": "BI",
+    "region": "Kayanza",
+    "subRegion": null,
+    "regionAliases": [
+      "KAYANZA",
+      "カヤンザ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -2.9222,
+      "longitude": 29.6222,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1700,
+      "max": 2100,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-brazil-sul-de-minas",
+    "parentOriginId": null,
+    "name": "Sul de Minas",
+    "nameJa": "ミナスジェライス南部",
+    "type": "region",
+    "aliases": [
+      "SUL DE MINAS",
+      "スルデミナス",
+      "ミナス南部"
+    ],
+    "countryCode": "BR",
+    "region": "Minas Gerais",
+    "subRegion": "Sul de Minas",
+    "regionAliases": [
+      "SUL DE MINAS",
+      "MINAS GERAIS",
+      "スルデミナス"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -21.7878,
+      "longitude": -46.5608,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 850,
+      "max": 1350,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-brazil-cerrado-mineiro",
+    "parentOriginId": null,
+    "name": "Cerrado Mineiro",
+    "nameJa": "セラード・ミネイロ",
+    "type": "region",
+    "aliases": [
+      "CERRADO",
+      "CERRADO MINEIRO",
+      "セラード"
+    ],
+    "countryCode": "BR",
+    "region": "Minas Gerais",
+    "subRegion": "Cerrado Mineiro",
+    "regionAliases": [
+      "CERRADO",
+      "MINAS GERAIS",
+      "セラード"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 800,
+      "max": 1300,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-peru-cajamarca",
+    "parentOriginId": null,
+    "name": "Cajamarca",
+    "nameJa": "カハマルカ",
+    "type": "region",
+    "aliases": [
+      "CAJAMARCA",
+      "カハマルカ"
+    ],
+    "countryCode": "PE",
+    "region": "Cajamarca",
+    "subRegion": null,
+    "regionAliases": [
+      "CAJAMARCA",
+      "カハマルカ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -6.61,
+      "longitude": -78.78,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ecuador-imbabura",
+    "parentOriginId": null,
+    "name": "Imbabura",
+    "nameJa": "インバブラ",
+    "type": "region",
+    "aliases": [
+      "IMBABURA",
+      "INTAG VALLEY",
+      "インバブラ",
+      "インタグ"
+    ],
+    "countryCode": "EC",
+    "region": "Imbabura",
+    "subRegion": "Intag Valley",
+    "regionAliases": [
+      "IMBABURA",
+      "INTAG",
+      "インバブラ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 0.4667,
+      "longitude": -78.3833,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-honduras-santa-barbara",
+    "parentOriginId": null,
+    "name": "Santa Bárbara",
+    "nameJa": "サンタバルバラ",
+    "type": "region",
+    "aliases": [
+      "SANTA BARBARA",
+      "SANTA BÁRBARA",
+      "サンタバルバラ"
+    ],
+    "countryCode": "HN",
+    "region": "Santa Bárbara",
+    "subRegion": null,
+    "regionAliases": [
+      "SANTA BARBARA",
+      "サンタバルバラ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 14.9216,
+      "longitude": -88.2365,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 1900,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-honduras-la-paz-marcala",
+    "parentOriginId": null,
+    "name": "La Paz (Marcala)",
+    "nameJa": "ラパス・マルカラ",
+    "type": "region",
+    "aliases": [
+      "MARCALA",
+      "LA PAZ",
+      "マルカラ",
+      "ラパス"
+    ],
+    "countryCode": "HN",
+    "region": "La Paz",
+    "subRegion": "Marcala",
+    "regionAliases": [
+      "MARCALA",
+      "LA PAZ",
+      "マルカラ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-el-salvador-santa-ana",
+    "parentOriginId": null,
+    "name": "Santa Ana",
+    "nameJa": "サンタアナ",
+    "type": "region",
+    "aliases": [
+      "SANTA ANA",
+      "APANECA ILAMATEPEC",
+      "サンタアナ"
+    ],
+    "countryCode": "SV",
+    "region": "Santa Ana",
+    "subRegion": null,
+    "regionAliases": [
+      "SANTA ANA",
+      "サンタアナ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 14,
+      "longitude": -89.55,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1300,
+      "max": 1850,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-indonesia-aceh-gayo",
+    "parentOriginId": null,
+    "name": "Aceh Gayo",
+    "nameJa": "アチェ・ガヨ",
+    "type": "region",
+    "aliases": [
+      "GAYO",
+      "ACEH GAYO",
+      "TAKENGON",
+      "ガヨ",
+      "アチェ"
+    ],
+    "countryCode": "ID",
+    "region": "Aceh",
+    "subRegion": "Gayo",
+    "regionAliases": [
+      "ACEH",
+      "GAYO",
+      "アチェ",
+      "ガヨ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 4.6,
+      "longitude": 96.85,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1200,
+      "max": 1700,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-yemen-haraz",
+    "parentOriginId": null,
+    "name": "Haraz",
+    "nameJa": "ハラーズ",
+    "type": "region",
+    "aliases": [
+      "HARAZ",
+      "JABAL HARAZ",
+      "ハラーズ",
+      "ハラズ"
+    ],
+    "countryCode": "YE",
+    "region": "Sana'a",
+    "subRegion": "Haraz",
+    "regionAliases": [
+      "HARAZ",
+      "ハラーズ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 15.1667,
+      "longitude": 43.75,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1800,
+      "max": 2400,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-alo-village",
+    "parentOriginId": "origin-ethiopia-sidama",
+    "name": "Alo Village",
+    "nameJa": "アロ・ヴィレッジ",
+    "type": "village",
+    "aliases": [
+      "ALO VILLAGE",
+      "ALO COFFEE",
+      "ALO",
+      "アロ",
+      "アロ村"
+    ],
+    "countryCode": "ET",
+    "region": "Sidama",
+    "subRegion": "Bensa",
+    "regionAliases": [
+      "シダマ",
+      "ベンサ"
+    ],
+    "producers": [
+      {
+        "name": "Tamiru Tadesse",
+        "nameJa": "タミル・タデッセ",
+        "aliases": [
+          "TAMIRU",
+          "TADESSE",
+          "タミル",
+          "タデッセ"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 2380,
+      "max": 2480,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-hamasho",
+    "parentOriginId": "origin-ethiopia-sidama",
+    "name": "Hamasho Village",
+    "nameJa": "ハマショ",
+    "type": "village",
+    "aliases": [
+      "HAMASHO",
+      "ハマショ",
+      "ハマショ村"
+    ],
+    "countryCode": "ET",
+    "region": "Sidama",
+    "subRegion": "Bensa",
+    "regionAliases": [
+      "シダマ",
+      "ベンサ",
+      "BOMBE"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 2200,
+      "max": 2360,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-chelbesa",
+    "parentOriginId": "origin-ethiopia-yirgacheffe",
+    "name": "Chelbesa",
+    "nameJa": "チェルベサ",
+    "type": "washing_station",
+    "aliases": [
+      "CHELBESA",
+      "チェルベサ"
+    ],
+    "countryCode": "ET",
+    "region": "Yirgacheffe",
+    "subRegion": "Gedeb",
+    "regionAliases": [
+      "イルガチェフェ",
+      "ゲデブ",
+      "GEDEB"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1950,
+      "max": 2200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-worka-sakaro",
+    "parentOriginId": "origin-ethiopia-yirgacheffe",
+    "name": "Worka Sakaro",
+    "nameJa": "ウォルカ・サカロ",
+    "type": "washing_station",
+    "aliases": [
+      "WORKA SAKARO",
+      "WORKA",
+      "SAKARO",
+      "ウォルカ",
+      "サカロ"
+    ],
+    "countryCode": "ET",
+    "region": "Yirgacheffe",
+    "subRegion": "Gedeb",
+    "regionAliases": [
+      "イルガチェフェ",
+      "ゲデブ",
+      "GEDEB"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 2000,
+      "max": 2200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-uraga",
+    "parentOriginId": "origin-ethiopia-guji",
+    "name": "Uraga",
+    "nameJa": "ウラガ",
+    "type": "village",
+    "aliases": [
+      "URAGA",
+      "ウラガ"
+    ],
+    "countryCode": "ET",
+    "region": "Guji",
+    "subRegion": "Uraga",
+    "regionAliases": [
+      "グジ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 2050,
+      "max": 2300,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-gatomboya-factory",
+    "parentOriginId": "origin-kenya-nyeri",
+    "name": "Gatomboya Factory",
+    "nameJa": "ガトンボヤ・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "GATOMBOYA",
+      "GATOMBOYA FACTORY",
+      "BARICHU",
+      "ガトンボヤ"
+    ],
+    "countryCode": "KE",
+    "region": "Nyeri",
+    "subRegion": "Mathira",
+    "regionAliases": [
+      "ニエリ"
+    ],
+    "producers": [
+      {
+        "name": "Barichu Farmers Cooperative Society",
+        "nameJa": "バリチュ生産者組合",
+        "aliases": [
+          "BARICHU FCS"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-kariru-factory",
+    "parentOriginId": "origin-kenya-kirinyaga",
+    "name": "Kariru Factory",
+    "nameJa": "カリル・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "KARIRU",
+      "KARIRU FACTORY",
+      "カリル"
+    ],
+    "countryCode": "KE",
+    "region": "Kirinyaga",
+    "subRegion": null,
+    "regionAliases": [
+      "キリニャガ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-kii-factory",
+    "parentOriginId": "origin-kenya-kirinyaga",
+    "name": "Kii Factory",
+    "nameJa": "キイ・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "KII FACTORY",
+      "RUNGETO KII",
+      "キイファクトリー"
+    ],
+    "countryCode": "KE",
+    "region": "Kirinyaga",
+    "subRegion": null,
+    "regionAliases": [
+      "キリニャガ"
+    ],
+    "producers": [
+      {
+        "name": "Rungeto Farmers Cooperative Society",
+        "nameJa": "ルンゲト生産者組合",
+        "aliases": [
+          "RUNGETO FCS",
+          "RUNGETO"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 1850,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-kamwangi-factory",
+    "parentOriginId": "origin-kenya-kirinyaga",
+    "name": "Kamwangi Factory",
+    "nameJa": "カムワンギ・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "KAMWANGI",
+      "KAMWANGI FACTORY",
+      "カムワンギ"
+    ],
+    "countryCode": "KE",
+    "region": "Kirinyaga",
+    "subRegion": null,
+    "regionAliases": [
+      "キリニャガ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 1850,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-el-diviso",
+    "parentOriginId": "origin-colombia-huila",
+    "name": "Finca El Diviso",
+    "nameJa": "エル・ディビソ農園",
+    "type": "farm",
+    "aliases": [
+      "EL DIVISO",
+      "FINCA EL DIVISO",
+      "エルディビソ",
+      "エル・ディビソ"
+    ],
+    "countryCode": "CO",
+    "region": "Huila",
+    "subRegion": "Acevedo",
+    "regionAliases": [
+      "ウイラ",
+      "ピタリト",
+      "アセベド"
+    ],
+    "producers": [
+      {
+        "name": "Néstor Lasso",
+        "nameJa": "ネストル・ラッソ",
+        "aliases": [
+          "NESTOR LASSO",
+          "LASSO",
+          "ネストルラッソ",
+          "ネストル・ラッソ"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1700,
+      "max": 1950,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-el-paraiso",
+    "parentOriginId": "origin-colombia-cauca",
+    "name": "Finca El Paraíso",
+    "nameJa": "エル・パライソ農園",
+    "type": "farm",
+    "aliases": [
+      "EL PARAISO",
+      "EL PARAÍSO",
+      "FINCA EL PARAISO",
+      "エルパライソ",
+      "エル・パライソ"
+    ],
+    "countryCode": "CO",
+    "region": "Cauca",
+    "subRegion": "Piendamó",
+    "regionAliases": [
+      "カウカ",
+      "ピエンダモ"
+    ],
+    "producers": [
+      {
+        "name": "Diego Samuel Bermúdez",
+        "nameJa": "ディエゴ・サムエル・ベルムデス",
+        "aliases": [
+          "DIEGO BERMUDEZ",
+          "DIEGO SAMUEL",
+          "ディエゴベルムデス"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1850,
+      "max": 2050,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://fincaelparaiso.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://fincaelparaiso.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-la-palma-y-el-tucan",
+    "parentOriginId": "origin-colombia-cundinamarca",
+    "name": "Finca La Palma y El Tucán",
+    "nameJa": "ラ・パルマ・イ・エル・トゥカン農園",
+    "type": "farm",
+    "aliases": [
+      "LA PALMA Y EL TUCAN",
+      "LA PALMA",
+      "LPET",
+      "ラパルマ"
+    ],
+    "countryCode": "CO",
+    "region": "Cundinamarca",
+    "subRegion": "Zipacón",
+    "regionAliases": [
+      "クンディナマルカ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1650,
+      "max": 1950,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-hacienda-la-esmeralda",
+    "parentOriginId": "origin-panama-boquete",
+    "name": "Hacienda La Esmeralda",
+    "nameJa": "エスメラルダ農園",
+    "type": "estate",
+    "aliases": [
+      "LA ESMERALDA",
+      "HACIENDA LA ESMERALDA",
+      "ESMERALDA",
+      "エスメラルダ",
+      "エスメラルダ農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Boquete",
+    "regionAliases": [
+      "ボケテ",
+      "チリキ"
+    ],
+    "producers": [
+      {
+        "name": "Peterson Family",
+        "nameJa": "ピーターソン家",
+        "aliases": [
+          "PETERSON",
+          "ピーターソン"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 1900,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://haciendaesmeralda.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://haciendaesmeralda.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-finca-deborah",
+    "parentOriginId": "origin-panama-volcan",
+    "name": "Finca Deborah",
+    "nameJa": "デボラ農園",
+    "type": "farm",
+    "aliases": [
+      "FINCA DEBORAH",
+      "DEBORAH",
+      "デボラ",
+      "デボラ農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Volcán",
+    "regionAliases": [
+      "ボルカン",
+      "チリキ"
+    ],
+    "producers": [
+      {
+        "name": "Jamison Savage",
+        "nameJa": "ジェイミソン・サヴェージ",
+        "aliases": [
+          "JAMISON SAVAGE",
+          "SAVAGE COFFEES"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1900,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://fincadeborah.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://fincadeborah.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-finca-hartmann",
+    "parentOriginId": "origin-panama-volcan",
+    "name": "Finca Hartmann",
+    "nameJa": "ハートマン農園",
+    "type": "estate",
+    "aliases": [
+      "FINCA HARTMANN",
+      "HARTMANN",
+      "ハートマン",
+      "ハートマン農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Santa Clara",
+    "regionAliases": [
+      "チリキ",
+      "サンタクララ"
+    ],
+    "producers": [
+      {
+        "name": "Hartmann Family",
+        "nameJa": "ハートマン家",
+        "aliases": [
+          "RATIBOR HARTMANN"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1350,
+      "max": 1850,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-las-lajas",
+    "parentOriginId": "origin-costa-rica-central-valley",
+    "name": "Las Lajas Micromill",
+    "nameJa": "ラス・ラハス農園",
+    "type": "mill",
+    "aliases": [
+      "LAS LAJAS",
+      "FINCA LAS LAJAS",
+      "ラスラハス",
+      "ラス・ラハス"
+    ],
+    "countryCode": "CR",
+    "region": "Central Valley",
+    "subRegion": "Sabanilla de Alajuela",
+    "regionAliases": [
+      "セントラルバレー",
+      "アラフエラ"
+    ],
+    "producers": [
+      {
+        "name": "Oscar & Francisca Chacón",
+        "nameJa": "チャコン家",
+        "aliases": [
+          "CHACON",
+          "FRANCISCA CHACON"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1300,
+      "max": 1600,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-guatemala-el-injerto",
+    "parentOriginId": "origin-guatemala-huehuetenango",
+    "name": "Finca El Injerto",
+    "nameJa": "エル・インヘルト農園",
+    "type": "estate",
+    "aliases": [
+      "EL INJERTO",
+      "FINCA EL INJERTO",
+      "エルインヘルト",
+      "インヘルト農園"
+    ],
+    "countryCode": "GT",
+    "region": "Huehuetenango",
+    "subRegion": "La Libertad",
+    "regionAliases": [
+      "ウエウエテナンゴ"
+    ],
+    "producers": [
+      {
+        "name": "Aguirre Family",
+        "nameJa": "アギーレ家",
+        "aliases": [
+          "ARTURO AGUIRRE",
+          "AGUIRRE"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://fincaelinjerto.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://fincaelinjerto.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ecuador-finca-soledad",
+    "parentOriginId": "origin-ecuador-imbabura",
+    "name": "Finca Soledad",
+    "nameJa": "ソレダッド農園",
+    "type": "farm",
+    "aliases": [
+      "FINCA SOLEDAD",
+      "SOLEDAD",
+      "ソレダッド",
+      "ソレダッド農園"
+    ],
+    "countryCode": "EC",
+    "region": "Imbabura",
+    "subRegion": "Intag Valley",
+    "regionAliases": [
+      "インバブラ",
+      "インタグ"
+    ],
+    "producers": [
+      {
+        "name": "Pepe Jijón",
+        "nameJa": "ペペ・ヒホン",
+        "aliases": [
+          "PEPE JIJON",
+          "JIJON",
+          "ペペヒホン"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 1600,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-brazil-fazenda-daterra",
+    "parentOriginId": "origin-brazil-cerrado-mineiro",
+    "name": "Fazenda Daterra",
+    "nameJa": "ダテーラ農園",
+    "type": "estate",
+    "aliases": [
+      "DATERRA",
+      "FAZENDA DATERRA",
+      "ダテーラ",
+      "ダテーラ農園"
+    ],
+    "countryCode": "BR",
+    "region": "Minas Gerais",
+    "subRegion": "Patrocínio",
+    "regionAliases": [
+      "セラード",
+      "ミナスジェライス"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1100,
+      "max": 1200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://daterracoffee.com.br/",
+    "description": null,
+    "sourceUrls": [
+      "https://daterracoffee.com.br/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-honduras-finca-el-puente",
+    "parentOriginId": "origin-honduras-la-paz-marcala",
+    "name": "Finca El Puente",
+    "nameJa": "エル・プエンテ農園",
+    "type": "farm",
+    "aliases": [
+      "EL PUENTE",
+      "FINCA EL PUENTE",
+      "エルプエンテ",
+      "エル・プエンテ"
+    ],
+    "countryCode": "HN",
+    "region": "La Paz",
+    "subRegion": "Chinacla",
+    "regionAliases": [
+      "マルカラ",
+      "ラパス"
+    ],
+    "producers": [
+      {
+        "name": "Marysabel Caballero & Moisés Herrera",
+        "nameJa": "マリサベル・カバジェロ",
+        "aliases": [
+          "MARYSABEL CABALLERO",
+          "CABALLERO"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 1700,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-rwanda-mahembe",
+    "parentOriginId": "origin-rwanda-nyamasheke",
+    "name": "Mahembe Washing Station",
+    "nameJa": "マヘンベ・ウォッシングステーション",
+    "type": "washing_station",
+    "aliases": [
+      "MAHEMBE",
+      "マヘンベ"
+    ],
+    "countryCode": "RW",
+    "region": "Western Province",
+    "subRegion": "Nyamasheke",
+    "regionAliases": [
+      "ニャマシェケ"
+    ],
+    "producers": [
+      {
+        "name": "Justin Musabyiama",
+        "nameJa": "ジャスティン・ムサビヤマ",
+        "aliases": [
+          "JUSTIN MUSABYIAMA"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1700,
+      "max": 1950,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://mahembecoffee.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://mahembecoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-burundi-heza",
+    "parentOriginId": "origin-burundi-kayanza",
+    "name": "Heza Washing Station",
+    "nameJa": "ヘザ・ウォッシングステーション",
+    "type": "washing_station",
+    "aliases": [
+      "HEZA",
+      "LONG MILES HEZA",
+      "ヘザ"
+    ],
+    "countryCode": "BI",
+    "region": "Kayanza",
+    "subRegion": null,
+    "regionAliases": [
+      "カヤンザ"
+    ],
+    "producers": [
+      {
+        "name": "Long Miles Coffee Project",
+        "nameJa": "ロングマイルズ",
+        "aliases": [
+          "LONG MILES"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1750,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-embu",
+    "parentOriginId": null,
+    "name": "Embu",
+    "nameJa": "エンブ",
+    "type": "region",
+    "aliases": [
+      "EMBU",
+      "エンブ"
+    ],
+    "countryCode": "KE",
+    "region": "Embu",
+    "subRegion": null,
+    "regionAliases": [
+      "EMBU",
+      "エンブ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -0.5333,
+      "longitude": 37.45,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 1900,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-valle-del-cauca",
+    "parentOriginId": null,
+    "name": "Valle del Cauca",
+    "nameJa": "バジェ・デル・カウカ",
+    "type": "region",
+    "aliases": [
+      "VALLE DEL CAUCA",
+      "バジェデルカウカ"
+    ],
+    "countryCode": "CO",
+    "region": "Valle del Cauca",
+    "subRegion": null,
+    "regionAliases": [
+      "VALLE DEL CAUCA"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 3.9333,
+      "longitude": -76.5167,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-narino",
+    "parentOriginId": null,
+    "name": "Nariño",
+    "nameJa": "ナリーニョ",
+    "type": "region",
+    "aliases": [
+      "NARINO",
+      "NARIÑO",
+      "ナリーニョ"
+    ],
+    "countryCode": "CO",
+    "region": "Nariño",
+    "subRegion": null,
+    "regionAliases": [
+      "NARINO",
+      "ナリーニョ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 1.6,
+      "longitude": -77.8667,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 2200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-quindio",
+    "parentOriginId": null,
+    "name": "Quindío",
+    "nameJa": "キンディオ",
+    "type": "region",
+    "aliases": [
+      "QUINDIO",
+      "QUINDÍO",
+      "キンディオ"
+    ],
+    "countryCode": "CO",
+    "region": "Quindío",
+    "subRegion": null,
+    "regionAliases": [
+      "QUINDIO",
+      "キンディオ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 4.5328,
+      "longitude": -75.6725,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1300,
+      "max": 1900,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-west-valley",
+    "parentOriginId": null,
+    "name": "West Valley",
+    "nameJa": "ウエストバレー",
+    "type": "region",
+    "aliases": [
+      "WEST VALLEY",
+      "ZARCERO",
+      "NARANJO",
+      "ウエストバレー",
+      "サルセロ"
+    ],
+    "countryCode": "CR",
+    "region": "West Valley",
+    "subRegion": "Zarcero",
+    "regionAliases": [
+      "WEST VALLEY",
+      "ZARCERO",
+      "ウエストバレー"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 10.189,
+      "longitude": -84.375,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1200,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-guatemala-acatenango",
+    "parentOriginId": null,
+    "name": "Acatenango",
+    "nameJa": "アカテナンゴ",
+    "type": "region",
+    "aliases": [
+      "ACATENANGO",
+      "アカテナンゴ"
+    ],
+    "countryCode": "GT",
+    "region": "Chimaltenango",
+    "subRegion": "Acatenango",
+    "regionAliases": [
+      "ACATENANGO",
+      "アカテナンゴ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": 14.5544,
+      "longitude": -90.9439,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-brazil-mogiana",
+    "parentOriginId": null,
+    "name": "Alta Mogiana",
+    "nameJa": "モジアナ",
+    "type": "region",
+    "aliases": [
+      "MOGIANA",
+      "ALTA MOGIANA",
+      "モジアナ"
+    ],
+    "countryCode": "BR",
+    "region": "São Paulo",
+    "subRegion": "Mococa",
+    "regionAliases": [
+      "MOGIANA",
+      "モジアナ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -21.4678,
+      "longitude": -47.0047,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 900,
+      "max": 1300,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ecuador-loja",
+    "parentOriginId": null,
+    "name": "Loja",
+    "nameJa": "ロハ",
+    "type": "region",
+    "aliases": [
+      "LOJA",
+      "ロハ"
+    ],
+    "countryCode": "EC",
+    "region": "Loja",
+    "subRegion": null,
+    "regionAliases": [
+      "LOJA",
+      "ロハ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -4,
+      "longitude": -79.5,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1500,
+      "max": 2200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-indonesia-bali-kintamani",
+    "parentOriginId": null,
+    "name": "Kintamani (Bali)",
+    "nameJa": "キンタマーニ（バリ）",
+    "type": "region",
+    "aliases": [
+      "KINTAMANI",
+      "BALI KINTAMANI",
+      "キンタマーニ",
+      "バリ"
+    ],
+    "countryCode": "ID",
+    "region": "Bali",
+    "subRegion": "Kintamani",
+    "regionAliases": [
+      "BALI",
+      "KINTAMANI",
+      "バリ",
+      "キンタマーニ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": -8.2389,
+      "longitude": 115.322,
+      "precision": "region",
+      "sourceUrl": "https://www.wikidata.org/",
+      "verifiedAt": "2026-12-09"
+    },
+    "altitude": {
+      "min": 1200,
+      "max": 1600,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [
+      "https://www.wikidata.org/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-buku-abel",
+    "parentOriginId": "origin-ethiopia-guji",
+    "name": "Buku Abel",
+    "nameJa": "ブク・アベル",
+    "type": "washing_station",
+    "aliases": [
+      "BUKU ABEL",
+      "BUKU",
+      "ブクアベル",
+      "ブク"
+    ],
+    "countryCode": "ET",
+    "region": "Guji",
+    "subRegion": "Hambela Wamena",
+    "regionAliases": [
+      "グジ",
+      "ハンベラ",
+      "HAMBELA"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1900,
+      "max": 2350,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-aricha",
+    "parentOriginId": "origin-ethiopia-yirgacheffe",
+    "name": "Aricha Washing Station",
+    "nameJa": "アリーチャ",
+    "type": "washing_station",
+    "aliases": [
+      "ARICHA",
+      "EDIDO ARICHA",
+      "アリーチャ",
+      "アリチャ"
+    ],
+    "countryCode": "ET",
+    "region": "Yirgacheffe",
+    "subRegion": "Edido",
+    "regionAliases": [
+      "イルガチェフェ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1850,
+      "max": 2100,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-kochere",
+    "parentOriginId": "origin-ethiopia-yirgacheffe",
+    "name": "Kochere",
+    "nameJa": "コチェレ",
+    "type": "village",
+    "aliases": [
+      "KOCHERE",
+      "コチェレ"
+    ],
+    "countryCode": "ET",
+    "region": "Yirgacheffe",
+    "subRegion": "Kochere",
+    "regionAliases": [
+      "イルガチェフェ",
+      "ゲデオ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1795,
+      "max": 2200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ethiopia-shantawene",
+    "parentOriginId": "origin-ethiopia-sidama",
+    "name": "Shantawene",
+    "nameJa": "シャンタウェネ",
+    "type": "village",
+    "aliases": [
+      "SHANTAWENE",
+      "DAYE BENSA SHANTAWENE",
+      "シャンタウェネ"
+    ],
+    "countryCode": "ET",
+    "region": "Sidama",
+    "subRegion": "Bensa",
+    "regionAliases": [
+      "シダマ",
+      "ベンサ"
+    ],
+    "producers": [
+      {
+        "name": "Daye Bensa",
+        "nameJa": "ダイエ・ベンサ",
+        "aliases": [
+          "DAYE BENSA",
+          "ASEFA DUKAMO"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1900,
+      "max": 2400,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-ndaroini-factory",
+    "parentOriginId": "origin-kenya-nyeri",
+    "name": "Ndaroini Factory",
+    "nameJa": "ンダロイニ・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "NDAROINI",
+      "NDAROINI FACTORY",
+      "ンダロイニ"
+    ],
+    "countryCode": "KE",
+    "region": "Nyeri",
+    "subRegion": "Othaya",
+    "regionAliases": [
+      "ニエリ"
+    ],
+    "producers": [
+      {
+        "name": "Gikanda Farmers Cooperative Society",
+        "nameJa": "ギカンダ生産者組合",
+        "aliases": [
+          "GIKANDA FCS"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1700,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-karimikui-factory",
+    "parentOriginId": "origin-kenya-kirinyaga",
+    "name": "Karimikui Factory",
+    "nameJa": "カリミクイ・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "KARIMIKUI",
+      "KARIMIKUI FACTORY",
+      "カリミクイ"
+    ],
+    "countryCode": "KE",
+    "region": "Kirinyaga",
+    "subRegion": "Gichugu",
+    "regionAliases": [
+      "キリニャガ"
+    ],
+    "producers": [
+      {
+        "name": "Rungeto Farmers Cooperative Society",
+        "nameJa": "ルンゲト生産者組合",
+        "aliases": [
+          "RUNGETO FCS"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1650,
+      "max": 1900,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-gicherori-factory",
+    "parentOriginId": "origin-kenya-embu",
+    "name": "Gicherori Factory",
+    "nameJa": "ギチェロリ・ファクトリー",
+    "type": "washing_station",
+    "aliases": [
+      "GICHERORI",
+      "GICHERORI FACTORY",
+      "ギチェロリ"
+    ],
+    "countryCode": "KE",
+    "region": "Embu",
+    "subRegion": "Kibugu",
+    "regionAliases": [
+      "エンブ"
+    ],
+    "producers": [
+      {
+        "name": "Kibugu Farmers Cooperative Society",
+        "nameJa": "キブグ生産者組合",
+        "aliases": [
+          "KIBUGU FCS"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1650,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-las-flores",
+    "parentOriginId": "origin-colombia-huila",
+    "name": "Finca Las Flores",
+    "nameJa": "ラス・フローレス農園",
+    "type": "farm",
+    "aliases": [
+      "FINCA LAS FLORES",
+      "LAS FLORES",
+      "ラスフローレス"
+    ],
+    "countryCode": "CO",
+    "region": "Huila",
+    "subRegion": "Acevedo",
+    "regionAliases": [
+      "ウイラ",
+      "アセベド"
+    ],
+    "producers": [
+      {
+        "name": "Jhoan Vergara",
+        "nameJa": "ホアン・ベルガラ",
+        "aliases": [
+          "JHOAN VERGARA",
+          "VERGARA"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1750,
+      "max": 1780,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-monteblanco",
+    "parentOriginId": "origin-colombia-huila",
+    "name": "Finca Monteblanco",
+    "nameJa": "モンテブランコ農園",
+    "type": "farm",
+    "aliases": [
+      "MONTEBLANCO",
+      "FINCA MONTEBLANCO",
+      "モンテブランコ"
+    ],
+    "countryCode": "CO",
+    "region": "Huila",
+    "subRegion": "La Plata",
+    "regionAliases": [
+      "ウイラ"
+    ],
+    "producers": [
+      {
+        "name": "Rodrigo Sánchez Valencia",
+        "nameJa": "ロドリゴ・サンチェス",
+        "aliases": [
+          "RODRIGO SANCHEZ"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1730,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-potosi",
+    "parentOriginId": "origin-colombia-valle-del-cauca",
+    "name": "Finca Potosí",
+    "nameJa": "ポトシ農園",
+    "type": "farm",
+    "aliases": [
+      "POTOSI",
+      "POTOSÍ",
+      "FINCA POTOSI",
+      "ポトシ農園"
+    ],
+    "countryCode": "CO",
+    "region": "Valle del Cauca",
+    "subRegion": "Caicedonia",
+    "regionAliases": [
+      "バジェデルカウカ"
+    ],
+    "producers": [
+      {
+        "name": "Café Granja La Esperanza",
+        "nameJa": "カフェ・グランハ・ラ・エスペランサ",
+        "aliases": [
+          "CGLE",
+          "GRANJA LA ESPERANZA"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1400,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-cerro-azul",
+    "parentOriginId": "origin-colombia-valle-del-cauca",
+    "name": "Finca Cerro Azul",
+    "nameJa": "セロ・アズール農園",
+    "type": "farm",
+    "aliases": [
+      "CERRO AZUL",
+      "FINCA CERRO AZUL",
+      "セロアズール"
+    ],
+    "countryCode": "CO",
+    "region": "Valle del Cauca",
+    "subRegion": "Trujillo",
+    "regionAliases": [
+      "バジェデルカウカ"
+    ],
+    "producers": [
+      {
+        "name": "Café Granja La Esperanza",
+        "nameJa": "カフェ・グランハ・ラ・エスペランサ",
+        "aliases": [
+          "CGLE",
+          "GRANJA LA ESPERANZA"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1650,
+      "max": 1950,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-colombia-inmaculada",
+    "parentOriginId": "origin-colombia-valle-del-cauca",
+    "name": "Finca Inmaculada",
+    "nameJa": "インマクラダ農園",
+    "type": "farm",
+    "aliases": [
+      "INMACULADA",
+      "FINCA INMACULADA",
+      "インマクラダ"
+    ],
+    "countryCode": "CO",
+    "region": "Valle del Cauca",
+    "subRegion": "Pichindé",
+    "regionAliases": [
+      "バジェデルカウカ",
+      "カリ"
+    ],
+    "producers": [
+      {
+        "name": "Holguín Family",
+        "nameJa": "オルギン家",
+        "aliases": [
+          "HOLGUIN",
+          "JULIAN HOLGUIN"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1700,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-janson",
+    "parentOriginId": "origin-panama-volcan",
+    "name": "Janson Coffee Farm",
+    "nameJa": "ジャンソン農園",
+    "type": "estate",
+    "aliases": [
+      "JANSON",
+      "JANSON COFFEE FARM",
+      "ジャンソン",
+      "ジャンソン農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Volcán",
+    "regionAliases": [
+      "ボルカン",
+      "チリキ"
+    ],
+    "producers": [
+      {
+        "name": "Janson Family",
+        "nameJa": "ジャンソン家",
+        "aliases": [
+          "JANSON FAMILY"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1350,
+      "max": 1750,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://jansoncoffee.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://jansoncoffee.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-finca-sophia",
+    "parentOriginId": "origin-panama-volcan",
+    "name": "Finca Sophia",
+    "nameJa": "ソフィア農園",
+    "type": "farm",
+    "aliases": [
+      "FINCA SOPHIA",
+      "SOPHIA",
+      "ソフィア農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Nueva Suiza",
+    "regionAliases": [
+      "ボルカン",
+      "チリキ"
+    ],
+    "producers": [
+      {
+        "name": "Willem Boot & Partners",
+        "nameJa": "ウィレム・ブート",
+        "aliases": [
+          "WILLEM BOOT",
+          "KELLY HARTMANN"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1900,
+      "max": 2130,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-finca-kotowa",
+    "parentOriginId": "origin-panama-boquete",
+    "name": "Finca Kotowa",
+    "nameJa": "コトワ農園",
+    "type": "estate",
+    "aliases": [
+      "KOTOWA",
+      "FINCA KOTOWA",
+      "コトワ",
+      "コトワ農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Boquete",
+    "regionAliases": [
+      "ボケテ",
+      "チリキ"
+    ],
+    "producers": [
+      {
+        "name": "Koyner Family",
+        "nameJa": "コイナー家",
+        "aliases": [
+          "RICARDO KOYNER",
+          "KOYNER"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1650,
+      "max": 1900,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-panama-finca-nuguo",
+    "parentOriginId": "origin-panama-volcan",
+    "name": "Finca Nuguo",
+    "nameJa": "ヌグオ農園",
+    "type": "farm",
+    "aliases": [
+      "NUGUO",
+      "FINCA NUGUO",
+      "ヌグオ",
+      "ヌグオ農園"
+    ],
+    "countryCode": "PA",
+    "region": "Chiriquí",
+    "subRegion": "Jurutungo",
+    "regionAliases": [
+      "チリキ",
+      "レナシミエント"
+    ],
+    "producers": [
+      {
+        "name": "José Gallardo",
+        "nameJa": "ホセ・ガジャルド",
+        "aliases": [
+          "POCHO GALLARDO",
+          "CAFE GALLARDO"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1750,
+      "max": 1950,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-don-eli",
+    "parentOriginId": "origin-costa-rica-tarrazu",
+    "name": "Finca Don Eli",
+    "nameJa": "ドン・エリ農園",
+    "type": "mill",
+    "aliases": [
+      "DON ELI",
+      "FINCA DON ELI",
+      "ドンエリ"
+    ],
+    "countryCode": "CR",
+    "region": "Tarrazú",
+    "subRegion": "San Marcos",
+    "regionAliases": [
+      "タラス",
+      "ロスサントス"
+    ],
+    "producers": [
+      {
+        "name": "Montero Family",
+        "nameJa": "モンテロ家",
+        "aliases": [
+          "CARLOS MONTERO",
+          "JACOB MONTERO"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1550,
+      "max": 2000,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-la-minita",
+    "parentOriginId": "origin-costa-rica-tarrazu",
+    "name": "Finca La Minita",
+    "nameJa": "ラ・ミニータ農園",
+    "type": "estate",
+    "aliases": [
+      "LA MINITA",
+      "FINCA LA MINITA",
+      "ラミニータ"
+    ],
+    "countryCode": "CR",
+    "region": "Tarrazú",
+    "subRegion": null,
+    "regionAliases": [
+      "タラス"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1200,
+      "max": 1800,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-costa-rica-helsar",
+    "parentOriginId": "origin-costa-rica-west-valley",
+    "name": "Helsar de Zarcero",
+    "nameJa": "エルサル・デ・サルセロ",
+    "type": "mill",
+    "aliases": [
+      "HELSAR",
+      "HELSAR DE ZARCERO",
+      "エルサル"
+    ],
+    "countryCode": "CR",
+    "region": "West Valley",
+    "subRegion": "Zarcero",
+    "regionAliases": [
+      "ウエストバレー",
+      "サルセロ"
+    ],
+    "producers": [
+      {
+        "name": "Ricardo Pérez Barrantes",
+        "nameJa": "リカルド・ペレス",
+        "aliases": [
+          "RICARDO PEREZ"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1600,
+      "max": 1750,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-guatemala-la-soledad",
+    "parentOriginId": "origin-guatemala-acatenango",
+    "name": "Finca La Soledad",
+    "nameJa": "ラ・ソレダッド農園",
+    "type": "farm",
+    "aliases": [
+      "LA SOLEDAD",
+      "FINCA LA SOLEDAD",
+      "ラソレダッド"
+    ],
+    "countryCode": "GT",
+    "region": "Chimaltenango",
+    "subRegion": "Acatenango",
+    "regionAliases": [
+      "アカテナンゴ"
+    ],
+    "producers": [
+      {
+        "name": "Pérez Family",
+        "nameJa": "ペレス家",
+        "aliases": [
+          "HENIO PEREZ"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1650,
+      "max": 1650,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-brazil-faf",
+    "parentOriginId": "origin-brazil-mogiana",
+    "name": "Fazenda Ambiental Fortaleza",
+    "nameJa": "ファゼンダ・アンビエンタル・フォルタレザ",
+    "type": "estate",
+    "aliases": [
+      "FAF",
+      "AMBIENTAL FORTALEZA",
+      "フォルタレザ"
+    ],
+    "countryCode": "BR",
+    "region": "São Paulo",
+    "subRegion": "Mococa",
+    "regionAliases": [
+      "モジアナ"
+    ],
+    "producers": [
+      {
+        "name": "Barretto-Croce Family",
+        "nameJa": "クロチェ家",
+        "aliases": [
+          "FELIPE CROCE",
+          "MARCOS CROCE"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 900,
+      "max": 1300,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": "https://fafbrazil.com/",
+    "description": null,
+    "sourceUrls": [
+      "https://fafbrazil.com/"
+    ],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-ecuador-hacienda-la-papaya",
+    "parentOriginId": "origin-ecuador-loja",
+    "name": "Hacienda La Papaya",
+    "nameJa": "ラ・パパイヤ農園",
+    "type": "estate",
+    "aliases": [
+      "LA PAPAYA",
+      "HACIENDA LA PAPAYA",
+      "ラパパイヤ"
+    ],
+    "countryCode": "EC",
+    "region": "Loja",
+    "subRegion": "Saraguro",
+    "regionAliases": [
+      "ロハ"
+    ],
+    "producers": [
+      {
+        "name": "Juan Peña",
+        "nameJa": "フアン・ペーニャ",
+        "aliases": [
+          "JUAN PENA",
+          "JUAN PEÑA"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1800,
+      "max": 2200,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-el-salvador-kilimanjaro",
+    "parentOriginId": "origin-el-salvador-santa-ana",
+    "name": "Finca Kilimanjaro",
+    "nameJa": "キリマンジャロ農園",
+    "type": "farm",
+    "aliases": [
+      "FINCA KILIMANJARO",
+      "AIDA BATLLE KILIMANJARO",
+      "キリマンジャロ農園"
+    ],
+    "countryCode": "SV",
+    "region": "Santa Ana",
+    "subRegion": "Apaneca-Ilamatepec",
+    "regionAliases": [
+      "サンタアナ"
+    ],
+    "producers": [
+      {
+        "name": "Aida Batlle",
+        "nameJa": "アイダ・バトレ",
+        "aliases": [
+          "AIDA BATLLE"
+        ]
+      }
+    ],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": 1720,
+      "max": 1720,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-kenya-karatina-factory",
+    "parentOriginId": "origin-kenya-nyeri",
+    "name": "Karatina Factory",
+    "nameJa": "カラティナ・ファクトリー",
+    "type": "factory",
+    "aliases": [
+      "KARATINA",
+      "KARATINA FACTORY",
+      "カラティナ"
+    ],
+    "countryCode": "KE",
+    "region": "Nyeri",
+    "subRegion": "Karatina",
+    "regionAliases": [
+      "ニエリ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": null,
+      "max": null,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  },
+  {
+    "id": "origin-rwanda-gitwe-washing-station",
+    "parentOriginId": "origin-rwanda-nyamasheke",
+    "name": "Gitwe Washing Station",
+    "nameJa": "ギトウェ・ウォッシングステーション",
+    "type": "washing_station",
+    "aliases": [
+      "GITWE",
+      "GITWE WASHING STATION",
+      "ギトウェ"
+    ],
+    "countryCode": "RW",
+    "region": "Western",
+    "subRegion": "Nyamasheke",
+    "regionAliases": [
+      "ニャマシェケ"
+    ],
+    "producers": [],
+    "location": {
+      "latitude": null,
+      "longitude": null,
+      "precision": "unknown",
+      "sourceUrl": null,
+      "verifiedAt": null
+    },
+    "altitude": {
+      "min": null,
+      "max": null,
+      "unit": "m"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null,
+      "openstreetmap": null
+    },
+    "website": null,
+    "description": null,
+    "sourceUrls": [],
+    "verifiedAt": "2026-12-09"
+  }
+]

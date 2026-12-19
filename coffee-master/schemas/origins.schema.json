@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coffeevideomemo.app/schemas/origins.schema.json",
+  "title": "Coffee Master — Origins",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "parentOriginId",
+      "name",
+      "nameJa",
+      "type",
+      "aliases",
+      "countryCode",
+      "region",
+      "subRegion",
+      "regionAliases",
+      "producers",
+      "location",
+      "altitude",
+      "externalIds",
+      "website",
+      "description",
+      "sourceUrls",
+      "verifiedAt"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^origin-[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "parentOriginId": {
+        "type": ["string", "null"],
+        "pattern": "^origin-[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "name": { "type": "string", "minLength": 1 },
+      "nameJa": { "type": ["string", "null"] },
+      "type": {
+        "type": "string",
+        "enum": [
+          "farm",
+          "estate",
+          "washing_station",
+          "factory",
+          "mill",
+          "cooperative",
+          "producer",
+          "village",
+          "region",
+          "country",
+          "unknown"
+        ]
+      },
+      "aliases": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "uniqueItems": true
+      },
+      "countryCode": {
+        "type": "string",
+        "pattern": "^[A-Z]{2}$"
+      },
+      "region": { "type": ["string", "null"] },
+      "subRegion": { "type": ["string", "null"] },
+      "regionAliases": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "uniqueItems": true
+      },
+      "producers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "nameJa", "aliases"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "nameJa": { "type": ["string", "null"] },
+            "aliases": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          }
+        }
+      },
+      "location": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["latitude", "longitude", "precision", "sourceUrl", "verifiedAt"],
+        "properties": {
+          "latitude": { "type": ["number", "null"], "minimum": -90, "maximum": 90 },
+          "longitude": { "type": ["number", "null"], "minimum": -180, "maximum": 180 },
+          "precision": {
+            "type": "string",
+            "enum": ["exact", "approximate", "locality", "region", "country", "unknown"]
+          },
+          "sourceUrl": { "type": ["string", "null"], "format": "uri" },
+          "verifiedAt": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      },
+      "altitude": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["min", "max", "unit"],
+        "properties": {
+          "min": { "type": ["number", "null"], "minimum": 0, "maximum": 4000 },
+          "max": { "type": ["number", "null"], "minimum": 0, "maximum": 4000 },
+          "unit": { "type": "string", "enum": ["m"] }
+        }
+      },
+      "externalIds": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["geonames", "wikidata", "openstreetmap"],
+        "properties": {
+          "geonames": { "type": ["string", "null"], "pattern": "^[0-9]+$" },
+          "wikidata": { "type": ["string", "null"], "pattern": "^Q[0-9]+$" },
+          "openstreetmap": { "type": ["string", "null"] }
+        }
+      },
+      "website": { "type": ["string", "null"], "format": "uri" },
+      "description": { "type": ["string", "null"] },
+      "sourceUrls": {
+        "type": "array",
+        "items": { "type": "string", "format": "uri" }
+      },
+      "verifiedAt": {
+        "type": ["string", "null"],
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      }
+    }
+  }
+}
