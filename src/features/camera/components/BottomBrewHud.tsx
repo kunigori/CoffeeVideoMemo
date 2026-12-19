@@ -1,9 +1,28 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import type { WeighingPurpose } from '../../../domain/timemoreScaleProtocol';
 import { BREW_THEME } from '../constants';
 import type { CameraReadyStatus } from '../hooks/useCameraConfig';
 import type { BeanOcrSessionResult } from '../services/beanOcrService';
 import type { RecordedVideoInfo } from '../types';
+import { WEIGHING_PURPOSE_SHORT_LABELS } from './TopStatusHud';
+
+export type SavePipelineUiState =
+  | 'idle'
+  | 'saving'
+  | 'analyzing'
+  | 'saved'
+  | 'error';
+
+export const WEIGHING_PURPOSE_ORDER: readonly WeighingPurpose[] = [
+  'unknown',
+  'beans',
+  'grounds',
+  'equipment',
+  'rinse_water',
+  'brew_water',
+  'beverage',
+] as const;
 
 export interface BottomBrewHudProps {
   cameraStatus: CameraReadyStatus;
@@ -12,6 +31,11 @@ export interface BottomBrewHudProps {
   aeErrorMessage: string | null;
   measuredFpsNotice?: string | null;
   isRecording: boolean;
+  savePipelineState?: SavePipelineUiState;
+  savePipelineMessage?: string | null;
+  weighingContext?: WeighingPurpose;
+  showWeighingPicker?: boolean;
+  onSelectWeighingContext?: (purpose: WeighingPurpose) => void;
   beanOcrResult: BeanOcrSessionResult | null;
   lastRecordedVideo: RecordedVideoInfo | null;
   onTriggerBeanScan: () => void;
@@ -34,6 +58,11 @@ export function BottomBrewHud({
   aeErrorMessage,
   measuredFpsNotice,
   isRecording,
+  savePipelineState = 'idle',
+  savePipelineMessage = null,
+  weighingContext = 'unknown',
+  showWeighingPicker = false,
+  onSelectWeighingContext,
   beanOcrResult,
   lastRecordedVideo,
   onTriggerBeanScan,
@@ -45,13 +74,43 @@ export function BottomBrewHud({
   const bestMatch = beanOcrResult?.matchOutput?.bestMatch ?? null;
   const isScanning = beanOcrResult?.state === 'scanning';
 
-  // 録画中でエラーもなければビューファインダーを一切遮らない
-  if (isRecording && !alertMessage) {
+  // 録画中でエラーも計量用途選択バーもなければビューファインダーを一切遮らない
+  if (isRecording && !alertMessage && !showWeighingPicker) {
     return null;
   }
 
   return (
     <View style={styles.overlayBottom} pointerEvents="box-none">
+      {showWeighingPicker && onSelectWeighingContext ? (
+        <View style={styles.weighingPickerBar}>
+          <Text style={styles.weighingPickerLabel}>計量用途:</Text>
+          <View style={styles.weighingChipRow}>
+            {WEIGHING_PURPOSE_ORDER.map(purpose => {
+              const selected = weighingContext === purpose;
+              return (
+                <TouchableOpacity
+                  key={purpose}
+                  accessibilityRole="button"
+                  accessibilityLabel={`計量用途を${WEIGHING_PURPOSE_SHORT_LABELS[purpose]}に設定`}
+                  style={[
+                    styles.weighingChip,
+                    selected && styles.weighingChipActive,
+                  ]}
+                  onPress={() => onSelectWeighingContext(purpose)}>
+                  <Text
+                    style={[
+                      styles.weighingChipText,
+                      selected && styles.weighingChipTextActive,
+                    ]}>
+                    {WEIGHING_PURPOSE_SHORT_LABELS[purpose]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
       {alertMessage ? (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText} numberOfLines={2}>
@@ -99,11 +158,32 @@ export function BottomBrewHud({
                 ? '認識中...'
                 : bestMatch
                   ? `✓ ${bestMatch.bean.displaySummary}`
-                  : '豆・器具スキャン'}
+                  : beanOcrResult?.state === 'unmatched'
+                    ? '○ 豆袋検出（未照合）'
+                    : '豆・器具スキャン'}
             </Text>
           </TouchableOpacity>
 
-          {lastRecordedVideo ? (
+          {savePipelineState === 'saving' ? (
+            <View
+              accessibilityLabel="録画データ保存中"
+              style={styles.savingPill}>
+              <Text style={styles.savingPillText} numberOfLines={1}>
+                {savePipelineMessage ?? '保存中...'}
+              </Text>
+            </View>
+          ) : savePipelineState === 'analyzing' ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="保存済み・解析中の記録一覧を開く"
+              activeOpacity={0.82}
+              style={styles.savingPill}
+              onPress={onOpenLibrary}>
+              <Text style={styles.savingPillText} numberOfLines={1}>
+                {savePipelineMessage ?? '保存済 • 解析中...'}
+              </Text>
+            </TouchableOpacity>
+          ) : lastRecordedVideo ? (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="記録一覧を開く"
@@ -111,7 +191,7 @@ export function BottomBrewHud({
               style={styles.savedToast}
               onPress={onOpenLibrary}>
               <Text style={styles.savedToastText} numberOfLines={1}>
-                録画保存済 ({lastRecordedVideo.durationSec.toFixed(1)}s)
+                保存完了 ({lastRecordedVideo.durationSec.toFixed(1)}s)
                 {measuredFpsNotice ? ` • ${measuredFpsNotice}` : ''}
               </Text>
             </TouchableOpacity>
@@ -206,6 +286,63 @@ const styles = StyleSheet.create({
     color: BREW_THEME.ivory,
     fontSize: 11,
     fontWeight: '700',
+  },
+  savingPill: {
+    backgroundColor: 'rgba(40, 85, 217, 0.25)',
+    borderWidth: 1,
+    borderColor: BREW_THEME.cobalt2,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    maxWidth: '46%',
+  },
+  savingPillText: {
+    color: BREW_THEME.ivory,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  weighingPickerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    backgroundColor: 'rgba(25, 25, 23, 0.9)',
+    borderWidth: 1,
+    borderColor: BREW_THEME.edge,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  weighingPickerLabel: {
+    color: BREW_THEME.soft,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  weighingChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  weighingChip: {
+    backgroundColor: BREW_THEME.panel2,
+    borderWidth: 1,
+    borderColor: BREW_THEME.edge,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  weighingChipActive: {
+    backgroundColor: 'rgba(198, 243, 74, 0.16)',
+    borderColor: BREW_THEME.acid,
+  },
+  weighingChipText: {
+    color: BREW_THEME.oatmeal,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  weighingChipTextActive: {
+    color: BREW_THEME.acid,
+    fontWeight: '800',
   },
   noticePill: {
     backgroundColor: 'rgba(25, 25, 23, 0.78)',

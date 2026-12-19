@@ -64,6 +64,7 @@ export interface LibraryScreenProps {
   onSubModeChange?: (subMode: LibrarySubMode) => void;
   onUpdateSession: (updated: BrewSession) => Promise<void>;
   onDeleteSession?: (sessionId: string) => Promise<void>;
+  onReanalyzeSession?: (session: BrewSession) => Promise<void>;
 }
 
 function formatDateShort(iso: string): string {
@@ -122,6 +123,7 @@ export function LibraryScreen({
   onSubModeChange,
   onUpdateSession,
   onDeleteSession,
+  onReanalyzeSession,
 }: LibraryScreenProps): React.JSX.Element {
   const { width, height } = useWindowDimensions();
   const isPortrait = height > width;
@@ -153,6 +155,7 @@ export function LibraryScreen({
   const [brewNotesDraft, setBrewNotesDraft] = useState<string>('');
   const [ratingDraft, setRatingDraft] = useState<number | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [isReanalyzing, setIsReanalyzing] = useState<boolean>(false);
 
   const exportSupportedOnPlatform = isVideoExportSupportedOnPlatform(
     Platform.OS,
@@ -363,6 +366,24 @@ export function LibraryScreen({
     },
     [onUpdateSession],
   );
+
+  const handleTriggerReanalysis = useCallback(async () => {
+    if (!selectedSession || !onReanalyzeSession || isReanalyzing) {
+      return;
+    }
+    setIsReanalyzing(true);
+    setSaveNotice('オンデバイス再解析を実行中...');
+    try {
+      await onReanalyzeSession(selectedSession);
+      setSaveNotice('再解析を完了し、ユーザー確定値を保護したまま更新しました');
+    } catch (err) {
+      setSaveNotice(
+        err instanceof Error ? `再解析失敗: ${err.message}` : '再解析に失敗しました',
+      );
+    } finally {
+      setIsReanalyzing(false);
+    }
+  }, [selectedSession, onReanalyzeSession, isReanalyzing]);
 
   const handleExportComposedVideo = useCallback(async () => {
     if (!selectedSession || exportState === 'rendering') {
@@ -994,12 +1015,111 @@ export function LibraryScreen({
                 </View>
               </View>
 
-              {/* Graph */}
-              <BrewCurveChart session={selectedSession} />
+              {/* 動画再生位置連動バー + グラフ（RECORD工程編集と同期） */}
+              <View style={styles.sectionBox}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>
+                    PLAYBACK SYNC（動画再生位置と工程編集を連動）
+                  </Text>
+                  <Text style={styles.scrubberTimeText}>
+                    {formatSec(playbackMs)} / {formatSec(effectiveDurationMs)}
+                  </Text>
+                </View>
+                <View style={styles.controlsTopRow}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="再生位置を5秒戻す"
+                    style={styles.seekStepBtn}
+                    onPress={() => handleSeekToMs(playbackMs - 5000)}>
+                    <Text style={styles.seekStepText}>−5s</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="再生位置を1秒戻す"
+                    style={styles.seekStepBtn}
+                    onPress={() => handleSeekToMs(playbackMs - 1000)}>
+                    <Text style={styles.seekStepText}>−1s</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="再生位置を1秒進める"
+                    style={styles.seekStepBtn}
+                    onPress={() => handleSeekToMs(playbackMs + 1000)}>
+                    <Text style={styles.seekStepText}>＋1s</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="再生位置を5秒進める"
+                    style={styles.seekStepBtn}
+                    onPress={() => handleSeekToMs(playbackMs + 5000)}>
+                    <Text style={styles.seekStepText}>＋5s</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="現在位置でMEDIA映像を確認"
+                    style={styles.switchMediaMiniBtn}
+                    onPress={() => setSubMode('media')}>
+                    <Text style={styles.switchMediaMiniText}>
+                      この位置を映像で見る →
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <BrewCurveChart
+                  session={selectedSession}
+                  highlightTimeMs={playbackMs}
+                  durationMsOverride={loadedDurationMs}
+                />
+              </View>
 
-              {/* 非破壊・事後修正エディタ（豆マスタ手動確定・レシピ・器具・投数タイムスタンプ） */}
+              {/* オンデバイス解析ステータス & 再試行 / 再解析 */}
+              <View style={styles.sectionBox}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>
+                    ON-DEVICE ANALYSIS & PERSISTENCE STATUS
+                  </Text>
+                  {onReanalyzeSession ? (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="オンデバイス再解析を実行"
+                      disabled={isReanalyzing}
+                      style={styles.switchMediaMiniBtn}
+                      onPress={handleTriggerReanalysis}>
+                      <Text style={styles.switchMediaMiniText}>
+                        {isReanalyzing ? '再解析中...' : '再解析を実行'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+                <Text style={styles.mutedBody}>
+                  解析状態: {selectedSession.analysisMeta?.status ?? 'idle'}
+                  {selectedSession.analysisMeta?.analysisVersion
+                    ? ` (${selectedSession.analysisMeta.analysisVersion})`
+                    : ''}
+                  {' • '}保存状態: 動画={selectedSession.persistenceState?.video ?? 'unknown'} /
+                  JSON={selectedSession.persistenceState?.metadata ?? 'unknown'} /
+                  BLE={selectedSession.persistenceState?.telemetry ?? 'unknown'} /
+                  観測={selectedSession.persistenceState?.observations ?? 'pending'}
+                </Text>
+                {selectedSession.analysisMeta?.completeness.missingComponents
+                  .length ? (
+                  <Text style={styles.mutedBody}>
+                    未取得・未配置項目:{' '}
+                    {selectedSession.analysisMeta.completeness.missingComponents.join(
+                      ', ',
+                    )}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* 非破壊・事後修正エディタ（豆マスタ手動確定・レシピ・器具・投数・24種工程動画連動編集） */}
               <RecordMetadataEditor
                 session={selectedSession}
+                currentPlaybackMs={playbackMs}
+                onSeekPlaybackMs={handleSeekToMs}
+                onJumpToVideoAtMs={ms => {
+                  handleSeekToMs(ms);
+                  setSubMode('media');
+                }}
                 onCommitUpdate={handleCommitEditorUpdate}
               />
 
@@ -1021,7 +1141,10 @@ export function LibraryScreen({
                         {ev.endMs !== null ? formatSec(ev.endMs) : '--:--'}
                       </Text>
                       <Text style={styles.pourRowWeight}>
-                        +{ev.pouredGrams.toFixed(1)} g
+                        {typeof ev.pouredGrams === 'number' &&
+                        Number.isFinite(ev.pouredGrams)
+                          ? `+${ev.pouredGrams.toFixed(1)} g`
+                          : '+-- g (不明)'}
                       </Text>
                     </View>
                   ))

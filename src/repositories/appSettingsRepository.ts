@@ -18,6 +18,10 @@ export interface PersistedAppSettings {
   readonly audioRecordingEnabled: boolean;
   readonly aeLockBeforeRecording: boolean;
   readonly preferredExposureEv: number;
+  /** 永続化されたカメラズーム倍率（1.0〜4.0。デバイス上限へクランプして適用） */
+  readonly preferredZoom: number;
+  /** 撮影準備中の低負荷自動器具・豆袋スキャン ON/OFF */
+  readonly autoPrepScanEnabled: boolean;
   readonly wifiOnlyAutoUpload: boolean;
   readonly onboardingCompleted: boolean;
   /** ユーザーが任意設定した目標レシピ（実測値とは完全分離） */
@@ -34,6 +38,8 @@ export const DEFAULT_APP_SETTINGS: PersistedAppSettings = {
   audioRecordingEnabled: true,
   aeLockBeforeRecording: true,
   preferredExposureEv: 0.0,
+  preferredZoom: 1.0,
+  autoPrepScanEnabled: true,
   wifiOnlyAutoUpload: true,
   onboardingCompleted: false,
   targetDoseGrams: null,
@@ -134,6 +140,10 @@ function normalizePersistedSettings(raw: unknown): PersistedAppSettings {
     Number.isFinite(obj.preferredExposureEv)
       ? Math.max(-2.0, Math.min(2.0, obj.preferredExposureEv))
       : DEFAULT_APP_SETTINGS.preferredExposureEv;
+  const preferredZoom =
+    typeof obj.preferredZoom === 'number' && Number.isFinite(obj.preferredZoom)
+      ? Math.round(Math.max(1.0, Math.min(4.0, obj.preferredZoom)) * 100) / 100
+      : DEFAULT_APP_SETTINGS.preferredZoom;
 
   const parsePositiveOrNull = (val: unknown): number | null =>
     typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : null;
@@ -154,6 +164,11 @@ function normalizePersistedSettings(raw: unknown): PersistedAppSettings {
         ? obj.aeLockBeforeRecording
         : DEFAULT_APP_SETTINGS.aeLockBeforeRecording,
     preferredExposureEv,
+    preferredZoom,
+    autoPrepScanEnabled:
+      typeof obj.autoPrepScanEnabled === 'boolean'
+        ? obj.autoPrepScanEnabled
+        : DEFAULT_APP_SETTINGS.autoPrepScanEnabled,
     wifiOnlyAutoUpload:
       typeof obj.wifiOnlyAutoUpload === 'boolean'
         ? obj.wifiOnlyAutoUpload

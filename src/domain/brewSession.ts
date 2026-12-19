@@ -11,12 +11,15 @@ import type {
   ImmersionIntervalRecord,
   PourIntervalRecord,
   PourPhase,
+  PurposeWeighingRecord,
   RinseIntervalRecord,
+  UnclassifiedWeightChangeRecord,
 } from './pourStateMachine';
 import type {
   VideoSyncedDataGap,
   VideoSyncedScaleSample,
   WeighingPurpose,
+  WeighingPurposeClassification,
 } from './timemoreScaleProtocol';
 
 /**
@@ -143,11 +146,15 @@ export interface ProcessEventMetrics {
   readonly avgFlowRateGramsPerSec?: number | null;
   readonly maxFlowRateGramsPerSec?: number | null;
   readonly weighingPurpose?: WeighingPurpose | null;
+  /** 実測重量と独立して管理する計量用途の分類結果 */
+  readonly purposeClassification?: WeighingPurposeClassification | null;
 }
 
 export interface ProcessEvent {
   readonly eventId: string;
   readonly eventType: BrewProcessEventType;
+  /** ユーザーが工程種別を変更した場合の変更前種別（再解析での重複生成防止） */
+  readonly originalEventType?: BrewProcessEventType | null;
   /** 元動画の共通タイムライン基準（ms）。瞬間イベントは startMs === endMs を許容 */
   readonly startMs: number;
   readonly endMs: number | null;
@@ -202,15 +209,73 @@ export interface BrewSessionTargetRecipe {
 }
 
 export interface BrewSessionActualSummary {
+  /** 豆の計量値（挽く前, g） */
+  readonly beanWeightGrams?: TrackedValue<number>;
+  /** グラインド後の粉重量（g） */
+  readonly groundsWeightGrams?: TrackedValue<number>;
+  /** 実際に抽出に使用した粉重量（g） */
   readonly doseGrams: TrackedValue<number>;
+  /** グラインドロス（豆重量 − 粉重量, g。両方取得時のみ算出） */
+  readonly grindLossGrams?: TrackedValue<number>;
   readonly totalBrewWaterGrams: TrackedValue<number>;
   readonly rinseWaterGrams: TrackedValue<number>;
   readonly waterTempC: TrackedValue<number>;
+  /** 挽き目（クリック数・ダイヤル表記等） */
+  readonly grindSetting?: TrackedValue<string>;
+  /** 抽出方式（例: V60透過式 / 浸漬ハイブリッド / エアロプレス等） */
+  readonly brewMethod?: TrackedValue<string>;
+  /** フィルター種類（例: HARIO 01 白 / CAFEC アバカ等） */
+  readonly filterType?: TrackedValue<string>;
+  /** 水質情報（例: 軟水 40ppm / 浄水等） */
+  readonly waterProfile?: TrackedValue<string>;
+  /** 抽出液重量（g） */
+  readonly beverageWeightGrams?: TrackedValue<number>;
+  /** TDS（%） */
+  readonly tdsPercent?: TrackedValue<number>;
+  /** 抽出率（%, 抽出液重量 × TDS ÷ 使用粉量） */
+  readonly extractionYieldPercent?: TrackedValue<number>;
   readonly pourCount: number;
   readonly recordingDurationMs: number;
   readonly brewDurationMs: TrackedValue<number>;
   readonly grindDurationMs: TrackedValue<number>;
   readonly bloomDurationMs: TrackedValue<number>;
+}
+
+export type PostCaptureAnalysisStatus =
+  | 'idle'
+  | 'queued'
+  | 'extracting_media'
+  | 'analyzing_visual'
+  | 'analyzing_audio'
+  | 'fusing_timeline'
+  | 'saving_results'
+  | 'completed'
+  | 'partial'
+  | 'interrupted'
+  | 'failed';
+
+export interface AnalysisDataCompleteness {
+  readonly videoFramesExtracted: boolean;
+  readonly audioTrackExtracted: boolean;
+  readonly visualStateModelAvailable: boolean;
+  readonly audioModelAvailable: boolean;
+  readonly bleTelemetryAvailable: boolean;
+  readonly syncVerified: boolean;
+  readonly hasUnknownPourVolume: boolean;
+  readonly missingComponents: readonly string[];
+}
+
+export interface SessionAnalysisMeta {
+  readonly analysisVersion: string | null;
+  readonly status: PostCaptureAnalysisStatus;
+  readonly step: string | null;
+  readonly progress: number;
+  readonly attemptCount: number;
+  readonly startedAtIso: string | null;
+  readonly updatedAtIso: string | null;
+  readonly completedAtIso: string | null;
+  readonly errorMessage: string | null;
+  readonly completeness: AnalysisDataCompleteness;
 }
 
 export type RecordingSyncPrecision =
@@ -233,8 +298,9 @@ export interface RecordingSyncInfo {
 
 export interface SessionPersistenceState {
   readonly video: 'temporary' | 'persisted' | 'missing' | 'failed';
-  readonly metadata: 'draft' | 'saved' | 'failed';
-  readonly telemetry: 'recording' | 'flushed' | 'failed';
+  readonly metadata: 'draft' | 'saving' | 'saved' | 'failed';
+  readonly telemetry: 'recording' | 'saving' | 'flushed' | 'failed';
+  readonly observations?: 'pending' | 'saving' | 'saved' | 'failed';
 }
 
 export interface BrewSessionTelemetryMeta {
@@ -355,7 +421,8 @@ export interface BrewSessionPourEvent {
   readonly label: string;
   readonly startMs: number;
   readonly endMs: number | null;
-  readonly pouredGrams: number;
+  /** 注湯量 (g)。不明な場合は null（既知合計へ誤算入しない） */
+  readonly pouredGrams: number | null;
 }
 
 export interface BrewWeightSamplePoint {
@@ -405,6 +472,7 @@ export interface BrewSession {
   readonly telemetryMeta?: BrewSessionTelemetryMeta;
   readonly recordingSync?: RecordingSyncInfo;
   readonly persistenceState?: SessionPersistenceState;
+  readonly analysisMeta?: SessionAnalysisMeta;
   readonly editHistory?: readonly BrewSessionEditEntry[];
   readonly memo: BrewSessionMemoInfo;
   readonly publication: BrewSessionPublicationInfo;
@@ -434,14 +502,22 @@ export interface CreateBrewSessionInput {
   readonly pourIntervals: readonly PourIntervalRecord[];
   readonly rinsePours?: readonly RinseIntervalRecord[];
   readonly immersions?: readonly ImmersionIntervalRecord[];
+  readonly purposeWeighings?: readonly PurposeWeighingRecord[];
+  readonly unclassifiedWeightChanges?: readonly UnclassifiedWeightChangeRecord[];
   readonly extraProcessEvents?: readonly ProcessEvent[];
   readonly dataGaps?: readonly VideoSyncedDataGap[];
   readonly tareCount?: number;
   readonly brewStartOffsetMs?: number | null;
   readonly brewEndOffsetMs?: number | null;
-  /** 明示的に計測・入力された粉量のみ渡す。未計測時は省略/null */
+  /** 豆の計量値（挽く前, g）。未計測時は省略/null */
+  readonly beanWeightGrams?: number | null;
+  /** グラインド後の粉重量（g）。未計測時は省略/null */
+  readonly groundsWeightGrams?: number | null;
+  /** 明示的に計測・入力された抽出使用粉量のみ渡す。未計測時は省略/null */
   readonly doseGrams?: number | null;
   readonly doseSource?: ValueSource;
+  /** 抽出液重量（g）。未計測時は省略/null */
+  readonly beverageWeightGrams?: number | null;
   /** 明示的に計測・入力された湯温のみ渡す。未計測時は省略/null */
   readonly waterTempC?: number | null;
   readonly waterTempSource?: ValueSource;
@@ -455,6 +531,7 @@ export interface CreateBrewSessionInput {
   readonly millName?: string | null;
   readonly millConfidence?: number | null;
   readonly recordingSync?: Partial<RecordingSyncInfo>;
+  readonly initialPersistenceState?: Partial<SessionPersistenceState>;
 }
 
 export interface PlaybackTimelineState {
@@ -510,41 +587,114 @@ export function formatNullableMetric(
 }
 
 /**
- * 任意の投数（1投〜5投以上）に対応するラベル生成。
- * 3投目を固定で DRAW DOWN と誤表記する旧仕様を廃止した。
+ * 1投式を無条件に蒸らし (bloom_pour) として扱わないための種別解決（第2回レビュー §1）。
+ * - isBloom === true の場合は bloom_pour
+ * - isBloom === false の場合は brew_pour
+ * - 明示指定がない場合は 2投以上ある場合の1投目のみ bloom_pour とし、1投式は brew_pour とする
  */
-export function getPourStageLabel(pourIndex: number): string {
+export function resolveExtractionPourEventType(
+  pourIndex: number,
+  totalPours: number,
+  isBloom?: boolean,
+): 'bloom_pour' | 'brew_pour' {
+  if (isBloom === true) {
+    return 'bloom_pour';
+  }
+  if (isBloom === false) {
+    return 'brew_pour';
+  }
+  return pourIndex === 1 && totalPours >= 2 ? 'bloom_pour' : 'brew_pour';
+}
+
+/**
+ * 任意の投数（1投〜5投以上）に対応するラベル生成。
+ * 1投式（brew_pour）を強制的に BLOOM と誤表記しない。
+ */
+export function getPourStageLabel(
+  pourIndex: number,
+  eventTypeOrIsBloom?: BrewProcessEventType | boolean,
+): string {
+  if (eventTypeOrIsBloom === 'bloom_pour' || eventTypeOrIsBloom === true) {
+    return 'BLOOM (1投目)';
+  }
+  if (eventTypeOrIsBloom === 'brew_pour' || eventTypeOrIsBloom === false) {
+    return `POUR ${pourIndex} (${pourIndex}投目)`;
+  }
   if (pourIndex === 1) {
     return 'BLOOM (1投目)';
   }
   return `POUR ${pourIndex} (${pourIndex}投目)`;
 }
 
+export interface BrewWaterSummary {
+  /** 全抽出注湯の注湯量が確定している場合のみ合計を返す。1投でも不明があれば null */
+  readonly totalBrewWaterGrams: number | null;
+  /** 注湯量が既知の投のみの参考小計（総量としては確定しない） */
+  readonly knownSubtotalGrams: number | null;
+  readonly hasUnknownPourVolume: boolean;
+  readonly unknownPourCount: number;
+  readonly pourCount: number;
+}
+
+/**
+ * 24種工程イベントから抽出湯量サマリーを厳密算出する（第2回レビュー §4）。
+ * - bloom_pour / brew_pour（deletedByUser !== true）のみを対象とする。
+ * - paper_rinse / discard_rinse_water / tare / weigh_beans / weigh_grounds / unknown 等は一切含めない。
+ * - 一部の注湯量が不明（null / undefined / 非有限）の場合、既知注湯の合計を総注湯量として確定せず null を返す。
+ */
+export function computeBrewWaterSummary(
+  processEvents: readonly ProcessEvent[],
+): BrewWaterSummary {
+  const brewPours = processEvents.filter(
+    ev =>
+      !ev.deletedByUser &&
+      (ev.eventType === 'bloom_pour' || ev.eventType === 'brew_pour'),
+  );
+  if (brewPours.length === 0) {
+    return {
+      totalBrewWaterGrams: null,
+      knownSubtotalGrams: null,
+      hasUnknownPourVolume: false,
+      unknownPourCount: 0,
+      pourCount: 0,
+    };
+  }
+
+  let knownSum = 0;
+  let knownCount = 0;
+  let unknownCount = 0;
+
+  for (const ev of brewPours) {
+    const delta = ev.metrics.deltaWeightGrams;
+    if (typeof delta === 'number' && Number.isFinite(delta) && delta >= 0) {
+      knownSum += delta;
+      knownCount += 1;
+    } else {
+      unknownCount += 1;
+    }
+  }
+
+  const roundedKnown =
+    knownCount > 0 ? Math.round(knownSum * 10) / 10 : null;
+  const hasUnknownPourVolume = unknownCount > 0;
+
+  return {
+    totalBrewWaterGrams: hasUnknownPourVolume ? null : roundedKnown,
+    knownSubtotalGrams: roundedKnown,
+    hasUnknownPourVolume,
+    unknownPourCount: unknownCount,
+    pourCount: brewPours.length,
+  };
+}
+
 /**
  * 24種工程イベントから総抽出湯量（g）を厳密算出する。
- * - bloom_pour / brew_pour（かつ deletedByUser !== true）の deltaWeightGrams のみ合算する。
- * - paper_rinse / discard_rinse_water / tare / weigh_beans / weigh_grounds 等は一切含めない。
- * - 抽出注湯イベントが0件の場合は null を返す（maxWeight を流用しない）。
+ * - 一部でも注湯量が不明な投がある場合は null を返し、既知分の合計で確定しない。
  */
 export function computeTotalBrewWaterGrams(
   processEvents: readonly ProcessEvent[],
 ): number | null {
-  const brewPours = processEvents.filter(
-    ev =>
-      !ev.deletedByUser &&
-      (ev.eventType === 'bloom_pour' || ev.eventType === 'brew_pour') &&
-      typeof ev.metrics.deltaWeightGrams === 'number' &&
-      Number.isFinite(ev.metrics.deltaWeightGrams) &&
-      ev.metrics.deltaWeightGrams >= 0,
-  );
-  if (brewPours.length === 0) {
-    return null;
-  }
-  const total = brewPours.reduce(
-    (sum, ev) => sum + (ev.metrics.deltaWeightGrams ?? 0),
-    0,
-  );
-  return Math.round(total * 10) / 10;
+  return computeBrewWaterSummary(processEvents).totalBrewWaterGrams;
 }
 
 /**
@@ -569,6 +719,80 @@ export function computeRinseWaterGrams(
     0,
   );
   return Math.round(total * 10) / 10;
+}
+
+/**
+ * 24種工程イベントから豆重量・グラインド後粉重量・抽出使用粉重量・グラインドロス・抽出液重量を導出する。
+ */
+export function computeWeightMetricsFromProcessEvents(
+  processEvents: readonly ProcessEvent[],
+): {
+  readonly beanWeightGrams: number | null;
+  readonly groundsWeightGrams: number | null;
+  readonly addedGroundsDoseGrams: number | null;
+  readonly beverageWeightGrams: number | null;
+} {
+  const active = processEvents.filter(ev => !ev.deletedByUser);
+
+  const pickPositiveWeight = (type: BrewProcessEventType): number | null => {
+    const matched = active
+      .filter(ev => ev.eventType === type)
+      .sort((a, b) => a.startMs - b.startMs);
+    for (let i = matched.length - 1; i >= 0; i--) {
+      const m = matched[i]!;
+      const raw = m.metrics.deltaWeightGrams ?? m.metrics.endWeightGrams ?? null;
+      if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+        return Math.round(raw * 10) / 10;
+      }
+    }
+    return null;
+  };
+
+  return {
+    beanWeightGrams: pickPositiveWeight('weigh_beans'),
+    groundsWeightGrams: pickPositiveWeight('weigh_grounds'),
+    addedGroundsDoseGrams: pickPositiveWeight('add_grounds'),
+    beverageWeightGrams: pickPositiveWeight('weigh_beverage'),
+  };
+}
+
+export function computeGrindLossGrams(
+  beanWeightGrams: number | null | undefined,
+  groundsWeightGrams: number | null | undefined,
+): number | null {
+  if (
+    typeof beanWeightGrams !== 'number' ||
+    typeof groundsWeightGrams !== 'number' ||
+    !Number.isFinite(beanWeightGrams) ||
+    !Number.isFinite(groundsWeightGrams) ||
+    beanWeightGrams <= 0 ||
+    groundsWeightGrams <= 0
+  ) {
+    return null;
+  }
+  const diff = Math.round((beanWeightGrams - groundsWeightGrams) * 10) / 10;
+  return diff >= 0 ? diff : null;
+}
+
+export function computeExtractionYieldPercent(
+  beverageWeightGrams: number | null | undefined,
+  tdsPercent: number | null | undefined,
+  doseGrams: number | null | undefined,
+): number | null {
+  if (
+    typeof beverageWeightGrams !== 'number' ||
+    typeof tdsPercent !== 'number' ||
+    typeof doseGrams !== 'number' ||
+    !Number.isFinite(beverageWeightGrams) ||
+    !Number.isFinite(tdsPercent) ||
+    !Number.isFinite(doseGrams) ||
+    beverageWeightGrams <= 0 ||
+    tdsPercent <= 0 ||
+    doseGrams <= 0
+  ) {
+    return null;
+  }
+  return Math.round(((beverageWeightGrams * tdsPercent) / doseGrams) * 100) / 100;
 }
 
 /**
@@ -666,6 +890,82 @@ function buildProcessEventsFromCapture(
     ? 'measured'
     : 'estimated';
 
+  // 豆・粉・抽出液など抽出注湯以外の明示計量エピソード
+  for (const [idx, pw] of (input.purposeWeighings ?? []).entries()) {
+    if (pw.deltaWeightGrams <= 0) {
+      continue;
+    }
+    const eventType: BrewProcessEventType | null =
+      pw.purpose === 'beans'
+        ? 'weigh_beans'
+        : pw.purpose === 'grounds'
+          ? 'weigh_grounds'
+          : pw.purpose === 'beverage'
+            ? 'weigh_beverage'
+            : null;
+    if (!eventType) {
+      continue;
+    }
+    events.push({
+      eventId: `ev_weigh_${pw.purpose}_${idx + 1}_${pw.startMs}`,
+      eventType,
+      startMs: Math.max(0, Math.round(pw.startMs)),
+      endMs: pw.endMs !== null ? Math.max(0, Math.round(pw.endMs)) : null,
+      pourIndex: null,
+      metrics: {
+        startWeightGrams: pw.startWeightGrams,
+        endWeightGrams: pw.endWeightGrams,
+        deltaWeightGrams: pw.deltaWeightGrams,
+        weighingPurpose: pw.purpose,
+        purposeClassification: {
+          purpose: pw.purpose,
+          source: 'user_entered',
+          confidence: null,
+          modelVersion: null,
+        },
+      },
+      source: scaleSource,
+      confidence: input.scaleConnected ? 0.95 : null,
+      evidenceIds: [],
+      recognitionModelVersion: null,
+      confirmationStatus: 'unconfirmed',
+      revision: 1,
+    });
+  }
+
+  // 用途不明 (unknown) の重量変化は本抽出として確定せず unknown イベントとして観測保持
+  for (const [idx, uw] of (input.unclassifiedWeightChanges ?? []).entries()) {
+    if (uw.deltaWeightGrams <= 0) {
+      continue;
+    }
+    events.push({
+      eventId: `ev_unclassified_weight_${idx + 1}_${uw.startMs}`,
+      eventType: 'unknown',
+      startMs: Math.max(0, Math.round(uw.startMs)),
+      endMs: uw.endMs !== null ? Math.max(0, Math.round(uw.endMs)) : null,
+      pourIndex: null,
+      metrics: {
+        startWeightGrams: uw.startWeightGrams,
+        endWeightGrams: uw.endWeightGrams,
+        deltaWeightGrams: uw.deltaWeightGrams,
+        maxFlowRateGramsPerSec: uw.peakFlowRateGramsPerSec,
+        weighingPurpose: 'unknown',
+        purposeClassification: {
+          purpose: 'unknown',
+          source: 'unknown',
+          confidence: null,
+          modelVersion: null,
+        },
+      },
+      source: scaleSource,
+      confidence: null,
+      evidenceIds: [],
+      recognitionModelVersion: null,
+      confirmationStatus: 'unconfirmed',
+      revision: 1,
+    });
+  }
+
   // リンス区間（抽出湯量とは分離）
   for (const [idx, rinse] of (input.rinsePours ?? []).entries()) {
     events.push({
@@ -679,6 +979,12 @@ function buildProcessEventsFromCapture(
         endWeightGrams: rinse.endWeightGrams,
         deltaWeightGrams: rinse.rinsedGrams,
         weighingPurpose: 'rinse_water',
+        purposeClassification: {
+          purpose: 'rinse_water',
+          source: 'user_entered',
+          confidence: null,
+          modelVersion: null,
+        },
       },
       source: scaleSource,
       confidence: input.scaleConnected ? 0.95 : null,
@@ -689,11 +995,17 @@ function buildProcessEventsFromCapture(
     });
   }
 
-  // 抽出注湯イベント（1投目 = bloom_pour, 2投目以降 = brew_pour、投数上限なし）
+  // 抽出注湯イベント（1投式は brew_pour、2投以上の1投目は bloom_pour、投数上限なし）
+  const totalPours = input.pourIntervals.length;
   for (const pour of input.pourIntervals) {
+    const eventType = resolveExtractionPourEventType(
+      pour.pourIndex,
+      totalPours,
+      pour.isBloom,
+    );
     events.push({
       eventId: `ev_pour_${pour.pourIndex}_${pour.startMs}`,
-      eventType: pour.pourIndex === 1 ? 'bloom_pour' : 'brew_pour',
+      eventType,
       startMs: Math.max(0, Math.round(pour.startMs)),
       endMs: pour.endMs !== null ? Math.max(0, Math.round(pour.endMs)) : null,
       pourIndex: pour.pourIndex,
@@ -702,6 +1014,12 @@ function buildProcessEventsFromCapture(
         endWeightGrams: pour.endWeightGrams,
         deltaWeightGrams: pour.pouredGrams,
         weighingPurpose: 'brew_water',
+        purposeClassification: {
+          purpose: 'brew_water',
+          source: input.scaleConnected ? 'user_entered' : 'estimated',
+          confidence: input.scaleConnected ? 0.95 : null,
+          modelVersion: null,
+        },
       },
       source: scaleSource,
       confidence: input.scaleConnected ? 0.95 : null,
@@ -872,26 +1190,57 @@ export function createBrewSessionFromCapture(
     )
     .map((ev, idx) => {
       const pourIndex = ev.pourIndex ?? idx + 1;
+      const delta = ev.metrics.deltaWeightGrams;
       return {
         pourIndex,
-        label: getPourStageLabel(pourIndex),
+        label: getPourStageLabel(pourIndex, ev.eventType),
         startMs: ev.startMs,
         endMs: ev.endMs,
-        pouredGrams: ev.metrics.deltaWeightGrams ?? 0,
+        pouredGrams:
+          typeof delta === 'number' && Number.isFinite(delta) ? delta : null,
       };
     });
 
-  // 総抽出湯量は bloom_pour + brew_pour の合算のみ（maxWeight やリンス水は絶対に含めない）
-  const totalBrewWaterGrams = computeTotalBrewWaterGrams(processEvents);
+  // 総抽出湯量は全抽出注湯が既知の場合のみ確定（一部不明時は null、maxWeight やリンス水は絶対に含めない）
+  const waterSummary = computeBrewWaterSummary(processEvents);
+  const totalBrewWaterGrams = waterSummary.totalBrewWaterGrams;
   const rinseWaterGrams = computeRinseWaterGrams(processEvents);
+  const derivedWeights = computeWeightMetricsFromProcessEvents(processEvents);
 
-  // 豆重量・水温は明示的に渡された実測/入力値のみ採用（15g / 92℃ 捏造禁止）
+  const actualBeanWeightGrams =
+    typeof input.beanWeightGrams === 'number' &&
+    Number.isFinite(input.beanWeightGrams) &&
+    input.beanWeightGrams > 0
+      ? Math.round(input.beanWeightGrams * 10) / 10
+      : derivedWeights.beanWeightGrams;
+
+  const actualGroundsWeightGrams =
+    typeof input.groundsWeightGrams === 'number' &&
+    Number.isFinite(input.groundsWeightGrams) &&
+    input.groundsWeightGrams > 0
+      ? Math.round(input.groundsWeightGrams * 10) / 10
+      : derivedWeights.groundsWeightGrams;
+
+  // 抽出使用粉重量・水温は明示的に渡された実測/入力値または粉投入・粉計量イベントのみ採用（15g / 92℃ 捏造禁止）
   const actualDoseGrams =
     typeof input.doseGrams === 'number' &&
     Number.isFinite(input.doseGrams) &&
     input.doseGrams > 0
       ? Math.round(input.doseGrams * 10) / 10
-      : null;
+      : (derivedWeights.addedGroundsDoseGrams ?? actualGroundsWeightGrams);
+
+  const actualBeverageWeightGrams =
+    typeof input.beverageWeightGrams === 'number' &&
+    Number.isFinite(input.beverageWeightGrams) &&
+    input.beverageWeightGrams > 0
+      ? Math.round(input.beverageWeightGrams * 10) / 10
+      : derivedWeights.beverageWeightGrams;
+
+  const actualGrindLossGrams = computeGrindLossGrams(
+    actualBeanWeightGrams,
+    actualGroundsWeightGrams,
+  );
+
   const actualWaterTempC =
     typeof input.waterTempC === 'number' &&
     Number.isFinite(input.waterTempC) &&
@@ -899,8 +1248,15 @@ export function createBrewSessionFromCapture(
       ? Math.round(input.waterTempC * 10) / 10
       : null;
 
+  const weightEventSource: ValueSource = input.scaleConnected
+    ? 'measured'
+    : 'estimated';
   const doseSource: ValueSource =
-    actualDoseGrams !== null ? (input.doseSource ?? 'user_entered') : 'unknown';
+    actualDoseGrams !== null
+      ? input.doseGrams !== undefined && input.doseGrams !== null
+        ? (input.doseSource ?? 'user_entered')
+        : weightEventSource
+      : 'unknown';
   const tempSource: ValueSource =
     actualWaterTempC !== null
       ? (input.waterTempSource ?? 'user_entered')
@@ -937,9 +1293,27 @@ export function createBrewSessionFromCapture(
   };
 
   const actualSummary: BrewSessionActualSummary = {
+    beanWeightGrams:
+      actualBeanWeightGrams !== null
+        ? createTrackedValue(actualBeanWeightGrams, weightEventSource, {
+            updatedAtIso: recordedAtIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    groundsWeightGrams:
+      actualGroundsWeightGrams !== null
+        ? createTrackedValue(actualGroundsWeightGrams, weightEventSource, {
+            updatedAtIso: recordedAtIso,
+          })
+        : createUnknownTrackedValue<number>(),
     doseGrams:
       actualDoseGrams !== null
         ? createTrackedValue(actualDoseGrams, doseSource, {
+            updatedAtIso: recordedAtIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    grindLossGrams:
+      actualGrindLossGrams !== null
+        ? createTrackedValue(actualGrindLossGrams, 'estimated', {
             updatedAtIso: recordedAtIso,
           })
         : createUnknownTrackedValue<number>(),
@@ -965,6 +1339,18 @@ export function createBrewSessionFromCapture(
             updatedAtIso: recordedAtIso,
           })
         : createUnknownTrackedValue<number>(),
+    grindSetting: createUnknownTrackedValue<string>(),
+    brewMethod: createUnknownTrackedValue<string>(),
+    filterType: createUnknownTrackedValue<string>(),
+    waterProfile: createUnknownTrackedValue<string>(),
+    beverageWeightGrams:
+      actualBeverageWeightGrams !== null
+        ? createTrackedValue(actualBeverageWeightGrams, weightEventSource, {
+            updatedAtIso: recordedAtIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    tdsPercent: createUnknownTrackedValue<number>(),
+    extractionYieldPercent: createUnknownTrackedValue<number>(),
     pourCount: pourEvents.length,
     recordingDurationMs,
     brewDurationMs:
@@ -1020,9 +1406,34 @@ export function createBrewSessionFromCapture(
   };
 
   const persistenceState: SessionPersistenceState = {
-    video: input.storageStatus === 'persisted' ? 'persisted' : 'temporary',
-    metadata: 'draft',
-    telemetry: 'flushed',
+    video:
+      input.initialPersistenceState?.video ??
+      (input.storageStatus === 'persisted' ? 'persisted' : 'temporary'),
+    metadata: input.initialPersistenceState?.metadata ?? 'draft',
+    telemetry: input.initialPersistenceState?.telemetry ?? 'flushed',
+    observations: input.initialPersistenceState?.observations ?? 'pending',
+  };
+
+  const analysisMeta: SessionAnalysisMeta = {
+    analysisVersion: null,
+    status: 'idle',
+    step: null,
+    progress: 0,
+    attemptCount: 0,
+    startedAtIso: null,
+    updatedAtIso: recordedAtIso,
+    completedAtIso: null,
+    errorMessage: null,
+    completeness: {
+      videoFramesExtracted: false,
+      audioTrackExtracted: false,
+      visualStateModelAvailable: false,
+      audioModelAvailable: false,
+      bleTelemetryAvailable: weightSamples.length > 0,
+      syncVerified: recordingSync.syncPrecision === 'pts_aligned',
+      hasUnknownPourVolume: waterSummary.hasUnknownPourVolume,
+      missingComponents: ['post_capture_analysis_pending'],
+    },
   };
 
   return {
@@ -1122,6 +1533,7 @@ export function createBrewSessionFromCapture(
     telemetryMeta,
     recordingSync,
     persistenceState,
+    analysisMeta,
     editHistory: [],
     memo: {
       tastingNotes: '',
@@ -1736,7 +2148,13 @@ export function updateSessionRecipe(
       : null;
 
   const prevActual = session.actualSummary;
+  const nextExtractionYield = computeExtractionYieldPercent(
+    prevActual?.beverageWeightGrams?.value ?? null,
+    prevActual?.tdsPercent?.value ?? null,
+    safeDose,
+  );
   const nextActual: BrewSessionActualSummary = {
+    ...prevActual,
     doseGrams:
       safeDose !== null
         ? createTrackedValue(safeDose, 'user_entered', {
@@ -1757,6 +2175,15 @@ export function updateSessionRecipe(
       safeTemp !== null
         ? createTrackedValue(safeTemp, 'user_entered', {
             confirmationStatus: 'edited',
+            updatedAtIso: nowIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    extractionYieldPercent: isUserProtectedStatus(
+      prevActual?.extractionYieldPercent?.confirmationStatus ?? 'unconfirmed',
+    )
+      ? prevActual?.extractionYieldPercent
+      : nextExtractionYield !== null
+        ? createTrackedValue(nextExtractionYield, 'estimated', {
             updatedAtIso: nowIso,
           })
         : createUnknownTrackedValue<number>(),
@@ -1795,72 +2222,269 @@ export function updateSessionRecipe(
 }
 
 /**
- * RECORD画面での投数タイムスタンプ・注湯量の事後修正。
- * 開始時刻順にソートし、pourIndex・ラベル・processEvents・totalWaterGrams を整合させる。
- * 録画終了時刻を抽出終了時刻として捏造しない。
+ * 工程イベントの変更・削除・追加・再解析後に、影響する全集計値
+ * （豆重量・粉重量・グラインドロス・グラインド時間・リンス水量・蒸らし時間・
+ * 抽出開始/終了/抽出時間・総注湯量・注湯回数・抽出液重量・抽出率・レシピ比率）を
+ * ユーザー確定済みの値を保護しながら一元再計算する（第2回レビュー §4・§5）。
  */
-export function updateSessionPourEvents(
+export function recalculateSessionAggregates(
   session: BrewSession,
-  draftEvents: readonly {
-    readonly startMs: number;
-    readonly endMs: number | null;
-    readonly pouredGrams: number;
-  }[],
+  options?: {
+    readonly source?: ValueSource;
+    readonly modelVersion?: string | null;
+    readonly updatedByUser?: boolean;
+    /** ユーザー操作による工程変更時は totalBrewWaterGrams / timing も最新工程に追随させる */
+    readonly allowOverrideLockedWaterFromEvents?: boolean;
+  },
 ): BrewSession {
-  const normalized: BrewSessionPourEvent[] = [...draftEvents]
-    .map(ev => {
-      const startMs = Math.max(0, Math.round(ev.startMs));
-      const endMs =
-        ev.endMs === null ? null : Math.max(startMs, Math.round(ev.endMs));
-      const pouredGrams = Math.max(0, Math.round(ev.pouredGrams * 10) / 10);
-      return { startMs, endMs, pouredGrams };
-    })
-    .sort((a, b) => a.startMs - b.startMs)
-    .map((ev, idx) => ({
-      pourIndex: idx + 1,
-      label: getPourStageLabel(idx + 1),
-      startMs: ev.startMs,
-      endMs: ev.endMs,
-      pouredGrams: ev.pouredGrams,
-    }));
-
-  // 既存の非注湯イベント（リンス・グラインド・浸漬・落ち切り等）と論理削除イベントを保持
-  const nonPourProcessEvents = (session.processEvents ?? []).filter(
-    ev =>
-      ev.deletedByUser ||
-      (ev.eventType !== 'bloom_pour' && ev.eventType !== 'brew_pour'),
-  );
-  const editedPourProcessEvents: ProcessEvent[] = normalized.map(p => ({
-    eventId: `ev_user_pour_${p.pourIndex}_${p.startMs}`,
-    eventType: p.pourIndex === 1 ? 'bloom_pour' : 'brew_pour',
-    startMs: p.startMs,
-    endMs: p.endMs,
-    pourIndex: p.pourIndex,
-    metrics: {
-      deltaWeightGrams: p.pouredGrams,
-      weighingPurpose: 'brew_water',
-    },
-    source: 'user_entered',
-    confidence: null,
-    evidenceIds: [],
-    recognitionModelVersion: null,
-    confirmationStatus: 'edited',
-    revision: 2,
-  }));
-
-  const nextProcessEvents = [
-    ...nonPourProcessEvents,
-    ...editedPourProcessEvents,
-  ].sort((a, b) => a.startMs - b.startMs);
-
-  const timingMetrics = computeTimingMetricsFromProcessEvents(
-    nextProcessEvents,
-    session.video.durationMs,
-    normalized[0]?.startMs ?? null,
-    session.timing.brewEndOffsetMs ?? null,
-  );
-  const nextTotalWater = computeTotalBrewWaterGrams(nextProcessEvents);
   const nowIso = new Date().toISOString();
+  const processEvents = [...(session.processEvents ?? [])].sort(
+    (a, b) => a.startMs - b.startMs,
+  );
+  const derivedSource: ValueSource =
+    options?.source ??
+    (session.telemetryMeta?.scaleConnected ? 'measured' : 'estimated');
+  const modelVersion = options?.modelVersion ?? null;
+
+  // 抽出注湯イベントから pourEvents を正規化（1投式は brew_pour、2投以上は1投目のみ bloom_pour 可）
+  const activeBrewPourEvents = processEvents.filter(
+    ev =>
+      !ev.deletedByUser &&
+      (ev.eventType === 'bloom_pour' || ev.eventType === 'brew_pour'),
+  );
+  const pourEvents: BrewSessionPourEvent[] = activeBrewPourEvents.map(
+    (ev, idx) => {
+      const pourIndex = idx + 1;
+      const delta = ev.metrics.deltaWeightGrams;
+      return {
+        pourIndex,
+        label: getPourStageLabel(pourIndex, ev.eventType),
+        startMs: ev.startMs,
+        endMs: ev.endMs,
+        pouredGrams:
+          typeof delta === 'number' && Number.isFinite(delta) ? delta : null,
+      };
+    },
+  );
+
+  // 1. 総注湯量（一部注湯量が不明なら null として確定しない）& リンス水量
+  const waterSummary = computeBrewWaterSummary(processEvents);
+  const recomputedWater = waterSummary.totalBrewWaterGrams;
+  const recomputedRinse = computeRinseWaterGrams(processEvents);
+
+  // 2. 重量系（豆重量・粉重量・使用粉量・抽出液重量）
+  const derivedWeights = computeWeightMetricsFromProcessEvents(processEvents);
+
+  // 3. 時間系（抽出開始・抽出終了・抽出時間・グラインド時間・蒸らし時間）
+  const hasExplicitEndEvent = processEvents.some(
+    ev =>
+      !ev.deletedByUser &&
+      (ev.eventType === 'remove_dripper' ||
+        (ev.eventType === 'drawdown' && ev.endMs !== null)),
+  );
+  const timingMetrics = computeTimingMetricsFromProcessEvents(
+    processEvents,
+    session.video.durationMs,
+    null,
+    hasExplicitEndEvent ? null : (session.timing.brewEndOffsetMs ?? null),
+  );
+
+  const prevActual = session.actualSummary;
+
+  const beanWeightLocked = isUserProtectedStatus(
+    prevActual?.beanWeightGrams?.confirmationStatus ?? 'unconfirmed',
+  );
+  const groundsWeightLocked = isUserProtectedStatus(
+    prevActual?.groundsWeightGrams?.confirmationStatus ?? 'unconfirmed',
+  );
+  const doseLocked = isUserProtectedStatus(
+    prevActual?.doseGrams.confirmationStatus ?? 'unconfirmed',
+  );
+  const beverageLocked = isUserProtectedStatus(
+    prevActual?.beverageWeightGrams?.confirmationStatus ?? 'unconfirmed',
+  );
+  const waterLocked =
+    !options?.allowOverrideLockedWaterFromEvents &&
+    isUserProtectedStatus(
+      prevActual?.totalBrewWaterGrams.confirmationStatus ?? 'unconfirmed',
+    );
+  const rinseLocked =
+    !options?.allowOverrideLockedWaterFromEvents &&
+    isUserProtectedStatus(
+      prevActual?.rinseWaterGrams.confirmationStatus ?? 'unconfirmed',
+    );
+  const grindDurLocked =
+    !options?.allowOverrideLockedWaterFromEvents &&
+    isUserProtectedStatus(
+      prevActual?.grindDurationMs.confirmationStatus ?? 'unconfirmed',
+    );
+  const bloomDurLocked =
+    !options?.allowOverrideLockedWaterFromEvents &&
+    isUserProtectedStatus(
+      prevActual?.bloomDurationMs.confirmationStatus ?? 'unconfirmed',
+    );
+  const brewDurLocked =
+    !options?.allowOverrideLockedWaterFromEvents &&
+    isUserProtectedStatus(
+      prevActual?.brewDurationMs.confirmationStatus ?? 'unconfirmed',
+    );
+
+  const nextConfirmation: ConfirmationStatus = options?.updatedByUser
+    ? 'edited'
+    : 'unconfirmed';
+
+  const makeNumberTracked = (
+    val: number | null,
+    src: ValueSource,
+  ): TrackedValue<number> =>
+    val !== null
+      ? createTrackedValue(val, src, {
+          modelVersion,
+          confirmationStatus: nextConfirmation,
+          updatedAtIso: nowIso,
+        })
+      : createUnknownTrackedValue<number>();
+
+  const nextBeanWeightTracked = beanWeightLocked
+    ? (prevActual?.beanWeightGrams ?? createUnknownTrackedValue<number>())
+    : derivedWeights.beanWeightGrams !== null
+      ? makeNumberTracked(derivedWeights.beanWeightGrams, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.beanWeightGrams ?? createUnknownTrackedValue<number>());
+
+  const nextGroundsWeightTracked = groundsWeightLocked
+    ? (prevActual?.groundsWeightGrams ?? createUnknownTrackedValue<number>())
+    : derivedWeights.groundsWeightGrams !== null
+      ? makeNumberTracked(derivedWeights.groundsWeightGrams, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.groundsWeightGrams ??
+          createUnknownTrackedValue<number>());
+
+  const derivedDose =
+    derivedWeights.addedGroundsDoseGrams ??
+    derivedWeights.groundsWeightGrams ??
+    null;
+  const nextDoseTracked = doseLocked
+    ? (prevActual?.doseGrams ?? createUnknownTrackedValue<number>())
+    : derivedDose !== null
+      ? makeNumberTracked(derivedDose, derivedSource)
+      : (prevActual?.doseGrams ?? createUnknownTrackedValue<number>());
+
+  const nextBeverageTracked = beverageLocked
+    ? (prevActual?.beverageWeightGrams ?? createUnknownTrackedValue<number>())
+    : derivedWeights.beverageWeightGrams !== null
+      ? makeNumberTracked(derivedWeights.beverageWeightGrams, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.beverageWeightGrams ??
+          createUnknownTrackedValue<number>());
+
+  const nextTotalWaterTracked = waterLocked
+    ? (prevActual?.totalBrewWaterGrams ?? createUnknownTrackedValue<number>())
+    : recomputedWater !== null
+      ? makeNumberTracked(recomputedWater, derivedSource)
+      : waterSummary.hasUnknownPourVolume || options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.totalBrewWaterGrams ??
+          createUnknownTrackedValue<number>());
+
+  const nextRinseTracked = rinseLocked
+    ? (prevActual?.rinseWaterGrams ?? createUnknownTrackedValue<number>())
+    : recomputedRinse !== null
+      ? makeNumberTracked(recomputedRinse, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.rinseWaterGrams ?? createUnknownTrackedValue<number>());
+
+  const nextGrindDurTracked = grindDurLocked
+    ? (prevActual?.grindDurationMs ?? createUnknownTrackedValue<number>())
+    : timingMetrics.grindDurationMs !== null
+      ? makeNumberTracked(timingMetrics.grindDurationMs, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.grindDurationMs ?? createUnknownTrackedValue<number>());
+
+  const nextBloomDurTracked = bloomDurLocked
+    ? (prevActual?.bloomDurationMs ?? createUnknownTrackedValue<number>())
+    : timingMetrics.bloomDurationMs !== null
+      ? makeNumberTracked(timingMetrics.bloomDurationMs, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.bloomDurationMs ?? createUnknownTrackedValue<number>());
+
+  const nextBrewDurTracked = brewDurLocked
+    ? (prevActual?.brewDurationMs ?? createUnknownTrackedValue<number>())
+    : timingMetrics.brewDurationMs !== null
+      ? makeNumberTracked(timingMetrics.brewDurationMs, derivedSource)
+      : options?.updatedByUser
+        ? createUnknownTrackedValue<number>()
+        : (prevActual?.brewDurationMs ?? createUnknownTrackedValue<number>());
+
+  const nextGrindLoss = computeGrindLossGrams(
+    nextBeanWeightTracked.value,
+    nextGroundsWeightTracked.value,
+  );
+  const nextDoseVal = nextDoseTracked.value ?? session.recipe.doseGrams;
+  const nextWaterVal = waterLocked
+    ? session.recipe.totalWaterGrams
+    : waterSummary.hasUnknownPourVolume
+      ? null
+      : (nextTotalWaterTracked.value ?? null);
+  const nextYield = computeExtractionYieldPercent(
+    nextBeverageTracked.value,
+    prevActual?.tdsPercent?.value ?? null,
+    nextDoseVal,
+  );
+
+  const nextActualSummary: BrewSessionActualSummary = {
+    ...prevActual,
+    beanWeightGrams: nextBeanWeightTracked,
+    groundsWeightGrams: nextGroundsWeightTracked,
+    doseGrams: nextDoseTracked,
+    grindLossGrams:
+      nextGrindLoss !== null
+        ? createTrackedValue(nextGrindLoss, 'estimated', {
+            modelVersion,
+            updatedAtIso: nowIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    totalBrewWaterGrams: nextTotalWaterTracked,
+    rinseWaterGrams: nextRinseTracked,
+    waterTempC: prevActual?.waterTempC ?? createUnknownTrackedValue<number>(),
+    grindSetting:
+      prevActual?.grindSetting ?? createUnknownTrackedValue<string>(),
+    brewMethod: prevActual?.brewMethod ?? createUnknownTrackedValue<string>(),
+    filterType: prevActual?.filterType ?? createUnknownTrackedValue<string>(),
+    waterProfile:
+      prevActual?.waterProfile ?? createUnknownTrackedValue<string>(),
+    beverageWeightGrams: nextBeverageTracked,
+    tdsPercent: prevActual?.tdsPercent ?? createUnknownTrackedValue<number>(),
+    extractionYieldPercent:
+      nextYield !== null
+        ? createTrackedValue(nextYield, 'estimated', {
+            modelVersion,
+            updatedAtIso: nowIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    pourCount: pourEvents.length,
+    recordingDurationMs:
+      prevActual?.recordingDurationMs ?? session.video.durationMs,
+    brewDurationMs: nextBrewDurTracked,
+    grindDurationMs: nextGrindDurTracked,
+    bloomDurationMs: nextBloomDurTracked,
+  };
+
+  const nextAnalysisMeta: SessionAnalysisMeta | undefined = session.analysisMeta
+    ? {
+        ...session.analysisMeta,
+        completeness: {
+          ...session.analysisMeta.completeness,
+          hasUnknownPourVolume: waterSummary.hasUnknownPourVolume,
+        },
+      }
+    : undefined;
 
   return {
     ...session,
@@ -1868,44 +2492,471 @@ export function updateSessionPourEvents(
       ...session.timing,
       brewStartOffsetMs: timingMetrics.brewStartOffsetMs ?? 0,
       brewEndOffsetMs: timingMetrics.brewEndOffsetMs,
-      brewDurationMs: timingMetrics.brewDurationMs ?? 0,
-      bloomDurationMs: timingMetrics.bloomDurationMs,
+      brewDurationMs: nextBrewDurTracked.value ?? 0,
+      grindDurationMs: nextGrindDurTracked.value,
+      bloomDurationMs: nextBloomDurTracked.value,
     },
     recipe: {
       ...session.recipe,
-      totalWaterGrams: nextTotalWater ?? session.recipe.totalWaterGrams,
-      ratioLabel: formatBrewRatio(
-        session.recipe.doseGrams,
-        nextTotalWater ?? session.recipe.totalWaterGrams,
-      ),
+      doseGrams: nextDoseVal,
+      totalWaterGrams: nextWaterVal,
+      ratioLabel: formatBrewRatio(nextDoseVal, nextWaterVal),
     },
-    actualSummary: session.actualSummary
-      ? {
-          ...session.actualSummary,
-          totalBrewWaterGrams:
-            nextTotalWater !== null
-              ? createTrackedValue(nextTotalWater, 'user_entered', {
-                  confirmationStatus: 'edited',
-                  updatedAtIso: nowIso,
-                })
-              : session.actualSummary.totalBrewWaterGrams,
-          pourCount: normalized.length,
-        }
-      : undefined,
-    processEvents: nextProcessEvents,
-    pourEvents: normalized,
+    actualSummary: nextActualSummary,
+    analysisMeta: nextAnalysisMeta,
+    processEvents,
+    pourEvents,
+  };
+}
+
+export interface ExtendedBrewDetailsPatch {
+  readonly beanWeightGrams?: number | null;
+  readonly groundsWeightGrams?: number | null;
+  readonly doseGrams?: number | null;
+  readonly grindSetting?: string | null;
+  readonly brewMethod?: string | null;
+  readonly filterType?: string | null;
+  readonly waterProfile?: string | null;
+  readonly beverageWeightGrams?: number | null;
+  readonly tdsPercent?: number | null;
+}
+
+/**
+ * 豆重量・粉重量・挽き目・抽出方式・フィルター・水質・抽出液重量・TDS を非破壊更新し、
+ * グラインドロス・抽出率・レシピ比率を自動再計算する（第2回レビュー §4）。
+ */
+export function updateSessionExtendedDetails(
+  session: BrewSession,
+  patch: ExtendedBrewDetailsPatch,
+): BrewSession {
+  const nowIso = new Date().toISOString();
+  const prev = session.actualSummary;
+
+  const normalizePos = (
+    val: number | null | undefined,
+    fallback: TrackedValue<number> | undefined,
+    digits: number = 1,
+  ): TrackedValue<number> => {
+    if (val === undefined) {
+      return fallback ?? createUnknownTrackedValue<number>();
+    }
+    if (val === null || !Number.isFinite(val) || val <= 0) {
+      return createUnknownTrackedValue<number>();
+    }
+    const factor = 10 ** digits;
+    return createTrackedValue(Math.round(val * factor) / factor, 'user_entered', {
+      confirmationStatus: 'edited',
+      updatedAtIso: nowIso,
+    });
+  };
+
+  const normalizeStr = (
+    val: string | null | undefined,
+    fallback: TrackedValue<string> | undefined,
+  ): TrackedValue<string> => {
+    if (val === undefined) {
+      return fallback ?? createUnknownTrackedValue<string>();
+    }
+    const trimmed = typeof val === 'string' ? val.trim() : '';
+    return trimmed
+      ? createTrackedValue(trimmed, 'user_entered', {
+          confirmationStatus: 'edited',
+          updatedAtIso: nowIso,
+        })
+      : createUnknownTrackedValue<string>();
+  };
+
+  const nextBeanWeight = normalizePos(
+    patch.beanWeightGrams,
+    prev?.beanWeightGrams,
+    1,
+  );
+  const nextGroundsWeight = normalizePos(
+    patch.groundsWeightGrams,
+    prev?.groundsWeightGrams,
+    1,
+  );
+  const nextDose = normalizePos(patch.doseGrams, prev?.doseGrams, 1);
+  const nextBeverage = normalizePos(
+    patch.beverageWeightGrams,
+    prev?.beverageWeightGrams,
+    1,
+  );
+  const nextTds = normalizePos(patch.tdsPercent, prev?.tdsPercent, 2);
+
+  const grindLoss = computeGrindLossGrams(
+    nextBeanWeight.value,
+    nextGroundsWeight.value,
+  );
+  const effectiveDose = nextDose.value ?? session.recipe.doseGrams;
+  const extractionYield = computeExtractionYieldPercent(
+    nextBeverage.value,
+    nextTds.value,
+    effectiveDose,
+  );
+
+  const nextActualSummary: BrewSessionActualSummary = {
+    ...prev,
+    beanWeightGrams: nextBeanWeight,
+    groundsWeightGrams: nextGroundsWeight,
+    doseGrams: nextDose,
+    grindLossGrams:
+      grindLoss !== null
+        ? createTrackedValue(grindLoss, 'estimated', { updatedAtIso: nowIso })
+        : createUnknownTrackedValue<number>(),
+    totalBrewWaterGrams:
+      prev?.totalBrewWaterGrams ?? createUnknownTrackedValue<number>(),
+    rinseWaterGrams:
+      prev?.rinseWaterGrams ?? createUnknownTrackedValue<number>(),
+    waterTempC: prev?.waterTempC ?? createUnknownTrackedValue<number>(),
+    grindSetting: normalizeStr(patch.grindSetting, prev?.grindSetting),
+    brewMethod: normalizeStr(patch.brewMethod, prev?.brewMethod),
+    filterType: normalizeStr(patch.filterType, prev?.filterType),
+    waterProfile: normalizeStr(patch.waterProfile, prev?.waterProfile),
+    beverageWeightGrams: nextBeverage,
+    tdsPercent: nextTds,
+    extractionYieldPercent:
+      extractionYield !== null
+        ? createTrackedValue(extractionYield, 'estimated', {
+            updatedAtIso: nowIso,
+          })
+        : createUnknownTrackedValue<number>(),
+    pourCount: prev?.pourCount ?? session.pourEvents.length,
+    recordingDurationMs: prev?.recordingDurationMs ?? session.video.durationMs,
+    brewDurationMs: prev?.brewDurationMs ?? createUnknownTrackedValue<number>(),
+    grindDurationMs:
+      prev?.grindDurationMs ?? createUnknownTrackedValue<number>(),
+    bloomDurationMs:
+      prev?.bloomDurationMs ?? createUnknownTrackedValue<number>(),
+  };
+
+  return {
+    ...session,
+    recipe: {
+      ...session.recipe,
+      doseGrams: effectiveDose,
+      ratioLabel: formatBrewRatio(effectiveDose, session.recipe.totalWaterGrams),
+    },
+    actualSummary: nextActualSummary,
+    editHistory: appendEditHistory(
+      session,
+      'actualSummary.extendedDetails',
+      {
+        beanWeightGrams: prev?.beanWeightGrams?.value ?? null,
+        groundsWeightGrams: prev?.groundsWeightGrams?.value ?? null,
+        doseGrams: prev?.doseGrams.value ?? null,
+        grindSetting: prev?.grindSetting?.value ?? null,
+        brewMethod: prev?.brewMethod?.value ?? null,
+        filterType: prev?.filterType?.value ?? null,
+        waterProfile: prev?.waterProfile?.value ?? null,
+        beverageWeightGrams: prev?.beverageWeightGrams?.value ?? null,
+        tdsPercent: prev?.tdsPercent?.value ?? null,
+      },
+      patch,
+      'user_extended_details_edit',
+    ),
+  };
+}
+
+/**
+ * RECORD画面での投数タイムスタンプ・注湯量の事後修正。
+ * 開始時刻順にソートし、pourIndex・ラベル・processEvents・totalWaterGrams を整合させる。
+ * 1投式を無条件に bloom_pour へ強制しない。
+ * 一部注湯量が不明 (null) の場合は総注湯量を確定しない。
+ */
+export function updateSessionPourEvents(
+  session: BrewSession,
+  draftEvents: readonly {
+    readonly startMs: number;
+    readonly endMs: number | null;
+    readonly pouredGrams: number | null;
+    readonly isBloom?: boolean;
+  }[],
+): BrewSession {
+  const sortedDraft = [...draftEvents]
+    .map(ev => {
+      const startMs = Math.max(0, Math.round(ev.startMs));
+      const endMs =
+        ev.endMs === null ? null : Math.max(startMs, Math.round(ev.endMs));
+      const pouredGrams =
+        typeof ev.pouredGrams === 'number' &&
+        Number.isFinite(ev.pouredGrams) &&
+        ev.pouredGrams >= 0
+          ? Math.round(ev.pouredGrams * 10) / 10
+          : null;
+      return { startMs, endMs, pouredGrams, isBloom: ev.isBloom };
+    })
+    .sort((a, b) => a.startMs - b.startMs);
+
+  const totalPours = sortedDraft.length;
+  const editedPourProcessEvents: ProcessEvent[] = sortedDraft.map((p, idx) => {
+    const pourIndex = idx + 1;
+    const eventType = resolveExtractionPourEventType(
+      pourIndex,
+      totalPours,
+      p.isBloom,
+    );
+    return {
+      eventId: `ev_user_pour_${pourIndex}_${p.startMs}`,
+      eventType,
+      startMs: p.startMs,
+      endMs: p.endMs,
+      pourIndex,
+      metrics: {
+        deltaWeightGrams: p.pouredGrams,
+        weighingPurpose: 'brew_water',
+        purposeClassification: {
+          purpose: 'brew_water',
+          source: 'user_entered',
+          confidence: null,
+          modelVersion: null,
+        },
+      },
+      source: 'user_entered',
+      confidence: null,
+      evidenceIds: [],
+      recognitionModelVersion: null,
+      confirmationStatus: 'edited',
+      revision: 2,
+    };
+  });
+
+  // 既存の非注湯イベント（リンス・グラインド・浸漬・落ち切り等）と論理削除イベントを保持
+  const nonPourProcessEvents = (session.processEvents ?? []).filter(
+    ev =>
+      ev.deletedByUser ||
+      (ev.eventType !== 'bloom_pour' && ev.eventType !== 'brew_pour'),
+  );
+
+  const nextProcessEvents = [
+    ...nonPourProcessEvents,
+    ...editedPourProcessEvents,
+  ].sort((a, b) => a.startMs - b.startMs);
+
+  const recalculated = recalculateSessionAggregates(
+    {
+      ...session,
+      processEvents: nextProcessEvents,
+    },
+    {
+      source: 'user_entered',
+      updatedByUser: true,
+      allowOverrideLockedWaterFromEvents: true,
+    },
+  );
+
+  return {
+    ...recalculated,
     editHistory: appendEditHistory(
       session,
       'pourEvents',
       session.pourEvents,
-      normalized,
+      recalculated.pourEvents,
       'user_pour_events_edit',
     ),
   };
 }
 
 /**
- * ユーザーが特定の AI 工程イベントを論理削除する（再解析で復活させない）。
+ * RECORD画面での24種工程イベントの追加（再解析保護＋全集計値の自動再計算）。
+ */
+export function addProcessEventByUser(
+  session: BrewSession,
+  input: {
+    readonly eventType: BrewProcessEventType;
+    readonly startMs: number;
+    readonly endMs?: number | null;
+    readonly deltaWeightGrams?: number | null;
+    readonly weighingPurpose?: WeighingPurpose | null;
+  },
+): BrewSession {
+  const startMs = Math.max(0, Math.round(input.startMs));
+  const endMs =
+    input.endMs === undefined || input.endMs === null
+      ? null
+      : Math.max(startMs, Math.round(input.endMs));
+  const deltaWeight =
+    typeof input.deltaWeightGrams === 'number' &&
+    Number.isFinite(input.deltaWeightGrams) &&
+    input.deltaWeightGrams >= 0
+      ? Math.round(input.deltaWeightGrams * 10) / 10
+      : null;
+
+  const inferredPurpose: WeighingPurpose | null =
+    input.weighingPurpose ??
+    (input.eventType === 'paper_rinse'
+      ? 'rinse_water'
+      : input.eventType === 'bloom_pour' || input.eventType === 'brew_pour'
+        ? 'brew_water'
+        : input.eventType === 'weigh_beans'
+          ? 'beans'
+          : input.eventType === 'weigh_grounds' ||
+              input.eventType === 'add_grounds'
+            ? 'grounds'
+            : input.eventType === 'weigh_beverage'
+              ? 'beverage'
+              : null);
+
+  const newEvent: ProcessEvent = {
+    eventId: `ev_user_${input.eventType}_${startMs}_${Date.now()}`,
+    eventType: input.eventType,
+    startMs,
+    endMs,
+    pourIndex:
+      input.eventType === 'bloom_pour' || input.eventType === 'brew_pour'
+        ? (session.pourEvents.length + 1)
+        : null,
+    metrics: {
+      deltaWeightGrams: deltaWeight,
+      weighingPurpose: inferredPurpose,
+      ...(inferredPurpose
+        ? {
+            purposeClassification: {
+              purpose: inferredPurpose,
+              source: 'user_entered' as const,
+              confidence: null,
+              modelVersion: null,
+            },
+          }
+        : {}),
+    },
+    source: 'user_entered',
+    confidence: null,
+    evidenceIds: [],
+    recognitionModelVersion: null,
+    confirmationStatus: 'edited',
+    revision: 1,
+  };
+
+  const nextEvents = [...(session.processEvents ?? []), newEvent].sort(
+    (a, b) => a.startMs - b.startMs,
+  );
+
+  const recalculated = recalculateSessionAggregates(
+    {
+      ...session,
+      processEvents: nextEvents,
+    },
+    {
+      source: 'user_entered',
+      updatedByUser: true,
+      allowOverrideLockedWaterFromEvents: true,
+    },
+  );
+
+  return {
+    ...recalculated,
+    editHistory: appendEditHistory(
+      session,
+      `processEvents.${newEvent.eventId}`,
+      null,
+      { eventType: newEvent.eventType, startMs, endMs, deltaWeightGrams: deltaWeight },
+      'user_added_event',
+    ),
+  };
+}
+
+/**
+ * RECORD画面での24種工程イベントの種別変更・開始終了時刻修正・重量修正（第2回レビュー §5・§7）。
+ * 種別変更前の `originalEventType` を保持し、再解析時に旧種別が重複生成されないよう保護する。
+ */
+export function updateProcessEventByUser(
+  session: BrewSession,
+  eventId: string,
+  patch: {
+    readonly eventType?: BrewProcessEventType;
+    readonly startMs?: number;
+    readonly endMs?: number | null;
+    readonly deltaWeightGrams?: number | null;
+  },
+): BrewSession {
+  const existingEvents = session.processEvents ?? [];
+  const target = existingEvents.find(ev => ev.eventId === eventId);
+  if (!target) {
+    return session;
+  }
+
+  const nextStartMs =
+    typeof patch.startMs === 'number' && Number.isFinite(patch.startMs)
+      ? Math.max(0, Math.round(patch.startMs))
+      : target.startMs;
+  const nextEndMs =
+    patch.endMs === undefined
+      ? target.endMs
+      : patch.endMs === null
+        ? null
+        : Math.max(nextStartMs, Math.round(patch.endMs));
+  const nextEventType = patch.eventType ?? target.eventType;
+  const nextDelta =
+    patch.deltaWeightGrams === undefined
+      ? target.metrics.deltaWeightGrams
+      : patch.deltaWeightGrams === null ||
+          !Number.isFinite(patch.deltaWeightGrams) ||
+          patch.deltaWeightGrams < 0
+        ? null
+        : Math.round(patch.deltaWeightGrams * 10) / 10;
+
+  const originalEventType =
+    target.originalEventType ??
+    (nextEventType !== target.eventType ? target.eventType : null);
+
+  const nextEvents = existingEvents
+    .map(ev =>
+      ev.eventId === eventId
+        ? {
+            ...ev,
+            eventType: nextEventType,
+            originalEventType,
+            startMs: nextStartMs,
+            endMs: nextEndMs,
+            metrics: {
+              ...ev.metrics,
+              deltaWeightGrams: nextDelta,
+            },
+            source: 'user_entered' as const,
+            confirmationStatus: 'edited' as const,
+            revision: ev.revision + 1,
+          }
+        : ev,
+    )
+    .sort((a, b) => a.startMs - b.startMs);
+
+  const recalculated = recalculateSessionAggregates(
+    {
+      ...session,
+      processEvents: nextEvents,
+    },
+    {
+      source: 'user_entered',
+      updatedByUser: true,
+      allowOverrideLockedWaterFromEvents: true,
+    },
+  );
+
+  return {
+    ...recalculated,
+    editHistory: appendEditHistory(
+      session,
+      `processEvents.${eventId}`,
+      {
+        eventType: target.eventType,
+        startMs: target.startMs,
+        endMs: target.endMs,
+        deltaWeightGrams: target.metrics.deltaWeightGrams ?? null,
+      },
+      {
+        eventType: nextEventType,
+        startMs: nextStartMs,
+        endMs: nextEndMs,
+        deltaWeightGrams: nextDelta ?? null,
+      },
+      'user_updated_event',
+    ),
+  };
+}
+
+/**
+ * ユーザーが特定の AI 工程イベントを論理削除する（再解析で復活させず、全影響集計値を再計算する）。
  */
 export function deleteProcessEventByUser(
   session: BrewSession,
@@ -1922,44 +2973,21 @@ export function deleteProcessEventByUser(
         }
       : ev,
   );
-  const activePours = nextEvents
-    .filter(
-      ev =>
-        !ev.deletedByUser &&
-        (ev.eventType === 'bloom_pour' || ev.eventType === 'brew_pour'),
-    )
-    .map((ev, idx) => ({
-      pourIndex: idx + 1,
-      label: getPourStageLabel(idx + 1),
-      startMs: ev.startMs,
-      endMs: ev.endMs,
-      pouredGrams: ev.metrics.deltaWeightGrams ?? 0,
-    }));
-  const nextTotalWater = computeTotalBrewWaterGrams(nextEvents);
-  const nowIso = new Date().toISOString();
+
+  const recalculated = recalculateSessionAggregates(
+    {
+      ...session,
+      processEvents: nextEvents,
+    },
+    {
+      source: 'user_entered',
+      updatedByUser: true,
+      allowOverrideLockedWaterFromEvents: true,
+    },
+  );
 
   return {
-    ...session,
-    processEvents: nextEvents,
-    pourEvents: activePours,
-    recipe: {
-      ...session.recipe,
-      totalWaterGrams: nextTotalWater,
-      ratioLabel: formatBrewRatio(session.recipe.doseGrams, nextTotalWater),
-    },
-    actualSummary: session.actualSummary
-      ? {
-          ...session.actualSummary,
-          totalBrewWaterGrams:
-            nextTotalWater !== null
-              ? createTrackedValue(nextTotalWater, 'user_entered', {
-                  confirmationStatus: 'edited',
-                  updatedAtIso: nowIso,
-                })
-              : createUnknownTrackedValue<number>(),
-          pourCount: activePours.length,
-        }
-      : undefined,
+    ...recalculated,
     editHistory: appendEditHistory(
       session,
       `processEvents.${eventId}`,
@@ -2030,6 +3058,10 @@ export function updateSessionEquipment(
 
 export interface ReanalysisPatch {
   readonly modelVersion: string;
+  /** 'full': 全工程イベントを再評価 / 'partial': 対象種別のみ更新し対象外の既存イベントを絶対に消去しない */
+  readonly scope?: 'full' | 'partial';
+  /** partial 再解析時の対象イベント種別（省略時は patch.processEvents に含まれる種別のみ対象） */
+  readonly reanalyzedEventTypes?: readonly BrewProcessEventType[];
   readonly matchedBean?: CoffeeBeanCatalogEntry | null;
   readonly ocrConfidence?: number | null;
   readonly millName?: string | null;
@@ -2040,24 +3072,103 @@ export interface ReanalysisPatch {
   readonly doseGrams?: number | null;
   readonly waterTempC?: number | null;
   readonly processEvents?: readonly ProcessEvent[];
+  readonly analysisMeta?: SessionAnalysisMeta;
 }
 
-function eventsOverlap(a: ProcessEvent, b: ProcessEvent): boolean {
-  if (a.eventId === b.eventId) {
+function getProcessEventConflictCategory(
+  type: BrewProcessEventType,
+): 'water_pour' | 'weigh' | 'grind' | 'finish' | 'other' {
+  switch (type) {
+    case 'paper_rinse':
+    case 'discard_rinse_water':
+    case 'bloom_pour':
+    case 'brew_pour':
+    case 'unknown':
+      return 'water_pour';
+    case 'weigh_beans':
+    case 'weigh_grounds':
+    case 'add_grounds':
+    case 'weigh_beverage':
+      return 'weigh';
+    case 'grinding':
+    case 'adjust_grind_setting':
+      return 'grind';
+    case 'drawdown':
+    case 'remove_dripper':
+      return 'finish';
+    default:
+      return 'other';
+  }
+}
+
+function timeIntervalsOverlap(
+  aStart: number,
+  aEnd: number,
+  bStart: number,
+  bEnd: number,
+): boolean {
+  return aStart <= bEnd && bStart <= aEnd;
+}
+
+function eventsConflictWithProtected(
+  protectedEv: ProcessEvent,
+  incomingEv: ProcessEvent,
+): boolean {
+  if (protectedEv.eventId === incomingEv.eventId) {
     return true;
   }
-  if (a.eventType !== b.eventType) {
+
+  // 同一の根拠観測IDを共有する場合は種別が変わっていても重複生成しない
+  if (
+    protectedEv.evidenceIds.length > 0 &&
+    incomingEv.evidenceIds.length > 0 &&
+    protectedEv.evidenceIds.some(id => incomingEv.evidenceIds.includes(id))
+  ) {
+    return true;
+  }
+
+  const aEnd = protectedEv.endMs ?? protectedEv.startMs + 2000;
+  const bEnd = incomingEv.endMs ?? incomingEv.startMs + 2000;
+  if (!timeIntervalsOverlap(protectedEv.startMs, aEnd, incomingEv.startMs, bEnd)) {
     return false;
   }
-  const aEnd = a.endMs ?? a.startMs + 2000;
-  const bEnd = b.endMs ?? b.startMs + 2000;
-  return a.startMs <= bEnd && b.startMs <= aEnd;
+
+  // 同一種別、またはユーザー変更前の元種別と一致する場合は重複させない
+  if (
+    protectedEv.eventType === incomingEv.eventType ||
+    (protectedEv.originalEventType &&
+      protectedEv.originalEventType === incomingEv.eventType)
+  ) {
+    return true;
+  }
+
+  // 同一カテゴリ（例: paper_rinse <-> brew_pour、bloom_pour <-> brew_pour、weigh_beans <-> weigh_grounds）
+  // かつ時間区間が50%以上重複（または開始時刻差 1.5s 以内）なら、種別変更済み工程の重複生成を防止
+  const protCat = getProcessEventConflictCategory(protectedEv.eventType);
+  const incCat = getProcessEventConflictCategory(incomingEv.eventType);
+  if (protCat !== 'other' && protCat === incCat) {
+    const overlapStart = Math.max(protectedEv.startMs, incomingEv.startMs);
+    const overlapEnd = Math.min(aEnd, bEnd);
+    const overlapDur = Math.max(0, overlapEnd - overlapStart);
+    const shorterDur = Math.max(
+      1,
+      Math.min(aEnd - protectedEv.startMs, bEnd - incomingEv.startMs),
+    );
+    const startDelta = Math.abs(protectedEv.startMs - incomingEv.startMs);
+    if (overlapDur / shorterDur >= 0.5 || startDelta <= 1500) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
- * 撮影後のAI再解析結果を既存 BrewSession へ安全にマージする（DATA_SCHEMA.md §6.3・必須テストケース #13）。
+ * 撮影後のAI再解析結果を既存 BrewSession へ安全にマージする（DATA_SCHEMA.md §6.3・第2回レビュー §5）。
  * - `confirmationStatus === 'confirmed' | 'edited'` の項目（豆・器具・レシピ・工程イベント）は絶対に上書きしない。
- * - `deletedByUser === true` のイベント（または同一種別・重複時間帯）は絶対に復活させない。
+ * - `deletedByUser === true` のイベントおよび種別変更済みイベントの時間帯重複を重複生成しない。
+ * - `scope === 'partial'` の部分再解析で対象外の既存イベントを消去しない。
+ * - マージ後、影響する全集計値（豆重量・粉重量・グラインド時間・リンス水量・蒸らし時間・抽出時間・総注湯量・注湯回数・比率等）を再計算する。
  */
 export function mergeReanalysisIntoSession(
   existing: BrewSession,
@@ -2164,18 +3275,39 @@ export function mergeReanalysisIntoSession(
         : existing.equipment.dripper,
   };
 
-  // 3. 工程イベントのマージ（ユーザー確認・修正・論理削除を厳格保護）
-  let nextProcessEvents = existing.processEvents ?? [];
-  let nextPourEvents = existing.pourEvents;
+  // 3. 工程イベントのマージ（部分再解析での対象外保護＋種別変更/削除イベントの重複生成防止）
+  const existingEvents = existing.processEvents ?? [];
+  let nextProcessEvents = existingEvents;
 
   if (patch.processEvents && patch.processEvents.length > 0) {
-    const protectedEvents = nextProcessEvents.filter(
+    const isPartial =
+      patch.scope === 'partial' ||
+      (patch.reanalyzedEventTypes !== undefined &&
+        patch.reanalyzedEventTypes.length > 0);
+    const targetTypes = new Set<BrewProcessEventType>(
+      patch.reanalyzedEventTypes ??
+        patch.processEvents.map(ev => ev.eventType),
+    );
+
+    const protectedEvents = existingEvents.filter(
       ev => ev.deletedByUser || isUserProtectedStatus(ev.confirmationStatus),
     );
+    // 部分再解析では対象外種別の既存未確定イベントを絶対に消去しない
+    const preservedUnrelatedEvents = isPartial
+      ? existingEvents.filter(
+          ev =>
+            !ev.deletedByUser &&
+            !isUserProtectedStatus(ev.confirmationStatus) &&
+            !targetTypes.has(ev.eventType),
+        )
+      : [];
+
     const filteredIncoming = patch.processEvents
       .filter(
         incoming =>
-          !protectedEvents.some(prot => eventsOverlap(prot, incoming)),
+          !protectedEvents.some(prot =>
+            eventsConflictWithProtected(prot, incoming),
+          ),
       )
       .map(incoming => ({
         ...incoming,
@@ -2184,87 +3316,38 @@ export function mergeReanalysisIntoSession(
         confirmationStatus: 'unconfirmed' as const,
       }));
 
-    nextProcessEvents = [...protectedEvents, ...filteredIncoming].sort(
-      (a, b) => a.startMs - b.startMs,
-    );
-
-    nextPourEvents = nextProcessEvents
-      .filter(
-        ev =>
-          !ev.deletedByUser &&
-          (ev.eventType === 'bloom_pour' || ev.eventType === 'brew_pour'),
-      )
-      .map((ev, idx) => ({
-        pourIndex: idx + 1,
-        label: getPourStageLabel(idx + 1),
-        startMs: ev.startMs,
-        endMs: ev.endMs,
-        pouredGrams: ev.metrics.deltaWeightGrams ?? 0,
-      }));
+    nextProcessEvents = [
+      ...protectedEvents,
+      ...preservedUnrelatedEvents,
+      ...filteredIncoming,
+    ].sort((a, b) => a.startMs - b.startMs);
   }
 
-  // 4. レシピ・集計値の保護判定
+  // 4. 明示パッチ（doseGrams / waterTempC）の保護適用
   const doseLocked = isUserProtectedStatus(
     existing.actualSummary?.doseGrams.confirmationStatus ?? 'unconfirmed',
   );
   const tempLocked = isUserProtectedStatus(
     existing.actualSummary?.waterTempC.confirmationStatus ?? 'unconfirmed',
   );
-  const waterLocked = isUserProtectedStatus(
-    existing.actualSummary?.totalBrewWaterGrams.confirmationStatus ??
-      'unconfirmed',
-  );
 
-  const nextDose =
+  const patchedDose =
     !doseLocked &&
     typeof patch.doseGrams === 'number' &&
+    Number.isFinite(patch.doseGrams) &&
     patch.doseGrams > 0
-      ? patch.doseGrams
+      ? Math.round(patch.doseGrams * 10) / 10
       : existing.recipe.doseGrams;
-  const nextTemp =
+
+  const patchedTemp =
     !tempLocked &&
     typeof patch.waterTempC === 'number' &&
+    Number.isFinite(patch.waterTempC) &&
     patch.waterTempC > 0
-      ? patch.waterTempC
+      ? Math.round(patch.waterTempC * 10) / 10
       : existing.recipe.waterTempC;
-  const recomputedWater = computeTotalBrewWaterGrams(nextProcessEvents);
-  const nextWater = waterLocked
-    ? existing.recipe.totalWaterGrams
-    : (recomputedWater ?? existing.recipe.totalWaterGrams);
 
-  const nextActualSummary = existing.actualSummary
-    ? {
-        ...existing.actualSummary,
-        doseGrams:
-          !doseLocked &&
-          typeof patch.doseGrams === 'number' &&
-          patch.doseGrams > 0
-            ? createTrackedValue(patch.doseGrams, 'estimated', {
-                modelVersion: patch.modelVersion,
-                updatedAtIso: nowIso,
-              })
-            : existing.actualSummary.doseGrams,
-        waterTempC:
-          !tempLocked &&
-          typeof patch.waterTempC === 'number' &&
-          patch.waterTempC > 0
-            ? createTrackedValue(patch.waterTempC, 'estimated', {
-                modelVersion: patch.modelVersion,
-                updatedAtIso: nowIso,
-              })
-            : existing.actualSummary.waterTempC,
-        totalBrewWaterGrams:
-          !waterLocked && recomputedWater !== null
-            ? createTrackedValue(recomputedWater, 'estimated', {
-                modelVersion: patch.modelVersion,
-                updatedAtIso: nowIso,
-              })
-            : existing.actualSummary.totalBrewWaterGrams,
-        pourCount: nextPourEvents.length,
-      }
-    : undefined;
-
-  return {
+  const intermediateSession: BrewSession = {
     ...existing,
     beans: nextBeans,
     beanSnapshot: nextBeanSnapshot,
@@ -2272,15 +3355,271 @@ export function mergeReanalysisIntoSession(
     farm: nextFarm,
     equipment: nextEquipment,
     recipe: {
-      doseGrams: nextDose,
-      totalWaterGrams: nextWater,
-      waterTempC: nextTemp,
-      ratioLabel: formatBrewRatio(nextDose, nextWater),
+      ...existing.recipe,
+      doseGrams: patchedDose,
+      waterTempC: patchedTemp,
     },
-    actualSummary: nextActualSummary,
+    actualSummary: existing.actualSummary
+      ? {
+          ...existing.actualSummary,
+          doseGrams:
+            !doseLocked &&
+            typeof patch.doseGrams === 'number' &&
+            Number.isFinite(patch.doseGrams) &&
+            patch.doseGrams > 0
+              ? createTrackedValue(
+                  Math.round(patch.doseGrams * 10) / 10,
+                  'estimated',
+                  {
+                    modelVersion: patch.modelVersion,
+                    updatedAtIso: nowIso,
+                  },
+                )
+              : existing.actualSummary.doseGrams,
+          waterTempC:
+            !tempLocked &&
+            typeof patch.waterTempC === 'number' &&
+            Number.isFinite(patch.waterTempC) &&
+            patch.waterTempC > 0
+              ? createTrackedValue(
+                  Math.round(patch.waterTempC * 10) / 10,
+                  'estimated',
+                  {
+                    modelVersion: patch.modelVersion,
+                    updatedAtIso: nowIso,
+                  },
+                )
+              : existing.actualSummary.waterTempC,
+        }
+      : undefined,
+    analysisMeta: patch.analysisMeta ?? existing.analysisMeta,
     processEvents: nextProcessEvents,
-    pourEvents: nextPourEvents,
   };
+
+  // 5. 全集計値をユーザー確定値保護付きで一元再計算
+  return recalculateSessionAggregates(intermediateSession, {
+    source: existing.telemetryMeta?.scaleConnected ? 'measured' : 'estimated',
+    modelVersion: patch.modelVersion,
+    updatedByUser: false,
+  });
+}
+
+export class UnsupportedSchemaVersionError extends Error {
+  public readonly schemaVersion: string;
+
+  constructor(schemaVersion: string) {
+    super(
+      `未対応の将来スキーマバージョン (${schemaVersion}) のため安全に読み込みを拒否しました（対応上限: ${BREW_SESSION_SCHEMA_VERSION}）。`,
+    );
+    this.name = 'UnsupportedSchemaVersionError';
+    this.schemaVersion = schemaVersion;
+  }
+}
+
+export class BrewSessionValidationError extends Error {
+  public readonly field: string;
+
+  constructor(field: string, message: string) {
+    super(`セッションJSON検証エラー [${field}]: ${message}`);
+    this.name = 'BrewSessionValidationError';
+    this.field = field;
+  }
+}
+
+const VALID_PROCESS_EVENT_TYPE_SET = new Set<string>(BREW_PROCESS_EVENT_TYPES);
+const VALID_VALUE_SOURCES = new Set<string>([
+  'measured',
+  'estimated',
+  'user_entered',
+  'configured',
+  'unknown',
+]);
+const VALID_CONFIRMATION_STATUSES = new Set<string>([
+  'unconfirmed',
+  'confirmed',
+  'edited',
+]);
+
+function parseSchemaMajorVersion(rawVersion: string): number | null {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(rawVersion.trim());
+  if (!match) {
+    return null;
+  }
+  return Number.parseInt(match[1] ?? '', 10);
+}
+
+/**
+ * セッションJSONの実行時バリデーション（第2回レビュー §4）。
+ * - 未対応の将来メジャーバージョン（例: "3.0.0"）を安全に拒否する。
+ * - 不正な processEvents / pourEvents / video / timing を検出して明示的エラーを送出する。
+ */
+export function validateBrewSessionRuntime(raw: unknown): void {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new BrewSessionValidationError(
+      'root',
+      'セッションJSONが不正なオブジェクト形式です。',
+    );
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.sessionId !== 'string' || !obj.sessionId.trim()) {
+    throw new BrewSessionValidationError(
+      'sessionId',
+      'sessionId が欠落または不正です。',
+    );
+  }
+  if (!obj.video || typeof obj.video !== 'object' || Array.isArray(obj.video)) {
+    throw new BrewSessionValidationError(
+      'video',
+      `セッション (${obj.sessionId}) の video 情報が欠落または不正です。`,
+    );
+  }
+  const video = obj.video as Record<string, unknown>;
+  if (
+    video.durationMs !== undefined &&
+    (typeof video.durationMs !== 'number' ||
+      !Number.isFinite(video.durationMs) ||
+      video.durationMs < 0)
+  ) {
+    throw new BrewSessionValidationError(
+      'video.durationMs',
+      'durationMs は0以上の有限数値である必要があります。',
+    );
+  }
+  if (
+    video.fps !== undefined &&
+    (typeof video.fps !== 'number' ||
+      !Number.isFinite(video.fps) ||
+      video.fps <= 0)
+  ) {
+    throw new BrewSessionValidationError(
+      'video.fps',
+      'fps は正の有限数値である必要があります。',
+    );
+  }
+
+  if (!obj.beans || typeof obj.beans !== 'object' || Array.isArray(obj.beans)) {
+    throw new BrewSessionValidationError(
+      'beans',
+      `セッション (${obj.sessionId}) の beans 情報が欠落または不正です。`,
+    );
+  }
+
+  if (obj.schemaVersion !== undefined) {
+    if (typeof obj.schemaVersion !== 'string') {
+      throw new BrewSessionValidationError(
+        'schemaVersion',
+        'schemaVersion は文字列である必要があります。',
+      );
+    }
+    const major = parseSchemaMajorVersion(obj.schemaVersion);
+    const currentMajor = parseSchemaMajorVersion(BREW_SESSION_SCHEMA_VERSION) ?? 2;
+    if (major !== null && major > currentMajor) {
+      throw new UnsupportedSchemaVersionError(obj.schemaVersion);
+    }
+    if (
+      major === null &&
+      obj.schemaVersion !== 'legacy-unknown' &&
+      obj.schemaVersion !== '1' &&
+      obj.schemaVersion !== '1.0'
+    ) {
+      throw new UnsupportedSchemaVersionError(obj.schemaVersion);
+    }
+  }
+
+  if (obj.processEvents !== undefined) {
+    if (!Array.isArray(obj.processEvents)) {
+      throw new BrewSessionValidationError(
+        'processEvents',
+        'processEvents は配列である必要があります。',
+      );
+    }
+    for (let i = 0; i < obj.processEvents.length; i++) {
+      const ev = obj.processEvents[i];
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}]`,
+          '工程イベント要素がオブジェクトではありません。',
+        );
+      }
+      const evObj = ev as Record<string, unknown>;
+      if (typeof evObj.eventId !== 'string' || !evObj.eventId.trim()) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}].eventId`,
+          'eventId が欠落または不正です。',
+        );
+      }
+      if (
+        typeof evObj.eventType !== 'string' ||
+        !VALID_PROCESS_EVENT_TYPE_SET.has(evObj.eventType)
+      ) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}].eventType`,
+          `未定義の eventType (${String(evObj.eventType)}) です。`,
+        );
+      }
+      if (
+        typeof evObj.startMs !== 'number' ||
+        !Number.isFinite(evObj.startMs) ||
+        evObj.startMs < 0
+      ) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}].startMs`,
+          'startMs は0以上の有限数値である必要があります。',
+        );
+      }
+      if (
+        evObj.endMs !== null &&
+        evObj.endMs !== undefined &&
+        (typeof evObj.endMs !== 'number' ||
+          !Number.isFinite(evObj.endMs) ||
+          evObj.endMs < evObj.startMs)
+      ) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}].endMs`,
+          'endMs は null または startMs 以上の有限数値である必要があります。',
+        );
+      }
+      if (
+        evObj.source !== undefined &&
+        (typeof evObj.source !== 'string' ||
+          !VALID_VALUE_SOURCES.has(evObj.source))
+      ) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}].source`,
+          `不正な source (${String(evObj.source)}) です。`,
+        );
+      }
+      if (
+        evObj.confirmationStatus !== undefined &&
+        (typeof evObj.confirmationStatus !== 'string' ||
+          !VALID_CONFIRMATION_STATUSES.has(evObj.confirmationStatus))
+      ) {
+        throw new BrewSessionValidationError(
+          `processEvents[${i}].confirmationStatus`,
+          `不正な confirmationStatus (${String(evObj.confirmationStatus)}) です。`,
+        );
+      }
+    }
+  }
+
+  if (obj.pourEvents !== undefined && !Array.isArray(obj.pourEvents)) {
+    throw new BrewSessionValidationError(
+      'pourEvents',
+      'pourEvents は配列である必要があります。',
+    );
+  }
+  if (obj.weightSamples !== undefined && !Array.isArray(obj.weightSamples)) {
+    throw new BrewSessionValidationError(
+      'weightSamples',
+      'weightSamples は配列である必要があります。',
+    );
+  }
+  if (obj.flowSamples !== undefined && !Array.isArray(obj.flowSamples)) {
+    throw new BrewSessionValidationError(
+      'flowSamples',
+      'flowSamples は配列である必要があります。',
+    );
+  }
 }
 
 export interface MigrateBrewSessionResult {
@@ -2294,19 +3633,9 @@ export interface MigrateBrewSessionResult {
  * ロスレスで schemaVersion: "2.0.0" へマイグレーションする純粋関数（DATA_SCHEMA.md §6.2・必須テストケース #15）。
  */
 export function migrateBrewSession(raw: unknown): MigrateBrewSessionResult {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('セッションJSONが不正なオブジェクト形式です。');
-  }
+  validateBrewSessionRuntime(raw);
   const obj = raw as Record<string, unknown>;
-  if (typeof obj.sessionId !== 'string' || !obj.sessionId.trim()) {
-    throw new Error('sessionId が欠落または不正です。');
-  }
-  if (!obj.video || typeof obj.video !== 'object') {
-    throw new Error(`セッション (${obj.sessionId}) の video 情報が欠落しています。`);
-  }
-  if (!obj.beans || typeof obj.beans !== 'object') {
-    throw new Error(`セッション (${obj.sessionId}) の beans 情報が欠落しています。`);
-  }
+  const sessionId = obj.sessionId as string;
 
   const warnings: string[] = [];
   const rawVersion =
@@ -2359,6 +3688,7 @@ export function migrateBrewSession(raw: unknown): MigrateBrewSessionResult {
     return {
       session: {
         ...existing,
+        sessionId,
         schemaVersion: BREW_SESSION_SCHEMA_VERSION,
         recipe: {
           doseGrams: normalizedDose,
@@ -2411,16 +3741,22 @@ export function migrateBrewSession(raw: unknown): MigrateBrewSessionResult {
 
   const migratedProcessEvents: ProcessEvent[] = rawPourEvents.map((ev, idx) => {
     const pourIndex = ev.pourIndex || idx + 1;
+    const eventType = resolveExtractionPourEventType(
+      pourIndex,
+      rawPourEvents.length,
+    );
     return {
       eventId: `ev_migrated_pour_${pourIndex}_${ev.startMs}`,
-      eventType: pourIndex === 1 ? 'bloom_pour' : 'brew_pour',
+      eventType,
       startMs: Math.max(0, Math.round(ev.startMs ?? 0)),
       endMs:
         typeof ev.endMs === 'number' ? Math.max(0, Math.round(ev.endMs)) : null,
       pourIndex,
       metrics: {
         deltaWeightGrams:
-          typeof ev.pouredGrams === 'number' ? ev.pouredGrams : 0,
+          typeof ev.pouredGrams === 'number' && Number.isFinite(ev.pouredGrams)
+            ? ev.pouredGrams
+            : null,
         weighingPurpose: 'brew_water',
       },
       source: 'estimated',
@@ -2442,7 +3778,7 @@ export function migrateBrewSession(raw: unknown): MigrateBrewSessionResult {
     typeof timing.brewDurationMs === 'number' ? timing.brewDurationMs : 0;
 
   const migratedSession: BrewSession = {
-    sessionId: obj.sessionId,
+    sessionId,
     schemaVersion: BREW_SESSION_SCHEMA_VERSION,
     owner: obj.owner === 'community' ? 'community' : 'self',
     authorName: typeof obj.authorName === 'string' ? obj.authorName : undefined,
@@ -2727,11 +4063,15 @@ export function buildExportOverlayKeyframes(
       );
       const midMs = Math.round((ev.startMs + (ev.endMs ?? ev.startMs)) / 2);
       const state = resolvePlaybackTimelineState(session, midMs);
+      const pouredText =
+        typeof ev.pouredGrams === 'number' && Number.isFinite(ev.pouredGrams)
+          ? `+${ev.pouredGrams.toFixed(0)} g`
+          : '+-- g';
       cues.push({
         startSec,
         endSec,
         phaseTitle: ev.label,
-        metricsLine: `${state.weightGrams.toFixed(1)} g  |  ${state.flowRateGramsPerSec.toFixed(1)} g/s  |  +${ev.pouredGrams.toFixed(0)} g`,
+        metricsLine: `${state.weightGrams.toFixed(1)} g  |  ${state.flowRateGramsPerSec.toFixed(1)} g/s  |  ${pouredText}`,
         staggerDelaySec: 0.08,
       });
     }

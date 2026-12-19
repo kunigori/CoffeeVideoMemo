@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { PourPhase } from '../../../domain/pourStateMachine';
+import type { WeighingPurpose } from '../../../domain/timemoreScaleProtocol';
 import {
   BREW_THEME,
   formatActualCameraFormatBadge,
@@ -9,6 +10,16 @@ import type { ThrottledScaleUiSnapshot } from '../hooks/useTimemoreScale';
 import type { ExposureLockState } from '../services/exposureLockService';
 import { formatTimecode30Fps } from '../services/recordingService';
 import type { TimemoreScaleConnectionState } from '../services/timemoreScaleService';
+
+export const WEIGHING_PURPOSE_SHORT_LABELS: Record<WeighingPurpose, string> = {
+  unknown: '用途未定',
+  beans: '豆計量',
+  grounds: '粉計量',
+  equipment: '器具',
+  rinse_water: 'リンス',
+  brew_water: '本抽出',
+  beverage: '抽出液',
+};
 
 export interface TopStatusHudProps {
   elapsedMs: number;
@@ -21,7 +32,9 @@ export interface TopStatusHudProps {
   videoHeight?: number;
   scaleConnectionState?: TimemoreScaleConnectionState;
   scaleSnapshot?: ThrottledScaleUiSnapshot;
+  weighingContext?: WeighingPurpose;
   onPressScaleBadge?: () => void;
+  onPressWeighingContextBadge?: () => void;
   onPressExposureBadge?: () => void;
 }
 
@@ -68,7 +81,9 @@ export function TopStatusHud({
   videoHeight,
   scaleConnectionState = 'disconnected',
   scaleSnapshot,
+  weighingContext = 'unknown',
   onPressScaleBadge,
+  onPressWeighingContextBadge,
   onPressExposureBadge,
 }: TopStatusHudProps): React.JSX.Element {
   const fullTimecode = formatTimecode30Fps(elapsedMs);
@@ -117,36 +132,59 @@ export function TopStatusHud({
         ) : null}
       </View>
 
-      {/* Center: Live Scale Telemetry (実測値のみ表示。未接続時はダミー数値を出さない) */}
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={
-          isScaleConnected
-            ? 'スケールゼロリセット (Tare)'
-            : 'スケール接続 (TES017)'
-        }
-        activeOpacity={0.78}
-        style={[
-          styles.scalePill,
-          isScaleConnected && styles.scalePillConnected,
-        ]}
-        onPress={onPressScaleBadge}>
-        {isScaleConnected && scaleSnapshot ? (
-          <View style={styles.scaleMetricsRow}>
-            <Text style={styles.scaleWeightText}>
-              {scaleSnapshot.weightGrams.toFixed(1)} g
+      {/* Center: Live Scale Telemetry + Weighing Context Pill */}
+      <View style={styles.centerGroup}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={
+            isScaleConnected
+              ? 'スケールゼロリセット (Tare)'
+              : 'スケール接続 (TES017)'
+          }
+          activeOpacity={0.78}
+          style={[
+            styles.scalePill,
+            isScaleConnected && styles.scalePillConnected,
+          ]}
+          onPress={onPressScaleBadge}>
+          {isScaleConnected && scaleSnapshot ? (
+            <View style={styles.scaleMetricsRow}>
+              <Text style={styles.scaleWeightText}>
+                {scaleSnapshot.weightGrams.toFixed(1)} g
+              </Text>
+              <View style={styles.scaleDivider} />
+              <Text style={styles.scaleFlowText}>
+                {scaleSnapshot.flowRateGramsPerSec.toFixed(1)} g/s
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.scaleDisconnectedText}>
+              {isScaleBusy ? 'スケール接続中...' : 'スケール未接続'}
             </Text>
-            <View style={styles.scaleDivider} />
-            <Text style={styles.scaleFlowText}>
-              {scaleSnapshot.flowRateGramsPerSec.toFixed(1)} g/s
+          )}
+        </TouchableOpacity>
+
+        {isScaleConnected && onPressWeighingContextBadge ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`計量用途を選択（現在: ${WEIGHING_PURPOSE_SHORT_LABELS[weighingContext]}）`}
+            activeOpacity={0.78}
+            style={[
+              styles.purposePill,
+              weighingContext === 'brew_water' && styles.purposePillBrew,
+              weighingContext === 'rinse_water' && styles.purposePillRinse,
+            ]}
+            onPress={onPressWeighingContextBadge}>
+            <Text
+              style={[
+                styles.purposePillText,
+                weighingContext === 'brew_water' && styles.purposePillTextBrew,
+              ]}>
+              {WEIGHING_PURPOSE_SHORT_LABELS[weighingContext]}
             </Text>
-          </View>
-        ) : (
-          <Text style={styles.scaleDisconnectedText}>
-            {isScaleBusy ? 'スケール接続中...' : 'スケール未接続'}
-          </Text>
-        )}
-      </TouchableOpacity>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {/* Right: Honest Camera Specs (実動作・実選択値のみ) */}
       <View style={styles.rightGroup}>
@@ -243,6 +281,35 @@ const styles = StyleSheet.create({
     color: BREW_THEME.acid,
     fontSize: 11,
     fontWeight: '800',
+  },
+  centerGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  purposePill: {
+    backgroundColor: BREW_THEME.panel2,
+    borderWidth: 1,
+    borderColor: BREW_THEME.edge,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  purposePillBrew: {
+    borderColor: BREW_THEME.acid,
+    backgroundColor: 'rgba(198, 243, 74, 0.14)',
+  },
+  purposePillRinse: {
+    borderColor: BREW_THEME.cobalt2,
+    backgroundColor: 'rgba(111, 146, 255, 0.16)',
+  },
+  purposePillText: {
+    color: BREW_THEME.oatmeal,
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  purposePillTextBrew: {
+    color: BREW_THEME.acid,
   },
   scalePill: {
     backgroundColor: BREW_THEME.panel,

@@ -106,8 +106,10 @@ export interface NativeEquipmentInferenceResponse {
   runtimeLinked?: boolean;
   millLabel?: string;
   millConfidence?: number;
+  millPresence?: 'present' | 'absent' | 'unknown';
   dripperLabel?: string;
   dripperConfidence?: number;
+  dripperPresence?: 'present' | 'absent' | 'unknown';
 }
 
 export interface EquipmentInferenceAdapter {
@@ -132,8 +134,11 @@ export interface EquipmentInferenceSnapshot {
   centerDripperZone: NormalizedRect;
   millLabel: MillClassifierLabel | null;
   millConfidence: number | null;
+  /** 器具の存在確認（機種未特定でも物体存在を区別して表現するため — 第2回レビュー §7） */
+  millPresence?: 'present' | 'absent' | 'unknown';
   dripperLabel: DripperClassifierLabel | null;
   dripperConfidence: number | null;
+  dripperPresence?: 'present' | 'absent' | 'unknown';
   /** BrewSession.equipment へ自動反映するための表示名称（未判定・none_or_other 時は null） */
   resolvedMillName: string | null;
   resolvedDripperName: string | null;
@@ -397,20 +402,53 @@ export async function runPatternAEquipmentInference(
       };
     }
 
+    const rawMillLabel = parseMillLabel(res.millLabel);
+    const rawDripperLabel = parseDripperLabel(res.dripperLabel);
     const rawMillConf =
       typeof res.millConfidence === 'number' ? res.millConfidence : null;
     const rawDripperConf =
       typeof res.dripperConfidence === 'number' ? res.dripperConfidence : null;
 
-    // 設計書 §04.3: 低信頼度は無理に分類せず未判定（null）として扱う
+    // 設計書 §04.3 / 第2回レビュー §7:
+    // - 機種特定（>= confidenceThreshold）と物体存在確認（機種未特定でも存在を区別）を分離する。
     const acceptedMillLabel =
       rawMillConf !== null && rawMillConf >= confidenceThreshold
-        ? parseMillLabel(res.millLabel)
+        ? rawMillLabel
         : null;
     const acceptedDripperLabel =
       rawDripperConf !== null && rawDripperConf >= confidenceThreshold
-        ? parseDripperLabel(res.dripperLabel)
+        ? rawDripperLabel
         : null;
+
+    const millPresence: 'present' | 'absent' | 'unknown' =
+      res.millPresence ??
+      (acceptedMillLabel && acceptedMillLabel !== 'none_or_other'
+        ? 'present'
+        : rawMillLabel &&
+            rawMillLabel !== 'none_or_other' &&
+            rawMillConf !== null &&
+            rawMillConf >= 0.25
+          ? 'present'
+          : rawMillLabel === 'none_or_other' &&
+              rawMillConf !== null &&
+              rawMillConf >= confidenceThreshold
+            ? 'absent'
+            : 'unknown');
+
+    const dripperPresence: 'present' | 'absent' | 'unknown' =
+      res.dripperPresence ??
+      (acceptedDripperLabel && acceptedDripperLabel !== 'none_or_other'
+        ? 'present'
+        : rawDripperLabel &&
+            rawDripperLabel !== 'none_or_other' &&
+            rawDripperConf !== null &&
+            rawDripperConf >= 0.25
+          ? 'present'
+          : rawDripperLabel === 'none_or_other' &&
+              rawDripperConf !== null &&
+              rawDripperConf >= confidenceThreshold
+            ? 'absent'
+            : 'unknown');
 
     const { millName, dripperName, dripperShape } = formatEquipmentDisplayNames(
       {
@@ -422,6 +460,8 @@ export async function runPatternAEquipmentInference(
     const summaryParts: string[] = [];
     if (millName && rawMillConf !== null) {
       summaryParts.push(`ミル: ${millName} (${Math.round(rawMillConf * 100)}%)`);
+    } else if (millPresence === 'present') {
+      summaryParts.push('ミル: 検出済（機種未特定）');
     } else {
       summaryParts.push('ミル: 未判定');
     }
@@ -429,6 +469,8 @@ export async function runPatternAEquipmentInference(
       summaryParts.push(
         `ドリッパー: ${dripperName} (${Math.round(rawDripperConf * 100)}%)`,
       );
+    } else if (dripperPresence === 'present') {
+      summaryParts.push('ドリッパー: 検出済（機種未特定）');
     } else {
       summaryParts.push('ドリッパー: 未判定');
     }
@@ -443,8 +485,10 @@ export async function runPatternAEquipmentInference(
       centerDripperZone,
       millLabel: acceptedMillLabel,
       millConfidence: acceptedMillLabel ? rawMillConf : null,
+      millPresence,
       dripperLabel: acceptedDripperLabel,
       dripperConfidence: acceptedDripperLabel ? rawDripperConf : null,
+      dripperPresence,
       resolvedMillName: millName,
       resolvedDripperName: dripperName,
       resolvedDripperShape: dripperShape,

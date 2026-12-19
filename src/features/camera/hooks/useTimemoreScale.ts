@@ -6,8 +6,10 @@ import {
   PourIntervalRecord,
   PourPhase,
   PourStateMachineState,
+  PurposeWeighingRecord,
   RinseIntervalRecord,
   stepPourStateMachine,
+  UnclassifiedWeightChangeRecord,
 } from '../../../domain/pourStateMachine';
 import {
   calculateMovingAverageFlowRate,
@@ -42,10 +44,21 @@ export interface FinishedScaleSyncOutput {
   readonly pourIntervals: readonly PourIntervalRecord[];
   readonly rinsePours: readonly RinseIntervalRecord[];
   readonly immersions: readonly ImmersionIntervalRecord[];
+  readonly purposeWeighings: readonly PurposeWeighingRecord[];
+  readonly unclassifiedWeightChanges: readonly UnclassifiedWeightChangeRecord[];
   readonly dataGaps: readonly VideoSyncedDataGap[];
   readonly tareCount: number;
   readonly brewStartOffsetMs: number | null;
   readonly brewEndOffsetMs: number | null;
+}
+
+export interface BeginRecordingSyncOptions {
+  readonly sessionId?: string;
+  readonly initialWeighingContext?: WeighingPurpose;
+  readonly onTelemetryCheckpoint?: (
+    sessionId: string,
+    records: readonly TelemetryRecord[],
+  ) => void;
 }
 
 export interface UseTimemoreScaleResult {
@@ -53,6 +66,7 @@ export interface UseTimemoreScaleResult {
   readonly deviceName: string | null;
   readonly diagnosticMessage: string;
   readonly uiSnapshot: ThrottledScaleUiSnapshot;
+  readonly weighingContext: WeighingPurpose;
   readonly pourMarkers: readonly VideoSyncedPourMarker[];
   readonly lastSyncedLog: VideoSyncedScaleLog | null;
   readonly scanAndConnect: () => Promise<boolean>;
@@ -62,9 +76,10 @@ export interface UseTimemoreScaleResult {
   readonly beginRecordingSync: (
     recordingStartMonotonicMs: number,
     startedAtEpochMs: number,
+    options?: BeginRecordingSyncOptions,
   ) => void;
   readonly markPourStage: (stageNumber: number) => void;
-  readonly setWeighingContext?: (purpose: WeighingPurpose) => void;
+  readonly setWeighingContext: (purpose: WeighingPurpose) => void;
   readonly finishRecordingSync: (
     endMonotonicMs?: number,
   ) => FinishedScaleSyncOutput;
@@ -111,6 +126,8 @@ export function useTimemoreScale(options?: {
   >([]);
   const [lastSyncedLog, setLastSyncedLog] =
     useState<VideoSyncedScaleLog | null>(null);
+  const [weighingContext, setWeighingContextState] =
+    useState<WeighingPurpose>('unknown');
 
   const connectionStateRef =
     useRef<TimemoreScaleConnectionState>('disconnected');
@@ -128,6 +145,12 @@ export function useTimemoreScale(options?: {
   const isRecordingSyncActiveRef = useRef<boolean>(false);
   const recordingStartMonotonicRef = useRef<number | null>(null);
   const recordingStartEpochRef = useRef<number>(0);
+  const activeRecordingSessionIdRef = useRef<string | null>(null);
+  const checkpointCallbackRef = useRef<
+    ((sessionId: string, records: readonly TelemetryRecord[]) => void) | null
+  >(null);
+  const lastCheckpointMonotonicRef = useRef<number>(0);
+  const lastCheckpointCountRef = useRef<number>(0);
   const syncedSamplesRef = useRef<VideoSyncedScaleSample[]>([]);
   const telemetryRecordsRef = useRef<TelemetryRecord[]>([]);
   const bleDataGapsRef = useRef<VideoSyncedDataGap[]>([]);
@@ -135,7 +158,8 @@ export function useTimemoreScale(options?: {
   const pourMarkersRef = useRef<VideoSyncedPourMarker[]>([]);
   const tareCountRef = useRef<number>(0);
   const lastTareRequestMonotonicRef = useRef<number | null>(null);
-  const weighingContextRef = useRef<WeighingPurpose>('brew_water');
+  // 第2回レビュー §1: 初期計量用途は必ず unknown（brew_water 初期化による豆計量誤認を防止）
+  const weighingContextRef = useRef<WeighingPurpose>('unknown');
   const pourMachineRef = useRef<PourStateMachineState>(
     createInitialPourStateMachineState(),
   );
@@ -308,6 +332,15 @@ export function useTimemoreScale(options?: {
           recordingStartMonotonicRef.current !== null
         ) {
           const currentPurpose = weighingContextRef.current;
+          const purposeClassification = {
+            purpose: currentPurpose,
+            source:
+              currentPurpose === 'unknown'
+                ? ('unknown' as const)
+                : ('user_entered' as const),
+            confidence: null,
+            modelVersion: null,
+          };
           const syncedPoint = toVideoSyncedScaleSample({
             recordingStartMonotonicMs: recordingStartMonotonicRef.current,
             sampleMonotonicMs: nowMonotonicMs,
@@ -319,7 +352,10 @@ export function useTimemoreScale(options?: {
             weighingPurpose: currentPurpose,
           });
           if (syncedPoint) {
-            syncedSamplesRef.current.push(syncedPoint);
+            syncedSamplesRef.current.push({
+              ...syncedPoint,
+              purposeClassification,
+            });
             telemetryRecordsRef.current.push({
               kind: 'weight_sample',
               receivedAtMonotonicMs: nowMonotonicMs,
@@ -332,7 +368,25 @@ export function useTimemoreScale(options?: {
               zeroOffsetGrams: null,
               batteryPercent: packet.batteryPercent,
               weighingPurpose: currentPurpose,
+              purposeClassification,
             });
+
+            // 録画中のテレメトリ障害復旧チェックポイント（5秒または40レコード毎）
+            const sid = activeRecordingSessionIdRef.current;
+            const onCheckpoint = checkpointCallbackRef.current;
+            if (
+              sid &&
+              onCheckpoint &&
+              (nowMonotonicMs - lastCheckpointMonotonicRef.current >= 5000 ||
+                telemetryRecordsRef.current.length -
+                  lastCheckpointCountRef.current >=
+                  40)
+            ) {
+              lastCheckpointMonotonicRef.current = nowMonotonicMs;
+              lastCheckpointCountRef.current =
+                telemetryRecordsRef.current.length;
+              onCheckpoint(sid, [...telemetryRecordsRef.current]);
+            }
 
             // 既に tare() 直後に状態マシンへ Tare を反映済みの場合は二重適用を防止
             const recentlyAppliedTareRequest =
@@ -485,14 +539,43 @@ export function useTimemoreScale(options?: {
     }
   }, [connectionState, tare, scanAndConnect]);
 
-  const setWeighingContext = useCallback((purpose: WeighingPurpose): void => {
-    weighingContextRef.current = purpose;
-  }, []);
+  const setWeighingContext = useCallback(
+    (purpose: WeighingPurpose): void => {
+      const prev = weighingContextRef.current;
+      weighingContextRef.current = purpose;
+      setWeighingContextState(purpose);
+      if (isRecordingSyncActiveRef.current && prev !== purpose) {
+        const nowMono = getMonotonicTimeMs();
+        telemetryRecordsRef.current.push({
+          kind: 'weighing_context_changed',
+          receivedAtMonotonicMs: nowMono,
+          videoOffsetMs: getCurrentVideoOffsetMs(nowMono),
+          previousPurpose: prev,
+          nextPurpose: purpose,
+          source: purpose === 'unknown' ? 'unknown' : 'user_entered',
+        });
+      }
+    },
+    [getCurrentVideoOffsetMs],
+  );
 
   const beginRecordingSync = useCallback(
-    (recordingStartMonotonicMs: number, startedAtEpochMs: number): void => {
+    (
+      recordingStartMonotonicMs: number,
+      startedAtEpochMs: number,
+      syncOptions?: BeginRecordingSyncOptions,
+    ): void => {
       recordingStartMonotonicRef.current = recordingStartMonotonicMs;
       recordingStartEpochRef.current = startedAtEpochMs;
+      activeRecordingSessionIdRef.current = syncOptions?.sessionId ?? null;
+      checkpointCallbackRef.current =
+        syncOptions?.onTelemetryCheckpoint ?? null;
+      lastCheckpointMonotonicRef.current = recordingStartMonotonicMs;
+      lastCheckpointCountRef.current = 0;
+      if (syncOptions?.initialWeighingContext !== undefined) {
+        weighingContextRef.current = syncOptions.initialWeighingContext;
+        setWeighingContextState(syncOptions.initialWeighingContext);
+      }
       isRecordingSyncActiveRef.current = true;
       pourMachineRef.current = createInitialPourStateMachineState();
       syncedSamplesRef.current = [];
@@ -519,6 +602,7 @@ export function useTimemoreScale(options?: {
       if (isConnected && hasReceivedRealPacketRef.current) {
         const currentWeight = latestRealtimeRef.current.weightGrams;
         const currentFlow = latestRealtimeRef.current.flowRateGramsPerSec;
+        const currentPurpose = weighingContextRef.current;
         syncedSamplesRef.current.push({
           timestampMs: 0,
           weight: currentWeight,
@@ -527,7 +611,13 @@ export function useTimemoreScale(options?: {
           receivedAtEpochMs: startedAtEpochMs,
           isStable: latestRealtimeRef.current.isStable,
           batteryPercent: latestRealtimeRef.current.batteryPercent,
-          weighingPurpose: weighingContextRef.current,
+          weighingPurpose: currentPurpose,
+          purposeClassification: {
+            purpose: currentPurpose,
+            source: currentPurpose === 'unknown' ? 'unknown' : 'user_entered',
+            confidence: null,
+            modelVersion: null,
+          },
         });
       }
     },
@@ -652,11 +742,18 @@ export function useTimemoreScale(options?: {
       };
       setLastSyncedLog(scaleLog);
 
+      activeRecordingSessionIdRef.current = null;
+      checkpointCallbackRef.current = null;
+
       return {
         scaleLog,
         pourIntervals,
         rinsePours: [...finalizedMachine.rinsePours],
         immersions: [...finalizedMachine.immersions],
+        purposeWeighings: [...finalizedMachine.purposeWeighings],
+        unclassifiedWeightChanges: [
+          ...finalizedMachine.unclassifiedWeightChanges,
+        ],
         dataGaps: mergedGaps,
         tareCount: tareCountRef.current,
         brewStartOffsetMs:
@@ -673,6 +770,7 @@ export function useTimemoreScale(options?: {
     deviceName,
     diagnosticMessage,
     uiSnapshot,
+    weighingContext,
     pourMarkers,
     lastSyncedLog,
     scanAndConnect,

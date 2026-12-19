@@ -61,7 +61,7 @@ export function getProcessEventJapaneseLabel(
   if (eventType === 'bloom_pour') {
     return '蒸らし (1投目)';
   }
-  if (eventType === 'brew_pour' && pourIndex && pourIndex >= 2) {
+  if (eventType === 'brew_pour' && pourIndex && pourIndex >= 1) {
     return `注湯 ${pourIndex}投目`;
   }
   return PROCESS_EVENT_JA_LABELS[eventType] ?? '工程';
@@ -121,7 +121,10 @@ export function buildProcessChapters(
 
   return session.pourEvents.map(ev => ({
     id: `pour_${ev.pourIndex}_${ev.startMs}`,
-    eventType: ev.pourIndex === 1 ? 'bloom_pour' : 'brew_pour',
+    eventType:
+      ev.pourIndex === 1 && session.pourEvents.length >= 2
+        ? 'bloom_pour'
+        : 'brew_pour',
     label: ev.label,
     category: 'extraction' as const,
     startMs: ev.startMs,
@@ -243,10 +246,13 @@ export function generateRecipeSummaryText(session: BrewSession): string {
   }
   if (session.pourEvents.length > 0) {
     const pourSummary = session.pourEvents
-      .map(
-        ev =>
-          `#${ev.pourIndex} ${formatMmSs(ev.startMs)} (+${ev.pouredGrams.toFixed(0)}g)`,
-      )
+      .map(ev => {
+        const gText =
+          typeof ev.pouredGrams === 'number' && Number.isFinite(ev.pouredGrams)
+            ? `+${ev.pouredGrams.toFixed(0)}g`
+            : '+--g';
+        return `#${ev.pourIndex} ${formatMmSs(ev.startMs)} (${gText})`;
+      })
       .join(' / ');
     lines.push(`注湯: ${pourSummary}`);
   }

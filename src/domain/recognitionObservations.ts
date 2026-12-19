@@ -83,6 +83,51 @@ export interface BeanOcrObservation {
   readonly engine: string;
 }
 
+/**
+ * 音量(RMS)のみでの判定を禁止するため、周波数帯域エネルギー・スペクトル重心・平坦度・周期性を持つ音響特徴フレーム
+ */
+export interface AudioSpectralFrame {
+  readonly startMs: number;
+  readonly endMs: number;
+  /** 低域 (80-400Hz) エネルギー比 (0..1) */
+  readonly lowBandRatio: number;
+  /** 中域 (400-2000Hz) エネルギー比 (0..1) */
+  readonly midBandRatio: number;
+  /** 高域 (2000-8000Hz) エネルギー比 (0..1) */
+  readonly highBandRatio: number;
+  /** スペクトル重心 (Hz) */
+  readonly spectralCentroidHz: number;
+  /** スペクトル平坦度 (0=調波的/電動モーター, 1=ホワイトノイズ的/注湯) */
+  readonly spectralFlatness: number;
+  /** 周期的変調スコア (0..1, 手挽きグラインダーの回転リズム等) */
+  readonly rhythmicModulationScore: number;
+  /** ノイズフロア超過フラグ（静寂・無音を除外） */
+  readonly isAboveNoiseFloor: boolean;
+}
+
+/**
+ * 用途不明 (unknown) のまま記録された重量変化の未確定観測データ（本抽出へ勝手に昇格させない）
+ */
+export interface UnclassifiedWeightObservation {
+  readonly observationId: string;
+  readonly startMs: number;
+  readonly endMs: number | null;
+  readonly startWeightGrams: number;
+  readonly endWeightGrams: number | null;
+  readonly deltaWeightGrams: number;
+  readonly peakFlowRateGramsPerSec: number;
+  readonly isStableAtEnd: boolean | null;
+}
+
+export interface RecognitionModelAvailability {
+  readonly equipmentMillBundled: boolean;
+  readonly equipmentDripperBundled: boolean;
+  readonly visualStateModelBundled: boolean;
+  readonly audioClassifierBundled: boolean;
+  readonly audioExtractorAvailable: boolean;
+  readonly videoFrameExtractorAvailable: boolean;
+}
+
 export interface SessionObservationsBundle {
   readonly schemaVersion: typeof OBSERVATIONS_SCHEMA_VERSION;
   readonly sessionId: string;
@@ -90,10 +135,12 @@ export interface SessionObservationsBundle {
   /** マイク権限なし／音声OFF時は 'unavailable' とし、エラー落ちや偽イベント生成を行わない */
   readonly audioStatus: AudioAnalysisAvailability;
   readonly audioUnavailableReason?: string | null;
+  readonly modelAvailability?: RecognitionModelAvailability;
   readonly equipmentObservations: readonly EquipmentObservation[];
   readonly visualStateObservations: readonly VisualStateObservation[];
   readonly audioObservations: readonly AudioEventObservation[];
   readonly ocrObservations: readonly BeanOcrObservation[];
+  readonly unclassifiedWeightObservations?: readonly UnclassifiedWeightObservation[];
 }
 
 export function createEmptyObservationsBundle(
@@ -101,6 +148,7 @@ export function createEmptyObservationsBundle(
   options?: {
     audioStatus?: AudioAnalysisAvailability;
     audioUnavailableReason?: string | null;
+    modelAvailability?: RecognitionModelAvailability;
   },
 ): SessionObservationsBundle {
   return {
@@ -109,9 +157,11 @@ export function createEmptyObservationsBundle(
     generatedAtIso: new Date().toISOString(),
     audioStatus: options?.audioStatus ?? 'unavailable',
     audioUnavailableReason: options?.audioUnavailableReason ?? null,
+    modelAvailability: options?.modelAvailability,
     equipmentObservations: [],
     visualStateObservations: [],
     audioObservations: [],
     ocrObservations: [],
+    unclassifiedWeightObservations: [],
   };
 }

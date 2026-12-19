@@ -73,13 +73,15 @@ export interface PourEventRecord {
 }
 
 export interface PourIntervalRecord {
-  /** 投数 (1 = 1投目/蒸らし, 2 = 2投目, 3 = 3投目... 上限なし) */
+  /** 投数 (1 = 1投目, 2 = 2投目, 3 = 3投目... 上限なし) */
   readonly pourIndex: number;
   readonly startMs: number;
   readonly endMs: number | null;
   readonly startWeightGrams: number;
   readonly endWeightGrams: number | null;
   readonly pouredGrams: number;
+  /** 2投以上または蒸らし待機を伴う1投目の場合のみ true（1投式を無条件で蒸らしとみなさない） */
+  readonly isBloom?: boolean;
 }
 
 export interface RinseIntervalRecord {
@@ -88,6 +90,33 @@ export interface RinseIntervalRecord {
   readonly startWeightGrams: number;
   readonly endWeightGrams: number | null;
   readonly rinsedGrams: number;
+}
+
+/**
+ * 豆・粉・器具・抽出液など抽出注湯以外の明示計量エピソード（抽出湯量から完全分離）
+ */
+export interface PurposeWeighingRecord {
+  readonly purpose: 'beans' | 'grounds' | 'equipment' | 'beverage';
+  readonly startMs: number;
+  readonly endMs: number | null;
+  readonly startWeightGrams: number;
+  readonly endWeightGrams: number | null;
+  readonly deltaWeightGrams: number;
+  readonly isStableAtEnd: boolean | null;
+}
+
+/**
+ * 計量用途が unknown のまま検出された重量変化エピソード。
+ * 本抽出（pours）としては確定せず、未確定の観測データとして非破壊に保持する。
+ */
+export interface UnclassifiedWeightChangeRecord {
+  readonly startMs: number;
+  readonly endMs: number | null;
+  readonly startWeightGrams: number;
+  readonly endWeightGrams: number | null;
+  readonly deltaWeightGrams: number;
+  readonly peakFlowRateGramsPerSec: number;
+  readonly isStableAtEnd: boolean | null;
 }
 
 export interface ImmersionIntervalRecord {
@@ -138,6 +167,8 @@ export interface PourStateMachineState {
   readonly pours: readonly PourIntervalRecord[];
   readonly rinsePours: readonly RinseIntervalRecord[];
   readonly immersions: readonly ImmersionIntervalRecord[];
+  readonly purposeWeighings: readonly PurposeWeighingRecord[];
+  readonly unclassifiedWeightChanges: readonly UnclassifiedWeightChangeRecord[];
   readonly dataGaps: readonly VideoSyncedDataGap[];
   readonly ignoredOutOfOrderCount: number;
   readonly gapDetectedCount: number;
@@ -160,6 +191,8 @@ export function createInitialPourStateMachineState(): PourStateMachineState {
     pours: [],
     rinsePours: [],
     immersions: [],
+    purposeWeighings: [],
+    unclassifiedWeightChanges: [],
     dataGaps: [],
     ignoredOutOfOrderCount: 0,
     gapDetectedCount: 0,
@@ -288,6 +321,187 @@ function closeOpenImmersion(
   return updated;
 }
 
+function closeOpenPurposeWeighing(
+  records: readonly PurposeWeighingRecord[],
+  endMs: number,
+  endWeightGrams: number,
+  isStableAtEnd: boolean | null,
+): readonly PurposeWeighingRecord[] {
+  if (records.length === 0) {
+    return records;
+  }
+  const lastIdx = records.length - 1;
+  const last = records[lastIdx];
+  if (!last || last.endMs !== null) {
+    return records;
+  }
+  const updated = [...records];
+  updated[lastIdx] = {
+    ...last,
+    endMs,
+    endWeightGrams: round1(endWeightGrams),
+    deltaWeightGrams: Math.max(0, round1(endWeightGrams - last.startWeightGrams)),
+    isStableAtEnd,
+  };
+  return updated;
+}
+
+function stepPurposeWeighing(
+  records: readonly PurposeWeighingRecord[],
+  purpose: PurposeWeighingRecord['purpose'],
+  ts: number,
+  weight: number,
+  lastWeight: number,
+  flow: number,
+  isStable: boolean | null,
+): readonly PurposeWeighingRecord[] {
+  const lastIdx = records.length - 1;
+  const last = lastIdx >= 0 ? records[lastIdx] : undefined;
+
+  if (last && last.endMs === null && last.purpose !== purpose) {
+    const closed = closeOpenPurposeWeighing(records, ts, lastWeight, isStable);
+    return stepPurposeWeighing(
+      closed,
+      purpose,
+      ts,
+      weight,
+      lastWeight,
+      flow,
+      isStable,
+    );
+  }
+
+  const weightIncreased = weight - lastWeight >= 0.3 || flow >= 0.3;
+  if (last && last.endMs === null && last.purpose === purpose) {
+    const delta = Math.max(0, round1(weight - last.startWeightGrams));
+    const updated = [...records];
+    // 重量が安定または減少した場合に区間を閉じる
+    if (lastWeight - weight >= 1.0) {
+      updated[lastIdx] = {
+        ...last,
+        endMs: ts,
+        endWeightGrams: round1(lastWeight),
+        deltaWeightGrams: Math.max(
+          0,
+          round1(lastWeight - last.startWeightGrams),
+        ),
+        isStableAtEnd: true,
+      };
+      return updated;
+    }
+    updated[lastIdx] = {
+      ...last,
+      endWeightGrams: round1(weight),
+      deltaWeightGrams: delta,
+      isStableAtEnd: isStable,
+    };
+    return updated;
+  }
+
+  if (weightIncreased || (weight >= 0.5 && isStable === true && !last)) {
+    const startW = weight - lastWeight >= 0.3 ? lastWeight : 0;
+    return [
+      ...records,
+      {
+        purpose,
+        startMs: ts,
+        endMs: null,
+        startWeightGrams: round1(startW),
+        endWeightGrams: round1(weight),
+        deltaWeightGrams: Math.max(0, round1(weight - startW)),
+        isStableAtEnd: isStable,
+      },
+    ];
+  }
+
+  return records;
+}
+
+function closeOpenUnclassifiedWeightChange(
+  records: readonly UnclassifiedWeightChangeRecord[],
+  endMs: number,
+  endWeightGrams: number,
+  isStableAtEnd: boolean | null,
+): readonly UnclassifiedWeightChangeRecord[] {
+  if (records.length === 0) {
+    return records;
+  }
+  const lastIdx = records.length - 1;
+  const last = records[lastIdx];
+  if (!last || last.endMs !== null) {
+    return records;
+  }
+  const updated = [...records];
+  updated[lastIdx] = {
+    ...last,
+    endMs,
+    endWeightGrams: round1(endWeightGrams),
+    deltaWeightGrams: Math.max(0, round1(endWeightGrams - last.startWeightGrams)),
+    isStableAtEnd,
+  };
+  return updated;
+}
+
+function stepUnclassifiedWeightChange(
+  records: readonly UnclassifiedWeightChangeRecord[],
+  ts: number,
+  weight: number,
+  lastWeight: number,
+  flow: number,
+  isStable: boolean | null,
+  config: PourStateMachineConfig,
+): readonly UnclassifiedWeightChangeRecord[] {
+  const lastIdx = records.length - 1;
+  const last = lastIdx >= 0 ? records[lastIdx] : undefined;
+  const weightDelta = weight - lastWeight;
+
+  if (last && last.endMs === null) {
+    if (lastWeight - weight >= 1.0) {
+      return closeOpenUnclassifiedWeightChange(records, ts, lastWeight, isStable);
+    }
+    const updated = [...records];
+    const nextDelta = Math.max(0, round1(weight - last.startWeightGrams));
+    const nextPeakFlow = Math.max(last.peakFlowRateGramsPerSec, Math.max(0, flow));
+    if (flow <= config.pourStopFlowRate && isStable === true && weightDelta <= 0.1) {
+      updated[lastIdx] = {
+        ...last,
+        endMs: ts,
+        endWeightGrams: round1(weight),
+        deltaWeightGrams: nextDelta,
+        peakFlowRateGramsPerSec: round1(nextPeakFlow),
+        isStableAtEnd: true,
+      };
+      return updated;
+    }
+    updated[lastIdx] = {
+      ...last,
+      endWeightGrams: round1(weight),
+      deltaWeightGrams: nextDelta,
+      peakFlowRateGramsPerSec: round1(nextPeakFlow),
+      isStableAtEnd: isStable,
+    };
+    return updated;
+  }
+
+  if (flow >= config.pourStartFlowRate || weightDelta >= 0.5) {
+    const startW = weightDelta >= 0.5 ? lastWeight : weight;
+    return [
+      ...records,
+      {
+        startMs: ts,
+        endMs: null,
+        startWeightGrams: round1(startW),
+        endWeightGrams: round1(weight),
+        deltaWeightGrams: Math.max(0, round1(weight - startW)),
+        peakFlowRateGramsPerSec: round1(Math.max(0, flow)),
+        isStableAtEnd: isStable,
+      },
+    ];
+  }
+
+  return records;
+}
+
 /**
  * 確定した抽出用注湯区間のみから総抽出湯量 (g) を算出する。
  * リンス水・Tare前重量・器具重量は一切含めない。
@@ -369,6 +583,19 @@ export function stepPourStateMachine(
       nextPhase = state.currentPourIndex > 0 ? 'paused' : 'idle';
     }
 
+    const nextPurposeWeighings = closeOpenPurposeWeighing(
+      state.purposeWeighings,
+      ts,
+      preTareWeight,
+      sample.isStable ?? null,
+    );
+    const nextUnclassified = closeOpenUnclassifiedWeightChange(
+      state.unclassifiedWeightChanges,
+      ts,
+      preTareWeight,
+      sample.isStable ?? null,
+    );
+
     nextEvents.push({
       type: 'tare',
       elapsedMs: ts,
@@ -388,6 +615,8 @@ export function stepPourStateMachine(
       pendingPauseStartWeight: null,
       pours: nextPours,
       rinsePours: nextRinsePours,
+      purposeWeighings: nextPurposeWeighings,
+      unclassifiedWeightChanges: nextUnclassified,
       events: nextEvents,
     };
   }
@@ -552,6 +781,23 @@ export function stepPourStateMachine(
 
   // 抽出終了確定後のサンプル（落ち切り後の映像）は重量のみ追跡し、新規注湯として扱わない
   if (state.brewEndOffsetMs !== null) {
+    if (sample.weighingPurpose === 'beverage') {
+      const nextPurposeWeighings = stepPurposeWeighing(
+        state.purposeWeighings,
+        'beverage',
+        ts,
+        weight,
+        state.lastWeightGrams,
+        flow,
+        sample.isStable ?? null,
+      );
+      return {
+        ...state,
+        lastTimestampMs: ts,
+        lastWeightGrams: weight,
+        purposeWeighings: nextPurposeWeighings,
+      };
+    }
     return {
       ...state,
       lastTimestampMs: ts,
@@ -559,25 +805,134 @@ export function stepPourStateMachine(
     };
   }
 
-  // 豆・粉・器具・抽出液の計量用途では抽出注湯として誤判定しない
+  // 計量用途の解決（明示されない場合や unknown は本抽出注湯として確定してはならない — 第2回レビュー §1）
+  const resolvedPurpose: WeighingPurpose =
+    sample.isRinseContext === true
+      ? 'rinse_water'
+      : (sample.weighingPurpose ?? 'unknown');
+
+  // 豆・粉・器具・抽出液の計量用途では抽出注湯として誤判定せず、用途別計量エピソードとして記録
   if (
-    sample.weighingPurpose === 'beans' ||
-    sample.weighingPurpose === 'grounds' ||
-    sample.weighingPurpose === 'equipment' ||
-    sample.weighingPurpose === 'beverage'
+    resolvedPurpose === 'beans' ||
+    resolvedPurpose === 'grounds' ||
+    resolvedPurpose === 'equipment' ||
+    resolvedPurpose === 'beverage'
   ) {
+    const closedUnclassified = closeOpenUnclassifiedWeightChange(
+      state.unclassifiedWeightChanges,
+      state.lastTimestampMs ?? ts,
+      state.lastWeightGrams,
+      sample.isStable ?? null,
+    );
+    const nextPurposeWeighings = stepPurposeWeighing(
+      state.purposeWeighings,
+      resolvedPurpose,
+      ts,
+      weight,
+      state.lastWeightGrams,
+      flow,
+      sample.isStable ?? null,
+    );
     return {
       ...state,
       lastTimestampMs: ts,
       lastWeightGrams: weight,
       pendingPourStartMs: null,
       pendingPourStartWeight: null,
+      purposeWeighings: nextPurposeWeighings,
+      unclassifiedWeightChanges: closedUnclassified,
+    };
+  }
+
+  // 用途不明 (unknown) の重量増加は本抽出として確定せず、未確定の重量変化観測データとして保持
+  if (resolvedPurpose === 'unknown') {
+    const closedPurpose = closeOpenPurposeWeighing(
+      state.purposeWeighings,
+      state.lastTimestampMs ?? ts,
+      state.lastWeightGrams,
+      sample.isStable ?? null,
+    );
+    let nextPours = state.pours;
+    let nextRinsePours = state.rinsePours;
+    let nextPhase = state.phase;
+    const nextEvents = [...state.events];
+    if (state.phase === 'bloom' || state.phase === 'pouring') {
+      nextPours = closeOpenPour(
+        nextPours,
+        state.lastTimestampMs ?? ts,
+        state.lastWeightGrams,
+      );
+      nextEvents.push({
+        type: 'pour-end',
+        elapsedMs: state.lastTimestampMs ?? ts,
+        pourIndex: state.currentPourIndex,
+        weightGrams: state.lastWeightGrams,
+      });
+      nextPhase = 'paused';
+    } else if (state.phase === 'rinse') {
+      nextRinsePours = closeOpenRinse(
+        nextRinsePours,
+        state.lastTimestampMs ?? ts,
+        state.lastWeightGrams,
+      );
+      nextEvents.push({
+        type: 'rinse-end',
+        elapsedMs: state.lastTimestampMs ?? ts,
+        pourIndex: null,
+        weightGrams: state.lastWeightGrams,
+      });
+      nextPhase = state.currentPourIndex > 0 ? 'paused' : 'idle';
+    }
+    const nextUnclassified = stepUnclassifiedWeightChange(
+      state.unclassifiedWeightChanges,
+      ts,
+      weight,
+      state.lastWeightGrams,
+      flow,
+      sample.isStable ?? null,
+      config,
+    );
+    return {
+      ...state,
+      phase: nextPhase,
+      lastTimestampMs: ts,
+      lastWeightGrams: weight,
+      pendingPourStartMs: null,
+      pendingPourStartWeight: null,
+      pendingPauseStartMs: null,
+      pendingPauseStartWeight: null,
+      pours: nextPours,
+      rinsePours: nextRinsePours,
+      purposeWeighings: closedPurpose,
+      unclassifiedWeightChanges: nextUnclassified,
+      events: nextEvents,
+    };
+  }
+
+  // リンス水または本抽出へ移行した時点で、開いていた別用途・未分類重量変化を閉じる
+  if (
+    state.purposeWeighings.some(r => r.endMs === null) ||
+    state.unclassifiedWeightChanges.some(r => r.endMs === null)
+  ) {
+    state = {
+      ...state,
+      purposeWeighings: closeOpenPurposeWeighing(
+        state.purposeWeighings,
+        state.lastTimestampMs ?? ts,
+        state.lastWeightGrams,
+        sample.isStable ?? null,
+      ),
+      unclassifiedWeightChanges: closeOpenUnclassifiedWeightChange(
+        state.unclassifiedWeightChanges,
+        state.lastTimestampMs ?? ts,
+        state.lastWeightGrams,
+        sample.isStable ?? null,
+      ),
     };
   }
 
   // リンス水コンテキスト処理（総抽出湯量・投数カウントから完全に分離）
-  const isRinse =
-    sample.isRinseContext === true || sample.weighingPurpose === 'rinse_water';
+  const isRinse = resolvedPurpose === 'rinse_water';
 
   if (isRinse) {
     // リンス水の廃棄検知（急な重量減少）
@@ -755,25 +1110,36 @@ export function stepPourStateMachine(
       if (ts - startCandidateMs >= config.minPourConfirmMs) {
         const nextPourIndex = state.currentPourIndex + 1;
         const isFirstPour = nextPourIndex === 1;
-        const nextPhase: PourPhase = isFirstPour ? 'bloom' : 'pouring';
+        // 1投式を無条件で蒸らし扱いしない：1投目開始時点は 'pouring' / isBloom: false とし、
+        // 2投目以降の注湯が開始された時点で1投目を蒸らし (bloom) と確定する（第2回レビュー §1）
+        const nextPhase: PourPhase = 'pouring';
         const nextEvents: PourEventRecord[] = [...state.events];
+        let basePours: PourIntervalRecord[] = [...state.pours];
 
         if (isFirstPour) {
-          nextEvents.push(
-            {
-              type: 'brew-start',
-              elapsedMs: startCandidateMs,
-              pourIndex: 1,
-              weightGrams: startCandidateWeight,
-            },
-            {
-              type: 'bloom-start',
-              elapsedMs: startCandidateMs,
-              pourIndex: 1,
-              weightGrams: startCandidateWeight,
-            },
-          );
+          nextEvents.push({
+            type: 'brew-start',
+            elapsedMs: startCandidateMs,
+            pourIndex: 1,
+            weightGrams: startCandidateWeight,
+          });
         } else {
+          if (
+            nextPourIndex === 2 &&
+            basePours.length >= 1 &&
+            basePours[0] &&
+            !basePours[0].isBloom
+          ) {
+            basePours = basePours.map((p, i) =>
+              i === 0 ? { ...p, isBloom: true } : p,
+            );
+            nextEvents.push({
+              type: 'bloom-start',
+              elapsedMs: basePours[0].startMs,
+              pourIndex: 1,
+              weightGrams: basePours[0].startWeightGrams,
+            });
+          }
           nextEvents.push({
             type: 'pause-end',
             elapsedMs: startCandidateMs,
@@ -790,7 +1156,7 @@ export function stepPourStateMachine(
         });
 
         const nextPours: PourIntervalRecord[] = [
-          ...state.pours,
+          ...basePours,
           {
             pourIndex: nextPourIndex,
             startMs: startCandidateMs,
@@ -798,6 +1164,7 @@ export function stepPourStateMachine(
             startWeightGrams: startCandidateWeight,
             endWeightGrams: null,
             pouredGrams: Math.max(0, round1(weight - startCandidateWeight)),
+            isBloom: false,
           },
         ];
 
@@ -943,6 +1310,18 @@ export function finalizePourStateMachine(
   }
 
   nextImmersions = closeOpenImmersion(nextImmersions, safeEndMs, finalWeight);
+  const nextPurposeWeighings = closeOpenPurposeWeighing(
+    prev.purposeWeighings,
+    safeEndMs,
+    finalWeight,
+    null,
+  );
+  const nextUnclassified = closeOpenUnclassifiedWeightChange(
+    prev.unclassifiedWeightChanges,
+    safeEndMs,
+    finalWeight,
+    null,
+  );
 
   let resolvedBrewEndMs = prev.brewEndOffsetMs;
   if (prev.currentPourIndex > 0 && resolvedBrewEndMs === null) {
@@ -969,6 +1348,8 @@ export function finalizePourStateMachine(
     pours: nextPours,
     rinsePours: nextRinsePours,
     immersions: nextImmersions,
+    purposeWeighings: nextPurposeWeighings,
+    unclassifiedWeightChanges: nextUnclassified,
     events: nextEvents,
   };
 }

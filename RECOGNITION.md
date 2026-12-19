@@ -66,8 +66,8 @@ flowchart TD
 - **状態分離:** 「器具が存在するか」と「どの機種か」を別フィールドで記録する。未登録器具や低信頼度時は無理に既存機種へ分類せず `unknown` / `none_or_other` とする。
 
 ### 2.2 系統 2：器具・内容物の状態認識（Equipment & Contents State Recognition）
-- **担当:** 機種識別とは独立した認識処理（別モデル・ROI 画像特徴・時間的状態変化の組合せ）。
-- **識別対象状態（`DripperVisualState`）:**
+- **担当:** 機種識別とは独立した認識処理（別モデル・ROI 画像特徴・時間的状態変化の組合せ）。既存の `mill_classifier.tflite` / `dripper_classifier.tflite` とは分離して管理する。
+- **識別対象状態（`DripperVisualState` / 9 状態）:**
   - `no_dripper`（ドリッパーなし）
   - `dripper_only`（ドリッパーのみ）
   - `dry_paper`（乾いたペーパー）
@@ -77,11 +77,14 @@ flowchart TD
   - `wet_grounds`（濡れたコーヒー粉）
   - `pouring`（注湯中）
   - `unknown`（状態不明）
-- **現行状況:** **未実装**（`constants.ts:204` の説明文言のみ存在）。Phase D でデータ設計・学習・実装を段階導入する。
+- **現行状況（データ不足の明示）:** データ契約（`DRIPPER_VISUAL_STATES` / `observations.json`）および撮影後解析パイプライン接続（`postCaptureAnalysisService.ts` / `mediaAnalysisService.ts`）まで実装済み。**学習用実画像データセットは現在 0 件（未収集）のため、専用 `.tflite` モデルは未学習・未配置**。未配置時はダミー観測結果を一切生成せず `visualStateModelAvailable: false` として正直に記録する。
+- **必要な学習データ:** 実機サイドビュー録画から抽出した ROI フレーム（各クラス最低 200〜400 枚、透明樹脂・陶器・ガラス等の材質差、暗所・湯気・ケトル/手の遮蔽込み）。同一撮影セッションの連続フレームが Train / Val / Test に跨らないよう `sessionId` 単位でグループ分割する。
+- **モデル候補:** MobileNetV3-Small または EfficientNet-Lite0（入力 `[1, 224, 224, 3]` RGB、Float16 / INT8 量子化 TFLite）＋ 撮影後タイムライン上の時系列スムージング（メジアンフィルタ／状態遷移制約）。
+- **評価方法:** `sessionId` グループ化 Train / Val / Held-out Test 3 分割で Test Loss・Accuracy・Macro-F1・Per-class Precision/Recall/F1・混同行列を計測し、特に `dry_paper` vs `wet_paper` および `dry_grounds` vs `wet_grounds` の混同率を監視する（成果物はすべて `ml/runs/` へ保存）。
 
 ### 2.3 系統 3：音響イベント認識（Audio Event Recognition）
 - **担当:** 元動画の音声トラックを利用した撮影後解析（および将来の軽量検出）。
-- **識別対象クラス（`AudioEventClass`）:**
+- **識別対象クラス（`AudioEventClass` / 8 クラス）:**
   - `electric_grinder`（電動グラインダー）
   - `hand_grinder`（手挽きグラインダー）
   - `kettle_boiling`（ケトルの沸騰音）
@@ -91,12 +94,15 @@ flowchart TD
   - `ambient_noise`（環境音）
   - `unknown`（不明）
 - **技術原則:**
-  - **音量（dB/RMS）のみでグラインドを判定しない。** メルスペクトログラム／周波数特性／オンデバイス音響分類モデルを用いる。
+  - **音量（dB/RMS）のみでグラインドを判定しない。** メルスペクトログラム／周波数帯域比・スペクトル重心・平坦度・周期変調／オンデバイス音響分類モデルを用いる。
   - グラインドの開始・終了時刻（`startMs`, `endMs`）を観測結果として保存する。
   - 異なる機種・生活騒音・会話・BGM による誤認識を評価セットに含める。
   - マイク権限がない／音声録音 OFF の場合は、音響解析を `status: 'unavailable'`（未取得）として記録し、エラー落ちや偽データ生成を行わない。
   - 固定配列による疑似オーディオモニター表示は厳禁とする。
-- **現行状況:** **未実装**。
+- **現行状況（データ不足の明示）:** データ契約（`AUDIO_EVENT_CLASSES` / `AudioSpectralFrame`）、周波数特徴ベース分類器（`classifyAudioEventsFromSpectralFrames`）、および撮影後解析パイプライン接続（`postCaptureAnalysisService.ts`）まで実装・統合テスト済み。**学習用実音声データセットは現在 0 件（未収集）のため、専用音響 TFLite モデルおよびネイティブ音声抽出ブリッジは未学習・未リンク**。音声未抽出時はダミー音響イベントを一切生成しない。
+- **必要な学習データ:** 実機録画音声（16kHz mono PCM、0.96s〜1.0s 窓）から `sessionId` 単位で収集した 8 クラスデータ（複数機種の電動・手挽きグラインダー、ケトル沸騰、注湯、廃棄、操作音に加え、ハードネガティブとして会話・BGM・水道水・生活騒音を含める）。
+- **モデル候補:** YAMNet 転移学習ヘッド（16kHz Log-Mel 64-bin 入力）または軽量 DS-CNN / MobileNetV2（Float16 / INT8 量子化 TFLite）。
+- **評価方法:** `sessionId` グループ化 3 分割で Macro-F1・Per-class Precision/Recall/F1・混同行列・環境音/会話/BGM に対する偽陽性率（FPR）・グラインド開始/終了のイベント IoU（±1.0s 境界許容）を評価し、`ml/runs/` へ全成果物を保存する。
 
 ### 2.4 系統 4：マルチモーダル工程認識（Multimodal Timeline Fusion）
 - **担当:** 画像観測（系統 1・2）・音響観測（系統 3）・BLE テレメトリ（重量・流速・安定フラグ・Tare・欠損）・時系列コンテキストを統合し、[DATA_SCHEMA.md](./DATA_SCHEMA.md) §3 の 24 種工程イベント候補を生成する純粋ドメイン層。

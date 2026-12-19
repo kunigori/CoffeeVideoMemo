@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { BrewSession } from '../domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../domain/communityBrewSamples';
+import {
+  resumeIncompletePostCaptureAnalyses,
+  runPostCaptureAnalysisPipeline,
+} from '../features/analysis/services/postCaptureAnalysisService';
 import { useTimemoreScale } from '../features/camera/hooks/useTimemoreScale';
 import {
   CameraDiagnosticsSummary,
@@ -103,6 +107,18 @@ export function AppShell({
         .then(report => {
           if (isMounted) {
             setOwnSessions(report.sessions);
+            // 再起動後に中断・待機中の撮影後解析ジョブを安全に再開する（第2回レビュー §2）
+            resumeIncompletePostCaptureAnalyses(report.sessions, {
+              onSessionUpdated: updated => {
+                if (isMounted) {
+                  setOwnSessions(prev =>
+                    prev.map(s =>
+                      s.sessionId === updated.sessionId ? updated : s,
+                    ),
+                  );
+                }
+              },
+            }).catch(() => {});
           }
         })
         .catch(err => {
@@ -191,11 +207,24 @@ export function AppShell({
   }, []);
 
   const handleUpdateSession = useCallback(async (updated: BrewSession) => {
-    await updateBrewSession(updated);
+    const saved = await updateBrewSession(updated);
     setOwnSessions(prev =>
-      prev.map(s => (s.sessionId === updated.sessionId ? updated : s)),
+      prev.map(s => (s.sessionId === saved.sessionId ? saved : s)),
     );
   }, []);
+
+  const handleReanalyzeSession = useCallback(
+    async (session: BrewSession): Promise<void> => {
+      await runPostCaptureAnalysisPipeline(session, {
+        onSessionUpdated: updated => {
+          setOwnSessions(prev =>
+            prev.map(s => (s.sessionId === updated.sessionId ? updated : s)),
+          );
+        },
+      });
+    },
+    [],
+  );
 
   const handleDeleteSession = useCallback(async (sessionId: string) => {
     await deleteBrewSession(sessionId);
@@ -232,6 +261,7 @@ export function AppShell({
         onSubModeChange={setLibrarySubMode}
         onUpdateSession={handleUpdateSession}
         onDeleteSession={handleDeleteSession}
+        onReanalyzeSession={handleReanalyzeSession}
       />
     );
   }

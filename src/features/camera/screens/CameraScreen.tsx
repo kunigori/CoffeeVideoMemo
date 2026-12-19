@@ -12,6 +12,7 @@ import { Camera } from 'react-native-vision-camera';
 import {
   BrewSession,
   createBrewSessionFromCapture,
+  generateBrewSessionId,
 } from '../../../domain/brewSession';
 import {
   checkAvailableStorage,
@@ -23,13 +24,18 @@ import {
   PersistedAppSettings,
 } from '../../../repositories/appSettingsRepository';
 import {
+  patchBrewSession,
   saveBrewSession,
+  saveSessionTelemetryCheckpoint,
   saveSessionTelemetryJsonl,
   toRelativeSessionPath,
-  updateBrewSession,
 } from '../../../repositories/brewSessionRepository';
 import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
-import { BottomBrewHud } from '../components/BottomBrewHud';
+import { runPostCaptureAnalysisPipeline } from '../../analysis/services/postCaptureAnalysisService';
+import {
+  BottomBrewHud,
+  SavePipelineUiState,
+} from '../components/BottomBrewHud';
 import { FirstLaunchOnboardingModal } from '../components/FirstLaunchOnboardingModal';
 import { MainNavRail, MainNavTab } from '../components/MainNavRail';
 import { OptionFlyoutOverlay } from '../components/OptionFlyoutOverlay';
@@ -144,13 +150,26 @@ export function CameraScreen({
   const [localExposureEv, setLocalExposureEv] = useState<number>(
     appSettings.preferredExposureEv,
   );
+  const [localZoom, setLocalZoom] = useState<number>(
+    appSettings.preferredZoom ?? 1.0,
+  );
+  const [localAutoPrepScan, setLocalAutoPrepScan] = useState<boolean>(
+    appSettings.autoPrepScanEnabled ?? true,
+  );
   const [localOnboardingDone, setLocalOnboardingDone] = useState<boolean>(
     appSettings.onboardingCompleted,
   );
-  const [zoom, setZoom] = useState<number>(1);
+  const [showWeighingPicker, setShowWeighingPicker] = useState<boolean>(false);
+  const [savePipelineState, setSavePipelineState] =
+    useState<SavePipelineUiState>('idle');
+  const [savePipelineMessage, setSavePipelineMessage] = useState<string | null>(
+    null,
+  );
   const [focusPoint, setFocusPoint] = useState<FocusIndicatorPoint | null>(
     null,
   );
+  const autoScanRunningRef = useRef<boolean>(false);
+  const autoScanAttemptsRef = useRef<number>(0);
 
   useEffect(() => {
     setLocalCaptureMode(appSettings.captureMode);
@@ -158,6 +177,8 @@ export function CameraScreen({
     setLocalAudioEnabled(appSettings.audioRecordingEnabled);
     setLocalAeLockBeforeRec(appSettings.aeLockBeforeRecording);
     setLocalExposureEv(appSettings.preferredExposureEv);
+    setLocalZoom(appSettings.preferredZoom ?? 1.0);
+    setLocalAutoPrepScan(appSettings.autoPrepScanEnabled ?? true);
     setLocalOnboardingDone(appSettings.onboardingCompleted);
   }, [
     appSettings.captureMode,
@@ -165,6 +186,8 @@ export function CameraScreen({
     appSettings.audioRecordingEnabled,
     appSettings.aeLockBeforeRecording,
     appSettings.preferredExposureEv,
+    appSettings.preferredZoom,
+    appSettings.autoPrepScanEnabled,
     appSettings.onboardingCompleted,
   ]);
 
@@ -183,6 +206,12 @@ export function CameraScreen({
   const exposureEv = onUpdateSettings
     ? appSettings.preferredExposureEv
     : localExposureEv;
+  const zoom = onUpdateSettings
+    ? (appSettings.preferredZoom ?? 1.0)
+    : localZoom;
+  const autoPrepScanEnabled = onUpdateSettings
+    ? (appSettings.autoPrepScanEnabled ?? true)
+    : localAutoPrepScan;
   const onboardingCompleted = onUpdateSettings
     ? appSettings.onboardingCompleted
     : localOnboardingDone;
@@ -207,6 +236,12 @@ export function CameraScreen({
       }
       if (patch.preferredExposureEv !== undefined) {
         setLocalExposureEv(patch.preferredExposureEv);
+      }
+      if (patch.preferredZoom !== undefined) {
+        setLocalZoom(patch.preferredZoom);
+      }
+      if (patch.autoPrepScanEnabled !== undefined) {
+        setLocalAutoPrepScan(patch.autoPrepScanEnabled);
       }
       if (patch.onboardingCompleted !== undefined) {
         setLocalOnboardingDone(patch.onboardingCompleted);
@@ -341,6 +376,8 @@ export function CameraScreen({
     deviceName: scaleDeviceName,
     diagnosticMessage: scaleDiagnosticMessage,
     uiSnapshot: scaleSnapshot,
+    weighingContext,
+    setWeighingContext,
     tare: tareScale,
     handleExtractionCardPress,
     beginRecordingSync,
@@ -479,72 +516,151 @@ export function CameraScreen({
     [activeFlyout, device?.supportsFocus],
   );
 
-  // 待機時（録画前）に豆袋OCR + 器具TFLite推論を実行（録画中のフレーム落ち競合を避ける）
-  const handleTriggerBeanScan = useCallback(async () => {
-    if (
-      recordingStatusRef.current === 'recording' ||
-      recordingStatusRef.current === 'starting'
-    ) {
-      return;
-    }
-    const cam = cameraRef.current as unknown as {
-      takePhoto?: (options?: Record<string, unknown>) => Promise<{
-        path: string;
-        width?: number;
-        height?: number;
-      }>;
-    } | null;
-
-    if (!cam || typeof cam.takePhoto !== 'function') {
-      return;
-    }
-
-    setBeanOcrResult({
-      state: 'scanning',
-      engine: null,
-      photoPath: null,
-      rawLines: [],
-      matchOutput: null,
-      frameCount: 0,
-      needsManualConfirmation: false,
-      errorMessage: null,
-    });
-
-    const result = await captureMultiFrameAndRecognizeBeanInfo(cam, {
-      frameCount: 3,
-      intervalMs: 240,
-    });
-    setBeanOcrResult(result);
-
-    try {
-      if (result.photoPath) {
-        const equipResult = await runPatternAEquipmentInference(
-          result.photoPath,
-        );
-        setEquipmentSnapshot(equipResult);
+  // 待機時（録画前）に豆袋OCR + 器具TFLite推論を実行（手動スキャン・自動スキャン共通）
+  const runPrepRecognitionOnce = useCallback(
+    async (options?: { readonly frameCount?: number; readonly silent?: boolean }) => {
+      if (
+        autoScanRunningRef.current ||
+        recordingStatusRef.current === 'recording' ||
+        recordingStatusRef.current === 'starting' ||
+        recordingStatusRef.current === 'stopping'
+      ) {
+        return;
       }
-    } catch (err) {
-      logDiagnostic({
-        category: 'ocr',
-        level: 'warn',
-        code: 'equipment/scan-failed',
-        message:
-          err instanceof Error ? err.message : '器具スキャンに失敗しました。',
-      });
-    } finally {
-      const tempPaths = [
-        ...(result.capturedPhotoPaths ?? []),
-        result.photoPath,
-      ];
-      deleteTempFilesSafe(tempPaths).catch(() => {});
+      const cam = cameraRef.current as unknown as {
+        takePhoto?: (opts?: Record<string, unknown>) => Promise<{
+          path: string;
+          width?: number;
+          height?: number;
+        }>;
+      } | null;
+
+      if (!cam || typeof cam.takePhoto !== 'function') {
+        return;
+      }
+
+      autoScanRunningRef.current = true;
+      if (!options?.silent) {
+        setBeanOcrResult({
+          state: 'scanning',
+          engine: null,
+          photoPath: null,
+          rawLines: [],
+          matchOutput: null,
+          frameCount: 0,
+          needsManualConfirmation: false,
+          errorMessage: null,
+        });
+      }
+
+      try {
+        const result = await captureMultiFrameAndRecognizeBeanInfo(cam, {
+          frameCount: options?.frameCount ?? 3,
+          intervalMs: options?.frameCount === 1 ? 0 : 240,
+        });
+        const statusAfterOcr = recordingStatusRef.current as RecordingStatus;
+        if (
+          statusAfterOcr === 'recording' ||
+          statusAfterOcr === 'starting'
+        ) {
+          return;
+        }
+        // 自動スキャンで失敗のみだった場合は既存認識を壊さない
+        if (!options?.silent || result.state !== 'error') {
+          setBeanOcrResult(result);
+        }
+
+        if (result.photoPath) {
+          try {
+            const equipResult = await runPatternAEquipmentInference(
+              result.photoPath,
+            );
+            setEquipmentSnapshot(equipResult);
+          } catch (err) {
+            logDiagnostic({
+              category: 'ocr',
+              level: 'warn',
+              code: 'equipment/scan-failed',
+              message:
+                err instanceof Error
+                  ? err.message
+                  : '器具スキャンに失敗しました。',
+            });
+          }
+        }
+
+        const tempPaths = [
+          ...(result.capturedPhotoPaths ?? []),
+          result.photoPath,
+        ];
+        deleteTempFilesSafe(tempPaths).catch(() => {});
+      } finally {
+        autoScanRunningRef.current = false;
+      }
+    },
+    [],
+  );
+
+  const handleTriggerBeanScan = useCallback(async () => {
+    await runPrepRecognitionOnce({ frameCount: 3, silent: false });
+  }, [runPrepRecognitionOnce]);
+
+  // 撮影準備中の低負荷自動認識（単一フレーム・4.5秒間隔・最大3回、録画開始/フライアウト表示時は即停止）
+  useEffect(() => {
+    const canAutoScan =
+      autoPrepScanEnabled &&
+      onboardingCompleted &&
+      isCameraActive &&
+      isInitialized &&
+      activeFlyout === null &&
+      recordingStatus !== 'recording' &&
+      recordingStatus !== 'starting' &&
+      recordingStatus !== 'stopping';
+
+    if (!canAutoScan) {
+      return;
     }
-  }, []);
+
+    const alreadyMatchedAll =
+      beanOcrResultRef.current?.state === 'matched' &&
+      equipmentSnapshotRef.current.resolvedDripperName !== null;
+    if (alreadyMatchedAll || autoScanAttemptsRef.current >= 3) {
+      return;
+    }
+
+    let cancelled = false;
+    const timerId = setTimeout(() => {
+      if (cancelled || autoScanAttemptsRef.current >= 3) {
+        return;
+      }
+      autoScanAttemptsRef.current += 1;
+      runPrepRecognitionOnce({ frameCount: 1, silent: true }).catch(() => {});
+    }, 4500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timerId);
+    };
+  }, [
+    autoPrepScanEnabled,
+    onboardingCompleted,
+    isCameraActive,
+    isInitialized,
+    activeFlyout,
+    recordingStatus,
+    beanOcrResult?.state,
+    equipmentSnapshot.resolvedDripperName,
+    runPrepRecognitionOnce,
+  ]);
 
   const executeStartRecording = useCallback(async () => {
     setRecordingError(null);
     setMeasuredFpsNotice(null);
+    setSavePipelineState('idle');
+    setSavePipelineMessage(null);
     setRecordingStatus('starting');
     setActiveFlyout(null);
+    setShowWeighingPicker(false);
 
     try {
       const storageCheck = await checkAvailableStorage();
@@ -576,7 +692,8 @@ export function CameraScreen({
           : null;
 
       const recButtonPressedMonotonicMs = getMonotonicTimeMs();
-      const { startedAtMonotonicMs, resolvedRecordingMode } =
+      const recordingSessionId = generateBrewSessionId(Date.now());
+      const { startedAtMonotonicMs, startedAtEpochMs, resolvedRecordingMode } =
         startRecordingSession({
           recorder: cameraRef.current,
           aeLockState: effectiveAeState,
@@ -601,6 +718,8 @@ export function CameraScreen({
               setLastRecordedVideo(enrichedInfo);
               setRecordingStatus('completed');
               setRecordingError(null);
+              setSavePipelineState('saving');
+              setSavePipelineMessage('保存中...');
 
               const latestOcr = beanOcrResultRef.current;
               const bestMatch = latestOcr?.matchOutput?.bestMatch ?? null;
@@ -612,8 +731,11 @@ export function CameraScreen({
                 confidence: c.confidence,
               }));
               const latestEquip = equipmentSnapshotRef.current;
+              const telemetryRecords = scaleTelemetryLog.telemetryRecords ?? [];
+              const hasTelemetryRecords = telemetryRecords.length > 0;
 
               const draftSession = createBrewSessionFromCapture({
+                sessionId: recordingSessionId,
                 recordedAtEpochMs: info.startedAtEpochMs,
                 videoPath: info.path,
                 storageStatus: info.storageStatus,
@@ -637,6 +759,8 @@ export function CameraScreen({
                 pourIntervals: syncOutput.pourIntervals,
                 rinsePours: syncOutput.rinsePours,
                 immersions: syncOutput.immersions,
+                purposeWeighings: syncOutput.purposeWeighings,
+                unclassifiedWeightChanges: syncOutput.unclassifiedWeightChanges,
                 dataGaps: syncOutput.dataGaps,
                 tareCount: syncOutput.tareCount,
                 brewStartOffsetMs: syncOutput.brewStartOffsetMs,
@@ -648,177 +772,247 @@ export function CameraScreen({
                   recButtonPressedMonotonicMs,
                   nativeRecordingStartedMonotonicMs: startedAtMonotonicMs,
                   videoFirstFramePtsMs: null,
-                  syncPrecision: 'js_button_fallback',
+                  syncPrecision: 'native_callback_aligned',
                   recordingMode: resolvedRecordingMode,
                   aeLocked: effectiveAeState === 'locked',
                   audioRecorded: info.audioRecorded ?? willRecordAudio,
                   audioUnavailableReason: info.audioUnavailableReason ?? null,
                 },
+                initialPersistenceState: {
+                  video: 'temporary',
+                  metadata: 'saving',
+                  telemetry: hasTelemetryRecords ? 'saving' : 'flushed',
+                  observations: 'pending',
+                },
               });
 
-              saveBrewSession(draftSession)
-                .then(res => {
-                  onSessionSaved?.(res.session);
-                  if (scaleTelemetryLog.telemetryRecords?.length) {
-                    saveSessionTelemetryJsonl(
-                      draftSession.sessionId,
-                      scaleTelemetryLog.telemetryRecords,
-                    ).catch(err => {
-                      logDiagnostic({
-                        category: 'session',
-                        level: 'warn',
-                        code: 'session/telemetry-save-failed',
-                        message:
-                          err instanceof Error
-                            ? err.message
-                            : 'telemetry.jsonl 保存失敗',
-                      });
-                    });
-                  }
-                })
-                .catch(err => {
+              const runFinalizeAndAnalyze = async () => {
+                // 1. 初期ドラフト session.json 保存
+                let metadataSavedOk = false;
+                try {
+                  const savedDraft = await saveBrewSession(draftSession);
+                  metadataSavedOk = true;
+                  onSessionSaved?.(savedDraft.session);
+                } catch (err) {
                   const message =
                     err instanceof Error
                       ? err.message
                       : 'session.json 保存に失敗しました。';
                   setRecordingError(message);
+                  setSavePipelineState('error');
+                  setSavePipelineMessage('メタデータ保存失敗');
                   logDiagnostic({
                     category: 'session',
                     level: 'error',
                     code: 'session/save-failed',
                     message,
                   });
-                });
+                }
 
-              const thumbAnchorMs =
-                syncOutput.brewStartOffsetMs !== null
-                  ? Math.min(1500, Math.max(200, syncOutput.brewStartOffsetMs))
-                  : 500;
-              const thumbPromise = generateSessionThumbnail(
-                info.path,
-                draftSession.sessionId,
-                thumbAnchorMs,
-              );
-              const metricsPromise = inspectRecordedVideoMetrics(info.path);
-
-              Promise.allSettled([
-                persistRecordedVideo(enrichedInfo),
-                thumbPromise,
-                metricsPromise,
-              ])
-                .then(([persistRes, thumbRes, metricsRes]) => {
-                  const persistedInfo =
-                    persistRes.status === 'fulfilled'
-                      ? persistRes.value
-                      : enrichedInfo;
-                  const thumbnailPath =
-                    thumbRes.status === 'fulfilled' ? thumbRes.value : null;
-                  const thumbnailRelativePath = toRelativeSessionPath(
-                    thumbnailPath,
-                    draftSession.sessionId,
-                  );
-                  const videoMetrics =
-                    metricsRes.status === 'fulfilled' ? metricsRes.value : null;
-
-                  if (videoMetrics?.hasFrameDropWarning) {
-                    setMeasuredFpsNotice(
-                      `実測 ${videoMetrics.nominalFps.toFixed(1)}fps (低下)`,
+                // 2. テレメトリ (telemetry.jsonl) の実際の保存結果を検証（失敗時に flushed にしない）
+                let telemetryState: 'flushed' | 'failed' = 'flushed';
+                if (hasTelemetryRecords) {
+                  try {
+                    await saveSessionTelemetryJsonl(
+                      draftSession.sessionId,
+                      telemetryRecords,
                     );
-                  }
-
-                  if (persistRes.status === 'fulfilled') {
-                    setLastRecordedVideo({
-                      ...persistedInfo,
-                      scaleTelemetryLog,
-                    });
-                    if (info.path !== persistedInfo.path) {
-                      cleanupTemporaryVideoAfterPersist(info.path).catch(
-                        () => {},
-                      );
-                    }
-                  } else {
-                    const err = persistRes.reason;
-                    const message =
+                    telemetryState = 'flushed';
+                  } catch (err) {
+                    telemetryState = 'failed';
+                    const msg =
                       err instanceof Error
                         ? err.message
-                        : '写真フォルダへの保存に失敗しました（一時ファイルのみ保持）。';
-                    setRecordingError(message);
+                        : 'telemetry.jsonl 保存失敗';
+                    setRecordingError(`テレメトリ保存失敗: ${msg}`);
                     logDiagnostic({
-                      category: 'storage',
+                      category: 'session',
                       level: 'error',
-                      code: 'storage/photo-library-save-failed',
-                      message,
+                      code: 'session/telemetry-save-failed',
+                      message: msg,
                     });
                   }
+                }
 
-                  const effectiveWidth =
-                    videoMetrics && videoMetrics.width > 0
-                      ? videoMetrics.width
-                      : draftSession.video.width;
-                  const effectiveHeight =
-                    videoMetrics && videoMetrics.height > 0
-                      ? videoMetrics.height
-                      : draftSession.video.height;
-                  const effectiveDurationMs =
-                    videoMetrics && videoMetrics.durationMs > 0
-                      ? videoMetrics.durationMs
-                      : draftSession.video.durationMs;
+                // 3. 元動画の永続保存・サムネイル抽出・実測FPS検証
+                const thumbAnchorMs =
+                  syncOutput.brewStartOffsetMs !== null
+                    ? Math.min(1500, Math.max(200, syncOutput.brewStartOffsetMs))
+                    : 500;
+                const [persistRes, thumbRes, metricsRes] =
+                  await Promise.allSettled([
+                    persistRecordedVideo(enrichedInfo),
+                    generateSessionThumbnail(
+                      info.path,
+                      draftSession.sessionId,
+                      thumbAnchorMs,
+                    ),
+                    inspectRecordedVideoMetrics(info.path),
+                  ]);
 
-                  const finalizedSession: BrewSession = {
-                    ...draftSession,
-                    video: {
-                      ...draftSession.video,
-                      localPath: persistedInfo.path,
-                      storageStatus: persistedInfo.storageStatus,
-                      thumbnailPath,
-                      thumbnailRelativePath,
-                      width: effectiveWidth,
-                      height: effectiveHeight,
-                      durationMs: effectiveDurationMs,
-                      measuredAvgFps: videoMetrics?.nominalFps ?? null,
-                      hasFrameDropWarning:
-                        videoMetrics?.hasFrameDropWarning ?? false,
-                    },
-                    timing: {
-                      ...draftSession.timing,
-                      recordingDurationMs: effectiveDurationMs,
-                    },
-                    persistenceState: {
-                      video:
-                        persistRes.status === 'fulfilled'
-                          ? 'persisted'
-                          : 'failed',
-                      metadata: 'saved',
-                      telemetry: 'flushed',
-                    },
-                  };
-                  updateBrewSession(finalizedSession)
-                    .then(saved => {
-                      onSessionSaved?.(saved);
-                    })
-                    .catch(err => {
-                      logDiagnostic({
-                        category: 'session',
-                        level: 'error',
-                        code: 'session/finalize-save-failed',
-                        message:
-                          err instanceof Error
-                            ? err.message
-                            : 'セッション最終更新の保存に失敗しました。',
-                      });
-                    });
-                })
-                .catch(err => {
+                const videoPersisted = persistRes.status === 'fulfilled';
+                const persistedInfo = videoPersisted
+                  ? persistRes.value
+                  : enrichedInfo;
+                const thumbnailPath =
+                  thumbRes.status === 'fulfilled' ? thumbRes.value : null;
+                const thumbnailRelativePath = toRelativeSessionPath(
+                  thumbnailPath,
+                  draftSession.sessionId,
+                );
+                const videoMetrics =
+                  metricsRes.status === 'fulfilled' ? metricsRes.value : null;
+
+                if (videoMetrics?.hasFrameDropWarning) {
+                  setMeasuredFpsNotice(
+                    `実測 ${videoMetrics.nominalFps.toFixed(1)}fps (低下)`,
+                  );
+                }
+
+                if (videoPersisted) {
+                  setLastRecordedVideo({
+                    ...persistedInfo,
+                    scaleTelemetryLog,
+                  });
+                } else {
+                  const err = persistRes.reason;
+                  const message =
+                    err instanceof Error
+                      ? err.message
+                      : '写真フォルダへの保存に失敗しました（一時ファイルのみ保持）。';
+                  setRecordingError(message);
                   logDiagnostic({
                     category: 'storage',
                     level: 'error',
-                    code: 'storage/finalize-pipeline-error',
+                    code: 'storage/photo-library-save-failed',
+                    message,
+                  });
+                }
+
+                // 4. 古い draftSession で上書きせず、最新の永続化セッションへ部分パッチ適用（第2回レビュー §6）
+                let patchedSession: BrewSession = draftSession;
+                let finalMetadataSaved = false;
+                try {
+                  patchedSession = await patchBrewSession(
+                    draftSession.sessionId,
+                    latest => {
+                      const effectiveWidth =
+                        videoMetrics && videoMetrics.width > 0
+                          ? videoMetrics.width
+                          : latest.video.width;
+                      const effectiveHeight =
+                        videoMetrics && videoMetrics.height > 0
+                          ? videoMetrics.height
+                          : latest.video.height;
+                      const effectiveDurationMs =
+                        videoMetrics && videoMetrics.durationMs > 0
+                          ? videoMetrics.durationMs
+                          : latest.video.durationMs;
+
+                      return {
+                        ...latest,
+                        video: {
+                          ...latest.video,
+                          localPath: persistedInfo.path,
+                          storageStatus: persistedInfo.storageStatus,
+                          thumbnailPath:
+                            thumbnailPath ?? latest.video.thumbnailPath,
+                          thumbnailRelativePath:
+                            thumbnailRelativePath ??
+                            latest.video.thumbnailRelativePath,
+                          width: effectiveWidth,
+                          height: effectiveHeight,
+                          durationMs: effectiveDurationMs,
+                          measuredAvgFps: videoMetrics?.nominalFps ?? null,
+                          hasFrameDropWarning:
+                            videoMetrics?.hasFrameDropWarning ?? false,
+                        },
+                        timing: {
+                          ...latest.timing,
+                          recordingDurationMs: effectiveDurationMs,
+                        },
+                        persistenceState: {
+                          video: videoPersisted ? 'persisted' : 'failed',
+                          metadata: 'saved',
+                          telemetry: telemetryState,
+                          observations:
+                            latest.persistenceState?.observations ?? 'pending',
+                        },
+                      };
+                    },
+                    draftSession,
+                  );
+                  finalMetadataSaved = true;
+                  onSessionSaved?.(patchedSession);
+                } catch (err) {
+                  logDiagnostic({
+                    category: 'session',
+                    level: 'error',
+                    code: 'session/finalize-save-failed',
                     message:
                       err instanceof Error
                         ? err.message
-                        : '録画後処理パイプラインでエラーが発生しました。',
+                        : 'セッション最終更新の保存に失敗しました。',
                   });
+                }
+
+                // 5. 一時動画の削除は、永続動画参照と保存情報が session.json へ確実に記録された後のみ実行
+                if (
+                  videoPersisted &&
+                  finalMetadataSaved &&
+                  info.path !== persistedInfo.path
+                ) {
+                  await cleanupTemporaryVideoAfterPersist(info.path).catch(
+                    () => {},
+                  );
+                }
+
+                // 6. 撮影後オンデバイスAI解析パイプライン（observations.json 保存 + applyPostCaptureReanalysis + MEDIA/RECORD 反映）
+                if (metadataSavedOk || finalMetadataSaved) {
+                  setSavePipelineState('analyzing');
+                  setSavePipelineMessage('保存済 • 解析中...');
+                  const analysisResult = await runPostCaptureAnalysisPipeline(
+                    patchedSession,
+                    {
+                      telemetryRecords,
+                      onSessionUpdated: updated => {
+                        onSessionSaved?.(updated);
+                      },
+                    },
+                  );
+                  if (
+                    !videoPersisted ||
+                    telemetryState === 'failed' ||
+                    !finalMetadataSaved
+                  ) {
+                    setSavePipelineState('error');
+                    setSavePipelineMessage('一部保存失敗あり');
+                  } else if (analysisResult.status === 'failed') {
+                    setSavePipelineState('saved');
+                    setSavePipelineMessage('保存完了（解析再試行可）');
+                  } else {
+                    setSavePipelineState('saved');
+                    setSavePipelineMessage('保存完了');
+                  }
+                } else {
+                  setSavePipelineState('error');
+                  setSavePipelineMessage('保存失敗');
+                }
+              };
+
+              runFinalizeAndAnalyze().catch(err => {
+                setSavePipelineState('error');
+                setSavePipelineMessage('保存後処理エラー');
+                logDiagnostic({
+                  category: 'storage',
+                  level: 'error',
+                  code: 'storage/finalize-pipeline-error',
+                  message:
+                    err instanceof Error
+                      ? err.message
+                      : '録画後処理パイプラインでエラーが発生しました。',
                 });
+              });
             },
             onError: error => {
               clearElapsedTimer();
@@ -838,7 +1032,12 @@ export function CameraScreen({
 
       setRecordingStatus('recording');
       startElapsedTimer(startedAtMonotonicMs);
-      beginRecordingSync(startedAtMonotonicMs, Date.now());
+      beginRecordingSync(startedAtMonotonicMs, startedAtEpochMs, {
+        sessionId: recordingSessionId,
+        onTelemetryCheckpoint: (sid, records) => {
+          saveSessionTelemetryCheckpoint(sid, records).catch(() => {});
+        },
+      });
     } catch (err) {
       clearElapsedTimer();
       recordingStartMonotonicRef.current = null;
@@ -981,14 +1180,20 @@ export function CameraScreen({
           ? 'uncertain'
           : 'recognized'
         : beanOcrResult?.state === 'unmatched'
-          ? 'uncertain'
+          ? 'present_unidentified'
           : 'unrecognized';
   const millZoneStatus: ZoneRecognitionBadgeStatus =
-    equipmentSnapshot.resolvedMillName !== null ? 'recognized' : 'unrecognized';
+    equipmentSnapshot.resolvedMillName !== null
+      ? 'recognized'
+      : equipmentSnapshot.millPresence === 'present'
+        ? 'present_unidentified'
+        : 'unrecognized';
   const dripperZoneStatus: ZoneRecognitionBadgeStatus =
     equipmentSnapshot.resolvedDripperName !== null
       ? 'recognized'
-      : 'unrecognized';
+      : equipmentSnapshot.dripperPresence === 'present'
+        ? 'present_unidentified'
+        : 'unrecognized';
 
   const isRecording =
     recordingStatus === 'recording' || recordingStatus === 'starting';
@@ -1003,7 +1208,7 @@ export function CameraScreen({
 
   return (
     <View style={styles.appRoot}>
-      {/* ミニマル上部 HUD（経過時間・実測重量/流速・実解像度/30fps・AE状態のみ） */}
+      {/* ミニマル上部 HUD（経過時間・実測重量/流速・計量用途・実解像度/30fps・AE状態のみ） */}
       <TopStatusHud
         elapsedMs={elapsedMs}
         isRecording={isRecording}
@@ -1015,7 +1220,11 @@ export function CameraScreen({
         videoHeight={selectedFormat?.videoHeight}
         scaleConnectionState={scaleConnectionState}
         scaleSnapshot={scaleSnapshot}
+        weighingContext={weighingContext}
         onPressScaleBadge={handleExtractionCardPress}
+        onPressWeighingContextBadge={() =>
+          setShowWeighingPicker(prev => !prev)
+        }
         onPressExposureBadge={() => handleToggleFlyout('exposure')}
       />
 
@@ -1100,6 +1309,7 @@ export function CameraScreen({
             activeFlyout={activeFlyout}
             captureMode={captureMode}
             showPlacementGuide={showPlacementGuide}
+            autoPrepScanEnabled={autoPrepScanEnabled}
             audioRecordingEnabled={audioRecordingEnabled}
             hasMicrophonePermission={hasMicrophonePermission}
             aeLockState={aeLockState}
@@ -1111,6 +1321,9 @@ export function CameraScreen({
             onSelectCaptureMode={mode => commitSetting({ captureMode: mode })}
             onTogglePlacementGuide={() =>
               commitSetting({ showPlacementGuide: !showPlacementGuide })
+            }
+            onToggleAutoPrepScan={() =>
+              commitSetting({ autoPrepScanEnabled: !autoPrepScanEnabled })
             }
             onToggleAudioRecording={() =>
               commitSetting({
@@ -1127,12 +1340,12 @@ export function CameraScreen({
             onSelectExposureEv={ev =>
               commitSetting({ preferredExposureEv: ev })
             }
-            onSelectZoom={z => setZoom(z)}
+            onSelectZoom={z => commitSetting({ preferredZoom: z })}
             onRequestPermissions={requestPermissions}
             onClose={() => setActiveFlyout(null)}
           />
 
-          {/* ミニマル下部ストリップ（エラー時または待機時のみ控えめに表示） */}
+          {/* ミニマル下部ストリップ（エラー時・計量用途選択時・保存中/完了時のみ控えめに表示） */}
           <BottomBrewHud
             cameraStatus={status}
             blockingReason={blockingReason}
@@ -1140,6 +1353,16 @@ export function CameraScreen({
             aeErrorMessage={aeErrorMessage}
             measuredFpsNotice={measuredFpsNotice}
             isRecording={isRecording}
+            savePipelineState={savePipelineState}
+            savePipelineMessage={savePipelineMessage}
+            weighingContext={weighingContext}
+            showWeighingPicker={
+              showWeighingPicker && scaleConnectionState === 'connected'
+            }
+            onSelectWeighingContext={purpose => {
+              setWeighingContext(purpose);
+              setShowWeighingPicker(false);
+            }}
             beanOcrResult={beanOcrResult}
             lastRecordedVideo={lastRecordedVideo}
             onTriggerBeanScan={handleTriggerBeanScan}

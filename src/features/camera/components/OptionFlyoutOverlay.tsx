@@ -19,6 +19,7 @@ export interface OptionFlyoutOverlayProps {
   activeFlyout: CameraFlyoutType;
   captureMode: CaptureWorkflowMode;
   showPlacementGuide: boolean;
+  autoPrepScanEnabled?: boolean;
   audioRecordingEnabled: boolean;
   hasMicrophonePermission: boolean;
   aeLockState: ExposureLockState;
@@ -29,6 +30,7 @@ export interface OptionFlyoutOverlayProps {
   canOperateAeLock: boolean;
   onSelectCaptureMode: (mode: CaptureWorkflowMode) => void;
   onTogglePlacementGuide: () => void;
+  onToggleAutoPrepScan?: () => void;
   onToggleAudioRecording: () => void;
   onToggleAeLockBeforeRecording: () => void;
   onSelectAutoBrightness: () => void;
@@ -50,6 +52,7 @@ export function OptionFlyoutOverlay({
   activeFlyout,
   captureMode,
   showPlacementGuide,
+  autoPrepScanEnabled = true,
   audioRecordingEnabled,
   hasMicrophonePermission,
   aeLockState,
@@ -60,6 +63,7 @@ export function OptionFlyoutOverlay({
   canOperateAeLock,
   onSelectCaptureMode,
   onTogglePlacementGuide,
+  onToggleAutoPrepScan,
   onToggleAudioRecording,
   onToggleAeLockBeforeRecording,
   onSelectAutoBrightness,
@@ -293,6 +297,31 @@ export function OptionFlyoutOverlay({
                 </Text>
               </View>
             </TouchableOpacity>
+
+            {/* 2b. 待機中の自動器具・豆袋認識 ON/OFF */}
+            {onToggleAutoPrepScan ? (
+              <TouchableOpacity
+                accessibilityRole="switch"
+                accessibilityLabel="準備中の自動器具・豆袋認識切替"
+                accessibilityState={{ checked: autoPrepScanEnabled }}
+                style={styles.toggleRow}
+                onPress={onToggleAutoPrepScan}>
+                <Text style={styles.toggleLabel}>準備中の自動器具・豆袋認識</Text>
+                <View
+                  style={[
+                    styles.statusChip,
+                    autoPrepScanEnabled && styles.statusChipOn,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.statusChipText,
+                      autoPrepScanEnabled && styles.statusChipTextOn,
+                    ]}>
+                    {autoPrepScanEnabled ? 'ON' : 'OFF'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
 
             {/* 3. 音声録音 ON/OFF */}
             <TouchableOpacity

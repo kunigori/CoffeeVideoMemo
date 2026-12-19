@@ -300,6 +300,8 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
             audioRecordingEnabled: true,
             aeLockBeforeRecording: true,
             preferredExposureEv: 0,
+            preferredZoom: 1,
+            autoPrepScanEnabled: false,
             wifiOnlyAutoUpload: true,
             onboardingCompleted: true,
             targetDoseGrams: null,

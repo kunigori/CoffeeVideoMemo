@@ -1,15 +1,20 @@
 import {
+  BrewProcessEventType,
   BrewSession,
   computeRinseWaterGrams,
   computeTimingMetricsFromProcessEvents,
   computeTotalBrewWaterGrams,
   mergeReanalysisIntoSession,
   ProcessEvent,
+  resolveExtractionPourEventType,
+  SessionAnalysisMeta,
 } from './brewSession';
 import type {
   ImmersionIntervalRecord,
   PourIntervalRecord,
+  PurposeWeighingRecord,
   RinseIntervalRecord,
+  UnclassifiedWeightChangeRecord,
 } from './pourStateMachine';
 import type {
   AudioEventObservation,
@@ -30,7 +35,7 @@ import type {
  *   音声なし（マイク権限拒否）、認識未取得（空観測）のすべてを安全に処理する。
  * - 再解析適用時は `mergeReanalysisIntoSession` を経由し、ユーザー確定/修正値・論理削除イベントを絶対保護する。
  */
-export const MULTIMODAL_ENGINE_VERSION = 'multimodal-local-v1.0.0' as const;
+export const MULTIMODAL_ENGINE_VERSION = 'multimodal-local-v1.1.0' as const;
 
 export interface MultimodalFusionInput {
   readonly observations: SessionObservationsBundle;
@@ -39,10 +44,15 @@ export interface MultimodalFusionInput {
   readonly pourIntervals: readonly PourIntervalRecord[];
   readonly rinsePours?: readonly RinseIntervalRecord[];
   readonly immersions?: readonly ImmersionIntervalRecord[];
+  readonly purposeWeighings?: readonly PurposeWeighingRecord[];
+  readonly unclassifiedWeightChanges?: readonly UnclassifiedWeightChangeRecord[];
   readonly dataGaps?: readonly VideoSyncedDataGap[];
   readonly recordingDurationMs: number;
   readonly dripperModelLabel?: string | null;
   readonly minConfidenceThreshold?: number;
+  readonly scope?: 'full' | 'partial';
+  readonly reanalyzedEventTypes?: readonly BrewProcessEventType[];
+  readonly analysisMeta?: SessionAnalysisMeta;
 }
 
 export interface MultimodalFusionOutput {
@@ -328,7 +338,7 @@ export function runMultimodalTimelineFusion(
     });
   }
 
-  // 8. 本抽出注湯（1投目=bloom_pour, 2..N投目=brew_pour）+ 待機区間（bloom_wait / brew_wait）
+  // 8. 本抽出注湯（1投式は brew_pour、2投以上の1投目は bloom_pour）+ 待機区間（bloom_wait / brew_wait）
   const sortedPours = [...input.pourIntervals].sort(
     (a, b) => a.startMs - b.startMs,
   );
@@ -343,10 +353,15 @@ export function runMultimodalTimelineFusion(
       'pouring',
       'wet_grounds',
     ]);
+    const pourEventType = resolveExtractionPourEventType(
+      pourIndex,
+      sortedPours.length,
+      p.isBloom,
+    );
 
     events.push({
       eventId: `mm_pour_${pourIndex}_${p.startMs}`,
-      eventType: pourIndex === 1 ? 'bloom_pour' : 'brew_pour',
+      eventType: pourEventType,
       startMs: p.startMs,
       endMs: p.endMs,
       pourIndex,
@@ -355,6 +370,20 @@ export function runMultimodalTimelineFusion(
         endWeightGrams: p.endWeightGrams,
         deltaWeightGrams: p.pouredGrams,
         weighingPurpose: 'brew_water',
+        purposeClassification: {
+          purpose: 'brew_water',
+          source: input.scaleConnected ? 'measured' : 'estimated',
+          confidence: input.scaleConnected
+            ? 0.96
+            : audEv.length > 0 || visEv.length > 0
+              ? 0.8
+              : 0.6,
+          modelVersion: MULTIMODAL_ENGINE_VERSION,
+          evidenceIds: [
+            ...visEv.map(v => v.observationId),
+            ...audEv.map(a => a.observationId),
+          ],
+        },
       },
       source: input.scaleConnected ? 'measured' : 'estimated',
       confidence: input.scaleConnected
@@ -375,7 +404,7 @@ export function runMultimodalTimelineFusion(
     if (p.endMs !== null && nextPour && nextPour.startMs > p.endMs) {
       events.push({
         eventId: `mm_wait_${pourIndex}_${p.endMs}`,
-        eventType: pourIndex === 1 ? 'bloom_wait' : 'brew_wait',
+        eventType: pourEventType === 'bloom_pour' ? 'bloom_wait' : 'brew_wait',
         startMs: p.endMs,
         endMs: nextPour.startMs,
         pourIndex: null,
@@ -388,6 +417,133 @@ export function runMultimodalTimelineFusion(
         revision: 1,
       });
     }
+  }
+
+  // 8b. 明示計量エピソード（豆・粉・抽出液）および用途不明重量変化の非破壊保持
+  for (const [idx, pw] of (input.purposeWeighings ?? []).entries()) {
+    if (pw.deltaWeightGrams <= 0) {
+      continue;
+    }
+    const eventType =
+      pw.purpose === 'beans'
+        ? 'weigh_beans'
+        : pw.purpose === 'grounds'
+          ? 'weigh_grounds'
+          : pw.purpose === 'beverage'
+            ? 'weigh_beverage'
+            : null;
+    if (!eventType) {
+      continue;
+    }
+    const alreadyExists = events.some(
+      ev =>
+        ev.eventType === eventType &&
+        intervalsOverlap(
+          ev.startMs,
+          ev.endMs ?? ev.startMs,
+          pw.startMs,
+          pw.endMs ?? pw.startMs,
+          2000,
+        ),
+    );
+    if (!alreadyExists) {
+      events.push({
+        eventId: `mm_weigh_${pw.purpose}_${idx + 1}_${pw.startMs}`,
+        eventType,
+        startMs: pw.startMs,
+        endMs: pw.endMs,
+        pourIndex: null,
+        metrics: {
+          startWeightGrams: pw.startWeightGrams,
+          endWeightGrams: pw.endWeightGrams,
+          deltaWeightGrams: pw.deltaWeightGrams,
+          weighingPurpose: pw.purpose,
+          purposeClassification: {
+            purpose: pw.purpose,
+            source: 'user_entered',
+            confidence: null,
+            modelVersion: MULTIMODAL_ENGINE_VERSION,
+          },
+        },
+        source: input.scaleConnected ? 'measured' : 'estimated',
+        confidence: input.scaleConnected ? 0.95 : null,
+        evidenceIds: [],
+        recognitionModelVersion: MULTIMODAL_ENGINE_VERSION,
+        confirmationStatus: 'unconfirmed',
+        revision: 1,
+      });
+    }
+  }
+
+  for (const [idx, uw] of (input.unclassifiedWeightChanges ?? []).entries()) {
+    if (uw.deltaWeightGrams <= 0) {
+      continue;
+    }
+    // 視覚観測で豆・乾粉・濡れたペーパーが確認できた場合のみ根拠付き候補へ分類し、
+    // 根拠がなければ絶対に本抽出 (brew_pour) へ昇格させず unknown として保持する
+    const endMs = uw.endMs ?? uw.startMs;
+    const beanVis = findOverlappingVisual(visualObs, uw.startMs, endMs, [
+      'whole_beans',
+    ]);
+    const groundsVis = findOverlappingVisual(visualObs, uw.startMs, endMs, [
+      'dry_grounds',
+    ]);
+    const paperVis = findOverlappingVisual(visualObs, uw.startMs, endMs, [
+      'dry_paper',
+      'wet_paper',
+    ]);
+
+    let classifiedType: BrewProcessEventType = 'unknown';
+    let classifiedPurpose: 'beans' | 'grounds' | 'rinse_water' | 'unknown' =
+      'unknown';
+    let evIds: string[] = [];
+    let conf: number | null = null;
+
+    if (beanVis.length > 0) {
+      classifiedType = 'weigh_beans';
+      classifiedPurpose = 'beans';
+      evIds = beanVis.map(v => v.observationId);
+      conf = beanVis[0]?.confidence ?? null;
+    } else if (groundsVis.length > 0) {
+      classifiedType = 'weigh_grounds';
+      classifiedPurpose = 'grounds';
+      evIds = groundsVis.map(v => v.observationId);
+      conf = groundsVis[0]?.confidence ?? null;
+    } else if (paperVis.length > 0) {
+      classifiedType = 'paper_rinse';
+      classifiedPurpose = 'rinse_water';
+      evIds = paperVis.map(v => v.observationId);
+      conf = paperVis[0]?.confidence ?? null;
+    }
+
+    events.push({
+      eventId: `mm_unclassified_${idx + 1}_${uw.startMs}`,
+      eventType: classifiedType,
+      startMs: uw.startMs,
+      endMs: uw.endMs,
+      pourIndex: null,
+      metrics: {
+        startWeightGrams: uw.startWeightGrams,
+        endWeightGrams: uw.endWeightGrams,
+        deltaWeightGrams: uw.deltaWeightGrams,
+        maxFlowRateGramsPerSec: uw.peakFlowRateGramsPerSec,
+        weighingPurpose: classifiedPurpose,
+        purposeClassification: {
+          purpose: classifiedPurpose,
+          source: classifiedType === 'unknown' ? 'unknown' : 'estimated',
+          confidence: conf,
+          modelVersion:
+            classifiedType === 'unknown' ? null : MULTIMODAL_ENGINE_VERSION,
+          evidenceIds: evIds,
+        },
+      },
+      source: input.scaleConnected ? 'measured' : 'estimated',
+      confidence: conf,
+      evidenceIds: evIds,
+      recognitionModelVersion: MULTIMODAL_ENGINE_VERSION,
+      confirmationStatus: 'unconfirmed',
+      revision: 1,
+    });
   }
 
   // 9. 浸漬型ドリッパー区間（immersion + release_valve）
@@ -506,7 +662,10 @@ export function applyPostCaptureReanalysis(
   const fusion = runMultimodalTimelineFusion(input);
   const merged = mergeReanalysisIntoSession(existingSession, {
     modelVersion: fusion.engineVersion,
+    scope: input.scope,
+    reanalyzedEventTypes: input.reanalyzedEventTypes,
     processEvents: fusion.processEvents,
+    analysisMeta: input.analysisMeta,
   });
   return { session: merged, fusion };
 }

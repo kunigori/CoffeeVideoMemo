@@ -10,6 +10,7 @@ import {
 export type ZoneRecognitionBadgeStatus =
   | 'unrecognized'
   | 'detecting'
+  | 'present_unidentified'
   | 'recognized'
   | 'uncertain';
 
@@ -82,17 +83,21 @@ function ZoneCornerFrame({
   const cornerColor =
     status === 'recognized' || status === 'detecting'
       ? BREW_THEME.acid
-      : zone.id === 'center-dripper'
-        ? 'rgba(111, 146, 255, 0.55)'
-        : 'rgba(168, 158, 145, 0.45)';
+      : status === 'present_unidentified'
+        ? BREW_THEME.cobalt2
+        : zone.id === 'center-dripper'
+          ? 'rgba(111, 146, 255, 0.55)'
+          : 'rgba(168, 158, 145, 0.45)';
 
   const containerOpacity = dimmed
     ? 0.2
     : status === 'recognized' && settled
       ? 0.22
-      : status === 'uncertain'
-        ? 0.48
-        : 1;
+      : status === 'present_unidentified'
+        ? 0.78
+        : status === 'uncertain'
+          ? 0.48
+          : 1;
 
   const { x, y, width, height } = zone.normalizedRect;
 
@@ -150,11 +155,14 @@ function ZoneCornerFrame({
             styles.zoneLabelText,
             (status === 'recognized' || status === 'detecting') &&
               styles.zoneLabelActive,
+            status === 'present_unidentified' && styles.zoneLabelPresent,
           ]}>
           {zone.shortLabel}
         </Text>
         {status === 'recognized' ? (
           <Text style={styles.checkMark}>✓</Text>
+        ) : status === 'present_unidentified' ? (
+          <Text style={styles.presentMark}>○</Text>
         ) : status === 'uncertain' ? (
           <Text style={styles.uncertainDot}>•</Text>
         ) : null}
@@ -286,10 +294,18 @@ const styles = StyleSheet.create({
   zoneLabelActive: {
     color: BREW_THEME.acid,
   },
+  zoneLabelPresent: {
+    color: BREW_THEME.cobalt2,
+  },
   checkMark: {
     color: BREW_THEME.acid,
     fontSize: 11,
     fontWeight: '900',
+  },
+  presentMark: {
+    color: BREW_THEME.cobalt2,
+    fontSize: 10.5,
+    fontWeight: '800',
   },
   uncertainDot: {
     color: BREW_THEME.soft,

@@ -80,6 +80,22 @@ export type WeighingPurpose =
   | 'equipment'
   | 'unknown';
 
+/**
+ * 実測重量と独立して管理される計量用途の分類結果（第2回レビュー §1・§4）
+ */
+export interface WeighingPurposeClassification {
+  readonly purpose: WeighingPurpose;
+  readonly source:
+    | 'measured'
+    | 'estimated'
+    | 'user_entered'
+    | 'configured'
+    | 'unknown';
+  readonly confidence: number | null;
+  readonly modelVersion: string | null;
+  readonly evidenceIds?: readonly string[];
+}
+
 export type TelemetryRecord =
   | {
       readonly kind: 'weight_sample';
@@ -93,6 +109,15 @@ export type TelemetryRecord =
       readonly zeroOffsetGrams: number | null;
       readonly batteryPercent: number | null;
       readonly weighingPurpose: WeighingPurpose;
+      readonly purposeClassification?: WeighingPurposeClassification;
+    }
+  | {
+      readonly kind: 'weighing_context_changed';
+      readonly receivedAtMonotonicMs: number;
+      readonly videoOffsetMs: number | null;
+      readonly previousPurpose: WeighingPurpose;
+      readonly nextPurpose: WeighingPurpose;
+      readonly source: 'user_entered' | 'estimated' | 'unknown';
     }
   | {
       readonly kind: 'tare_request' | 'tare_ack';
@@ -142,6 +167,8 @@ export interface VideoSyncedScaleSample {
   readonly zeroOffsetGrams?: number | null;
   /** 計量用途（豆・粉・リンス水・抽出水・抽出液・器具・不明） */
   readonly weighingPurpose?: WeighingPurpose;
+  /** 実測重量と独立した用途分類メタデータ */
+  readonly purposeClassification?: WeighingPurposeClassification;
 }
 
 export interface VideoSyncedPourMarker {

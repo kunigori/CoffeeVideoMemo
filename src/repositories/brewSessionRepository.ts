@@ -295,6 +295,104 @@ function sortSessionsByRecordedDesc(sessions: BrewSession[]): BrewSession[] {
   );
 }
 
+function buildPersistedSessionObject(session: BrewSession): BrewSession {
+  return {
+    ...session,
+    persistenceState: {
+      video:
+        session.persistenceState?.video ??
+        (session.video.storageStatus === 'persisted'
+          ? 'persisted'
+          : 'temporary'),
+      metadata: 'saved',
+      telemetry: session.persistenceState?.telemetry ?? 'flushed',
+      observations: session.persistenceState?.observations ?? 'pending',
+    },
+  };
+}
+
+async function writeSessionAndAuxInternal(
+  session: BrewSession,
+): Promise<{ session: BrewSession; sidecarPath: string }> {
+  const persistedSession = buildPersistedSessionObject(session);
+  const jsonText = JSON.stringify(persistedSession, null, 2);
+  const sidecarPath = await activeStorageAdapter.saveSessionJson(
+    session.sessionId,
+    jsonText,
+  );
+
+  // 補助ファイル（events.json / edits.json）が書ける場合は併せて同期保存
+  if (activeStorageAdapter.writeSessionAuxFile) {
+    if (persistedSession.processEvents) {
+      await activeStorageAdapter
+        .writeSessionAuxFile(
+          session.sessionId,
+          'events.json',
+          JSON.stringify(persistedSession.processEvents, null, 2),
+        )
+        .catch(err => {
+          logDiagnostic({
+            category: 'session',
+            level: 'warn',
+            code: 'session/aux-events-write-failed',
+            message:
+              err instanceof Error
+                ? err.message
+                : 'events.json の保存に失敗しました。',
+          });
+        });
+    }
+    if (
+      persistedSession.editHistory &&
+      persistedSession.editHistory.length > 0
+    ) {
+      await activeStorageAdapter
+        .writeSessionAuxFile(
+          session.sessionId,
+          'edits.json',
+          JSON.stringify(persistedSession.editHistory, null, 2),
+        )
+        .catch(err => {
+          logDiagnostic({
+            category: 'session',
+            level: 'warn',
+            code: 'session/aux-edits-write-failed',
+            message:
+              err instanceof Error
+                ? err.message
+                : 'edits.json の保存に失敗しました。',
+          });
+        });
+    }
+  }
+
+  return { session: persistedSession, sidecarPath };
+}
+
+async function readLatestSessionDirect(
+  sessionId: string,
+): Promise<BrewSession | null> {
+  const rawList = await activeStorageAdapter.readAllSessionsJson();
+  for (const raw of rawList) {
+    if (typeof raw !== 'string' || !raw.includes(sessionId)) {
+      continue;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        (parsed as Record<string, unknown>).sessionId === sessionId
+      ) {
+        return migrateBrewSession(parsed).session;
+      }
+    } catch {
+      // 他セッション破損は loadAllLocalBrewSessionsWithReport で報告
+    }
+  }
+  return null;
+}
+
 /**
  * BrewSession を session.json としてローカル保存する（非破壊で原本動画を変更しない）。
  * 同一 sessionId への並行書き込みを直列化する。
@@ -302,78 +400,75 @@ function sortSessionsByRecordedDesc(sessions: BrewSession[]): BrewSession[] {
 export async function saveBrewSession(
   session: BrewSession,
 ): Promise<{ session: BrewSession; sidecarPath: string }> {
-  return enqueueSessionOperation(session.sessionId, async () => {
-    const persistedSession: BrewSession = {
-      ...session,
-      persistenceState: {
-        video:
-          session.persistenceState?.video ??
-          (session.video.storageStatus === 'persisted'
-            ? 'persisted'
-            : 'temporary'),
-        metadata: 'saved',
-        telemetry: session.persistenceState?.telemetry ?? 'flushed',
-      },
-    };
-    const jsonText = JSON.stringify(persistedSession, null, 2);
-    const sidecarPath = await activeStorageAdapter.saveSessionJson(
-      session.sessionId,
-      jsonText,
-    );
+  return enqueueSessionOperation(session.sessionId, async () =>
+    writeSessionAndAuxInternal(session),
+  );
+}
 
-    // 補助ファイル（events.json / edits.json）が書ける場合は併せて同期保存
-    if (activeStorageAdapter.writeSessionAuxFile) {
-      if (persistedSession.processEvents) {
-        await activeStorageAdapter
-          .writeSessionAuxFile(
-            session.sessionId,
-            'events.json',
-            JSON.stringify(persistedSession.processEvents, null, 2),
-          )
-          .catch(err => {
-            logDiagnostic({
-              category: 'session',
-              level: 'warn',
-              code: 'session/aux-events-write-failed',
-              message:
-                err instanceof Error
-                  ? err.message
-                  : 'events.json の保存に失敗しました。',
-            });
-          });
-      }
-      if (
-        persistedSession.editHistory &&
-        persistedSession.editHistory.length > 0
-      ) {
-        await activeStorageAdapter
-          .writeSessionAuxFile(
-            session.sessionId,
-            'edits.json',
-            JSON.stringify(persistedSession.editHistory, null, 2),
-          )
-          .catch(err => {
-            logDiagnostic({
-              category: 'session',
-              level: 'warn',
-              code: 'session/aux-edits-write-failed',
-              message:
-                err instanceof Error
-                  ? err.message
-                  : 'edits.json の保存に失敗しました。',
-            });
-          });
-      }
+/**
+ * 最新の永続化済み BrewSession を読み込み、updater で部分適用して直列保存する（第2回レビュー §6）。
+ * 録画後処理や非同期解析の最終更新が、保存中にユーザーが編集した最新セッションを上書きしないことを保証する。
+ */
+export async function patchBrewSession(
+  sessionId: string,
+  updater: (latest: BrewSession) => BrewSession,
+  fallbackSession?: BrewSession,
+): Promise<BrewSession> {
+  return enqueueSessionOperation(sessionId, async () => {
+    const latestOnDisk = await readLatestSessionDirect(sessionId);
+    const base = latestOnDisk ?? fallbackSession;
+    if (!base) {
+      throw new BrewSessionPersistenceError(
+        'session/not-found',
+        `更新対象のセッション (${sessionId}) が見つかりません。`,
+      );
     }
-
-    return { session: persistedSession, sidecarPath };
+    const next = updater(base);
+    const saved = await writeSessionAndAuxInternal(next);
+    return saved.session;
   });
 }
 
 /**
+ * 指定 sessionId の最新 BrewSession をローカルストレージから読み込む。
+ */
+export async function readBrewSessionById(
+  sessionId: string,
+): Promise<BrewSession | null> {
+  return readLatestSessionDirect(sessionId);
+}
+
+/**
  * 高頻度センサーテレメトリを 1行1JSON の `telemetry.jsonl` として保存する（DATA_SCHEMA.md §6.1）。
+ * 記録が存在するのに書き込みブリッジが無い場合・失敗時は偽の成功を返さず明示エラーを送出する。
  */
 export async function saveSessionTelemetryJsonl(
+  sessionId: string,
+  records: readonly TelemetryRecord[],
+): Promise<string | null> {
+  if (records.length === 0) {
+    return null;
+  }
+  if (!activeStorageAdapter.writeSessionAuxFile) {
+    throw new BrewSessionPersistenceError(
+      'persistence/telemetry-unavailable',
+      `telemetry.jsonl (${sessionId}) の保存ブリッジが未リンクのため保存できません。`,
+    );
+  }
+  return enqueueSessionOperation(sessionId, async () => {
+    const content = records.map(r => JSON.stringify(r)).join('\n') + '\n';
+    return activeStorageAdapter.writeSessionAuxFile!(
+      sessionId,
+      'telemetry.jsonl',
+      content,
+    );
+  });
+}
+
+/**
+ * 録画中の障害復旧用テレメトリチェックポイントを保存する（第2回レビュー §6）。
+ */
+export async function saveSessionTelemetryCheckpoint(
   sessionId: string,
   records: readonly TelemetryRecord[],
 ): Promise<string | null> {
@@ -384,10 +479,38 @@ export async function saveSessionTelemetryJsonl(
     const content = records.map(r => JSON.stringify(r)).join('\n') + '\n';
     return activeStorageAdapter.writeSessionAuxFile!(
       sessionId,
-      'telemetry.jsonl',
+      'telemetry_checkpoint.jsonl',
       content,
     );
   });
+}
+
+export async function readSessionTelemetryCheckpoint(
+  sessionId: string,
+): Promise<TelemetryRecord[]> {
+  if (!activeStorageAdapter.readSessionAuxFile) {
+    return [];
+  }
+  const raw = await activeStorageAdapter.readSessionAuxFile(
+    sessionId,
+    'telemetry_checkpoint.jsonl',
+  );
+  if (!raw) {
+    return [];
+  }
+  const records: TelemetryRecord[] = [];
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    try {
+      records.push(JSON.parse(trimmed) as TelemetryRecord);
+    } catch {
+      // 破損チェックポイント行は無視し残りを復旧
+    }
+  }
+  return records;
 }
 
 export async function readSessionTelemetryJsonl(
@@ -401,7 +524,8 @@ export async function readSessionTelemetryJsonl(
     'telemetry.jsonl',
   );
   if (!raw) {
-    return [];
+    // 正式な telemetry.jsonl が無い場合はチェックポイントからの障害復旧を試行
+    return readSessionTelemetryCheckpoint(sessionId);
   }
   const records: TelemetryRecord[] = [];
   for (const line of raw.split('\n')) {
@@ -429,9 +553,12 @@ export async function readSessionTelemetryJsonl(
 export async function saveSessionObservationsJson(
   sessionId: string,
   bundle: SessionObservationsBundle,
-): Promise<string | null> {
+): Promise<string> {
   if (!activeStorageAdapter.writeSessionAuxFile) {
-    return null;
+    throw new BrewSessionPersistenceError(
+      'persistence/observations-unavailable',
+      `observations.json (${sessionId}) の保存ブリッジが未リンクのため保存できません。`,
+    );
   }
   return enqueueSessionOperation(sessionId, async () =>
     activeStorageAdapter.writeSessionAuxFile!(
@@ -440,6 +567,42 @@ export async function saveSessionObservationsJson(
       JSON.stringify(bundle, null, 2),
     ),
   );
+}
+
+export async function saveSessionAnalysisJobJson(
+  sessionId: string,
+  jobPayload: unknown,
+): Promise<string | null> {
+  if (!activeStorageAdapter.writeSessionAuxFile) {
+    return null;
+  }
+  return enqueueSessionOperation(sessionId, async () =>
+    activeStorageAdapter.writeSessionAuxFile!(
+      sessionId,
+      'analysis_job.json',
+      JSON.stringify(jobPayload, null, 2),
+    ),
+  );
+}
+
+export async function readSessionAnalysisJobJson<T>(
+  sessionId: string,
+): Promise<T | null> {
+  if (!activeStorageAdapter.readSessionAuxFile) {
+    return null;
+  }
+  const raw = await activeStorageAdapter.readSessionAuxFile(
+    sessionId,
+    'analysis_job.json',
+  );
+  if (!raw) {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function readSessionObservationsJson(
