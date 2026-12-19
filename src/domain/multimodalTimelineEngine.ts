@@ -35,7 +35,7 @@ import type {
  *   音声なし（マイク権限拒否）、認識未取得（空観測）のすべてを安全に処理する。
  * - 再解析適用時は `mergeReanalysisIntoSession` を経由し、ユーザー確定/修正値・論理削除イベントを絶対保護する。
  */
-export const MULTIMODAL_ENGINE_VERSION = 'multimodal-local-v1.1.0' as const;
+export const MULTIMODAL_ENGINE_VERSION = 'multimodal-local-v1.2.0' as const;
 
 export interface MultimodalFusionInput {
   readonly observations: SessionObservationsBundle;
@@ -46,6 +46,8 @@ export interface MultimodalFusionInput {
   readonly immersions?: readonly ImmersionIntervalRecord[];
   readonly purposeWeighings?: readonly PurposeWeighingRecord[];
   readonly unclassifiedWeightChanges?: readonly UnclassifiedWeightChangeRecord[];
+  /** BLE テレメトリから検出された Tare 実行時刻列（手動計量用途選択なしでも自動記録） */
+  readonly tareTimestampsMs?: readonly number[];
   readonly dataGaps?: readonly VideoSyncedDataGap[];
   readonly recordingDurationMs: number;
   readonly dripperModelLabel?: string | null;
@@ -296,27 +298,52 @@ export function runMultimodalTimelineFusion(
     }
   }
 
-  // 6. リンス水廃棄候補（リンス後の liquid_discard 音）
-  if (lastRinseEndMs !== null) {
-    const discardObs = audioObs.find(
-      a => a.eventClass === 'liquid_discard' && a.startMs >= lastRinseEndMs!,
-    );
-    if (discardObs) {
-      events.push({
-        eventId: `mm_discard_rinse_${discardObs.startMs}`,
-        eventType: 'discard_rinse_water',
-        startMs: discardObs.startMs,
-        endMs: discardObs.endMs,
-        pourIndex: null,
-        metrics: {},
-        source: 'estimated',
-        confidence: discardObs.confidence,
-        evidenceIds: [discardObs.observationId],
-        recognitionModelVersion: MULTIMODAL_ENGINE_VERSION,
-        confirmationStatus: 'unconfirmed',
-        revision: 1,
-      });
-    }
+  // 6. リンス水廃棄候補（リンス後、または手動選択なしでも liquid_discard 音が検出された場合）
+  const discardCandidates = audioObs.filter(
+    a =>
+      a.eventClass === 'liquid_discard' &&
+      (lastRinseEndMs === null || a.startMs >= lastRinseEndMs - 1000),
+  );
+  for (const [idx, discardObs] of discardCandidates.entries()) {
+    events.push({
+      eventId: `mm_discard_rinse_${idx + 1}_${discardObs.startMs}`,
+      eventType: 'discard_rinse_water',
+      startMs: discardObs.startMs,
+      endMs: discardObs.endMs,
+      pourIndex: null,
+      metrics: {},
+      source: 'estimated',
+      confidence: discardObs.confidence,
+      evidenceIds: [discardObs.observationId],
+      recognitionModelVersion: MULTIMODAL_ENGINE_VERSION,
+      confirmationStatus: 'unconfirmed',
+      revision: 1,
+    });
+  }
+
+  // 6b. BLE Tare イベント（手動の計量用途切替なしでも実測 Tare をタイムラインへ自動記録）
+  const uniqueTares = Array.from(
+    new Set(
+      (input.tareTimestampsMs ?? [])
+        .filter(t => Number.isFinite(t) && t >= 0)
+        .map(t => Math.round(t)),
+    ),
+  ).sort((a, b) => a - b);
+  for (const [idx, tareMs] of uniqueTares.entries()) {
+    events.push({
+      eventId: `mm_tare_${idx + 1}_${tareMs}`,
+      eventType: 'tare',
+      startMs: tareMs,
+      endMs: tareMs,
+      pourIndex: null,
+      metrics: {},
+      source: 'measured',
+      confidence: 0.98,
+      evidenceIds: [],
+      recognitionModelVersion: MULTIMODAL_ENGINE_VERSION,
+      confirmationStatus: 'unconfirmed',
+      revision: 1,
+    });
   }
 
   // 7. 粉投入候補（dry_grounds 視覚観測）
@@ -475,12 +502,31 @@ export function runMultimodalTimelineFusion(
     }
   }
 
-  for (const [idx, uw] of (input.unclassifiedWeightChanges ?? []).entries()) {
-    if (uw.deltaWeightGrams <= 0) {
-      continue;
+  // 視覚根拠（wet_grounds / pouring）により手動選択なしでも本抽出候補を識別できた件数を先読み（1投 vs 複数投の蒸らし判定用）
+  const visualConfirmedExtractionIndices: number[] = [];
+  const rawUnclassified = (input.unclassifiedWeightChanges ?? []).filter(
+    uw => uw.deltaWeightGrams > 0,
+  );
+  const firstGroundsTimestampMs = firstDryGrounds?.startMs ?? null;
+  for (let idx = 0; idx < rawUnclassified.length; idx++) {
+    const uw = rawUnclassified[idx]!;
+    const endMs = uw.endMs ?? uw.startMs;
+    const wetGroundsVis = findOverlappingVisual(visualObs, uw.startMs, endMs, [
+      'wet_grounds',
+    ]);
+    const pouringVisAfterGrounds =
+      firstGroundsTimestampMs !== null && uw.startMs >= firstGroundsTimestampMs
+        ? findOverlappingVisual(visualObs, uw.startMs, endMs, ['pouring'])
+        : [];
+    if (wetGroundsVis.length > 0 || pouringVisAfterGrounds.length > 0) {
+      visualConfirmedExtractionIndices.push(idx);
     }
-    // 視覚観測で豆・乾粉・濡れたペーパーが確認できた場合のみ根拠付き候補へ分類し、
-    // 根拠がなければ絶対に本抽出 (brew_pour) へ昇格させず unknown として保持する
+  }
+
+  let inferredPourCounter = sortedPours.length;
+  for (const [idx, uw] of rawUnclassified.entries()) {
+    // 視覚観測・音響観測の確かな根拠がある場合のみ候補へ分類し、
+    // 根拠が不十分な unknown 重量増加は絶対に本抽出 (brew_pour) へ捏造昇格させず unknown のまま保持する
     const endMs = uw.endMs ?? uw.startMs;
     const beanVis = findOverlappingVisual(visualObs, uw.startMs, endMs, [
       'whole_beans',
@@ -492,10 +538,31 @@ export function runMultimodalTimelineFusion(
       'dry_paper',
       'wet_paper',
     ]);
+    const wetGroundsVis = findOverlappingVisual(visualObs, uw.startMs, endMs, [
+      'wet_grounds',
+    ]);
+    const pouringVisAfterGrounds =
+      firstGroundsTimestampMs !== null && uw.startMs >= firstGroundsTimestampMs
+        ? findOverlappingVisual(visualObs, uw.startMs, endMs, ['pouring'])
+        : [];
+    const pourAudio = findOverlappingAudio(audioObs, uw.startMs, endMs, [
+      'water_pouring',
+    ]);
+    const followingDiscardAudio = audioObs.find(
+      a =>
+        a.eventClass === 'liquid_discard' &&
+        a.startMs >= endMs - 1500 &&
+        a.startMs <= endMs + 12000,
+    );
 
     let classifiedType: BrewProcessEventType = 'unknown';
-    let classifiedPurpose: 'beans' | 'grounds' | 'rinse_water' | 'unknown' =
-      'unknown';
+    let classifiedPurpose:
+      | 'beans'
+      | 'grounds'
+      | 'rinse_water'
+      | 'brew_water'
+      | 'unknown' = 'unknown';
+    let pourIndex: number | null = null;
     let evIds: string[] = [];
     let conf: number | null = null;
 
@@ -512,8 +579,50 @@ export function runMultimodalTimelineFusion(
     } else if (paperVis.length > 0) {
       classifiedType = 'paper_rinse';
       classifiedPurpose = 'rinse_water';
-      evIds = paperVis.map(v => v.observationId);
+      evIds = [
+        ...paperVis.map(v => v.observationId),
+        ...pourAudio.map(a => a.observationId),
+      ];
       conf = paperVis[0]?.confidence ?? null;
+    } else if (pourAudio.length > 0 && followingDiscardAudio) {
+      // 手動選択なし＋視覚モデル未配置でも、注湯音＋直後の液体廃棄音が揃えばリンス候補として識別（抽出湯量には含めない）
+      classifiedType = 'paper_rinse';
+      classifiedPurpose = 'rinse_water';
+      evIds = [
+        ...pourAudio.map(a => a.observationId),
+        followingDiscardAudio.observationId,
+      ];
+      conf = Math.min(
+        pourAudio[0]?.confidence ?? 0.72,
+        followingDiscardAudio.confidence ?? 0.72,
+      );
+    } else if (
+      wetGroundsVis.length > 0 ||
+      pouringVisAfterGrounds.length > 0
+    ) {
+      // 視覚状態認識で濡れた粉/粉投入後の注湯が確認できた場合のみ本抽出候補へ昇格
+      inferredPourCounter += 1;
+      pourIndex = inferredPourCounter;
+      const totalExtractionPours =
+        sortedPours.length + visualConfirmedExtractionIndices.length;
+      classifiedType = resolveExtractionPourEventType(
+        pourIndex,
+        totalExtractionPours,
+        pourIndex === 1 && totalExtractionPours >= 2,
+      );
+      classifiedPurpose = 'brew_water';
+      evIds = [
+        ...wetGroundsVis.map(v => v.observationId),
+        ...pouringVisAfterGrounds.map(v => v.observationId),
+        ...pourAudio.map(a => a.observationId),
+      ];
+      conf =
+        wetGroundsVis[0]?.confidence ??
+        pouringVisAfterGrounds[0]?.confidence ??
+        0.75;
+    } else {
+      // 判定不能な重量増加は unknown のまま保持し、重なった音響根拠IDのみ記録（RECORDで1タップ確定可能）
+      evIds = pourAudio.map(a => a.observationId);
     }
 
     events.push({
@@ -521,7 +630,7 @@ export function runMultimodalTimelineFusion(
       eventType: classifiedType,
       startMs: uw.startMs,
       endMs: uw.endMs,
-      pourIndex: null,
+      pourIndex,
       metrics: {
         startWeightGrams: uw.startWeightGrams,
         endWeightGrams: uw.endWeightGrams,

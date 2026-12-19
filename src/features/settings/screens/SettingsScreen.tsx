@@ -9,6 +9,12 @@ import {
 } from 'react-native';
 import type { BrewSession } from '../../../domain/brewSession';
 import {
+  exportConfirmedSessionsForTraining,
+  TrainingDataLicenseType,
+  TrainingExportResult,
+} from '../../analysis/services/trainingDatasetExportService';
+import { isNativeMediaAnalysisBridgeLinked } from '../../../platform/mediaAnalysisService';
+import {
   checkAvailableStorage,
   StorageCheckResult,
 } from '../../../platform/storageService';
@@ -83,12 +89,56 @@ export function SettingsScreen({
   const isPortrait = height > width;
 
   const [developerModeOpen, setDeveloperModeOpen] = useState<boolean>(false);
+  const [trainingConsentChecked, setTrainingConsentChecked] =
+    useState<boolean>(false);
+  const [trainingLicenseType, setTrainingLicenseType] =
+    useState<TrainingDataLicenseType>('self-captured-commercial-ok');
+  const [trainingExportBusy, setTrainingExportBusy] = useState<boolean>(false);
+  const [trainingExportResult, setTrainingExportResult] =
+    useState<TrainingExportResult | null>(null);
+  const [trainingExportError, setTrainingExportError] = useState<string | null>(
+    null,
+  );
   const [diagnosticLogs, setDiagnosticLogs] = useState<
     readonly DiagnosticLogEntry[]
   >(() => getDiagnosticLogs());
   const [storageInfo, setStorageInfo] = useState<StorageCheckResult | null>(
     null,
   );
+
+  const mediaAnalysisBridgeLinked = isNativeMediaAnalysisBridgeLinked();
+  const confirmedEventTotal = ownSessions.reduce(
+    (sum, s) =>
+      sum +
+      (s.processEvents ?? []).filter(
+        ev =>
+          !ev.deletedByUser &&
+          (ev.confirmationStatus === 'confirmed' ||
+            ev.confirmationStatus === 'edited'),
+      ).length,
+    0,
+  );
+
+  const handleExportTrainingDataset = async () => {
+    setTrainingExportError(null);
+    setTrainingExportBusy(true);
+    try {
+      const res = await exportConfirmedSessionsForTraining(ownSessions, {
+        consentConfirmed: trainingConsentChecked,
+        licenseType: trainingLicenseType,
+        confirmedOnly: true,
+      });
+      setTrainingExportResult(res);
+    } catch (err) {
+      setTrainingExportError(
+        err instanceof Error
+          ? err.message
+          : '学習データのローカル書き出しに失敗しました。',
+      );
+    } finally {
+      setTrainingExportBusy(false);
+    }
+  };
 
   useEffect(() => {
     const unsubscribe = subscribeDiagnosticLogs(entries => {
@@ -427,10 +477,145 @@ export function SettingsScreen({
                   </Text>
                 </View>
                 <View style={styles.kvRow}>
+                  <Text style={styles.kvKey}>ネイティブメディア抽出</Text>
+                  <Text
+                    style={[
+                      styles.kvVal,
+                      mediaAnalysisBridgeLinked && styles.kvValAccent,
+                    ]}>
+                    {mediaAnalysisBridgeLinked
+                      ? 'MediaAnalysisBridge 接続済'
+                      : '未リンク（ネイティブ再ビルド要）'}
+                  </Text>
+                </View>
+                <View style={styles.kvRow}>
                   <Text style={styles.kvKey}>BLE診断</Text>
                   <Text style={styles.kvVal} numberOfLines={2}>
                     {cameraStatus.scaleDiagnosticMessage}
                   </Text>
+                </View>
+
+                {/* 開発者専用：学習データ収集・Colab互換ローカル書き出し（通常画面非表示・外部送信なし） */}
+                <View style={styles.devTrainingBox}>
+                  <Text style={styles.devSubTitle}>
+                    学習データ収集・Colab書き出し（ローカル専用）
+                  </Text>
+                  <Text style={styles.hintText}>
+                    RECORDで確定・修正した工程区間（現在 {confirmedEventTotal}{' '}
+                    件）から、画像フレーム・ROI切り出し・WAV音声クリップ・音響特徴・BLEセンサー窓を
+                    sessionId 単位で Train / Val / Test
+                    リーク防止分割して端末内へ出力します。外部送信は行いません。
+                  </Text>
+
+                  <View style={styles.kvRow}>
+                    <Text style={styles.kvKey}>利用許諾区分</Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="学習データの利用許諾区分を切替"
+                      style={styles.togglePill}
+                      onPress={() =>
+                        setTrainingLicenseType(prev =>
+                          prev === 'self-captured-commercial-ok'
+                            ? 'self-captured-research-only'
+                            : 'self-captured-commercial-ok',
+                        )
+                      }>
+                      <Text style={styles.togglePillText}>
+                        {trainingLicenseType === 'self-captured-commercial-ok'
+                          ? '自前撮影（商用可）'
+                          : '自前撮影（検証限定）'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.kvRow}>
+                    <Text style={styles.kvKey}>本人の明示的利用許諾</Text>
+                    <TouchableOpacity
+                      accessibilityRole="switch"
+                      accessibilityLabel="学習データ書き出しの本人同意を切替"
+                      accessibilityState={{ checked: trainingConsentChecked }}
+                      style={[
+                        styles.togglePill,
+                        trainingConsentChecked && styles.togglePillActive,
+                      ]}
+                      onPress={() =>
+                        setTrainingConsentChecked(prev => !prev)
+                      }>
+                      <Text
+                        style={[
+                          styles.togglePillText,
+                          trainingConsentChecked && styles.togglePillTextActive,
+                        ]}>
+                        {trainingConsentChecked ? '同意済み' : '未同意'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="確定済みセッションから学習データをローカル書き出し"
+                      disabled={
+                        trainingExportBusy ||
+                        !trainingConsentChecked ||
+                        confirmedEventTotal === 0
+                      }
+                      style={[
+                        styles.togglePill,
+                        trainingConsentChecked &&
+                          confirmedEventTotal > 0 &&
+                          styles.togglePillActive,
+                        (!trainingConsentChecked ||
+                          confirmedEventTotal === 0 ||
+                          trainingExportBusy) &&
+                          styles.togglePillDisabled,
+                      ]}
+                      onPress={() => {
+                        handleExportTrainingDataset().catch(() => {});
+                      }}>
+                      <Text
+                        style={[
+                          styles.togglePillText,
+                          trainingConsentChecked &&
+                            confirmedEventTotal > 0 &&
+                            styles.togglePillTextActive,
+                        ]}>
+                        {trainingExportBusy
+                          ? '抽出・書き出し中...'
+                          : 'Colab用データセットをローカル出力'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {trainingExportError ? (
+                    <Text style={styles.devErrorText}>
+                      {trainingExportError}
+                    </Text>
+                  ) : null}
+
+                  {trainingExportResult ? (
+                    <View style={styles.devSuccessBox}>
+                      <Text style={styles.devSuccessTitle}>
+                        出力完了: {trainingExportResult.manifest.exportId}
+                      </Text>
+                      <Text style={styles.hintText}>
+                        対象 {trainingExportResult.manifest.counts.sessions}{' '}
+                        セッション / 工程{' '}
+                        {trainingExportResult.manifest.counts.processSegments}{' '}
+                        / 画像{' '}
+                        {trainingExportResult.manifest.counts.visualFrames} /
+                        音声 {trainingExportResult.manifest.counts.audioClips}
+                        （分割リーク検証:{' '}
+                        {trainingExportResult.manifest.splitLeakVerified
+                          ? 'OK'
+                          : 'NG'}
+                        ）
+                      </Text>
+                      <Text style={styles.hintText} numberOfLines={2}>
+                        出力先: {trainingExportResult.manifest.exportDir}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.logHeaderRow}>
@@ -619,6 +804,36 @@ const styles = StyleSheet.create({
   },
   togglePillTextActive: {
     color: '#FFFFFF',
+  },
+  togglePillDisabled: {
+    opacity: 0.45,
+  },
+  devTrainingBox: {
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 6,
+    backgroundColor: APP_THEME.surface0,
+    borderWidth: 1,
+    borderColor: APP_THEME.edge,
+    gap: 6,
+  },
+  devErrorText: {
+    color: APP_THEME.vermilion,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  devSuccessBox: {
+    padding: 8,
+    borderRadius: 5,
+    backgroundColor: APP_THEME.surface2,
+    borderWidth: 1,
+    borderColor: APP_THEME.acidLime,
+    gap: 3,
+  },
+  devSuccessTitle: {
+    color: APP_THEME.acidLime,
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   queueList: {
     gap: 6,

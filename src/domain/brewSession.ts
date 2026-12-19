@@ -275,6 +275,10 @@ export interface SessionAnalysisMeta {
   readonly updatedAtIso: string | null;
   readonly completedAtIso: string | null;
   readonly errorMessage: string | null;
+  /** analysis_job.json の永続化が成功しており再起動後に復旧可能か（第3回レビュー §5） */
+  readonly recoverable?: boolean;
+  /** analysis_job.json 保存に失敗した場合の診断理由 */
+  readonly jobPersistenceError?: string | null;
   readonly completeness: AnalysisDataCompleteness;
 }
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { BrewSession } from '../domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../domain/communityBrewSamples';
 import {
+  notifySessionDeletedForAnalysis,
   resumeIncompletePostCaptureAnalyses,
   runPostCaptureAnalysisPipeline,
 } from '../features/analysis/services/postCaptureAnalysisService';
@@ -216,6 +217,7 @@ export function AppShell({
   const handleReanalyzeSession = useCallback(
     async (session: BrewSession): Promise<void> => {
       await runPostCaptureAnalysisPipeline(session, {
+        onDuplicate: 'restart',
         onSessionUpdated: updated => {
           setOwnSessions(prev =>
             prev.map(s => (s.sessionId === updated.sessionId ? updated : s)),
@@ -227,6 +229,8 @@ export function AppShell({
   );
 
   const handleDeleteSession = useCallback(async (sessionId: string) => {
+    // 実行中の撮影後解析を即座に中断し、削除済みセッションの復活書き込みを防止（第3回レビュー §5）
+    notifySessionDeletedForAnalysis(sessionId);
     await deleteBrewSession(sessionId);
     setOwnSessions(prev => prev.filter(s => s.sessionId !== sessionId));
     setSelectedLibrarySessionId(prev => (prev === sessionId ? null : prev));

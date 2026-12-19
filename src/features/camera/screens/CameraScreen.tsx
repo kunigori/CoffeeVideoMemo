@@ -170,6 +170,8 @@ export function CameraScreen({
   );
   const autoScanRunningRef = useRef<boolean>(false);
   const autoScanAttemptsRef = useRef<number>(0);
+  // 現在アクティブな撮影セッションIDトークン（過去撮影のバックグラウンド解析完了が新規撮影のUIを上書きするのを防止 / 第3回レビュー §5）
+  const activeCaptureTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     setLocalCaptureMode(appSettings.captureMode);
@@ -693,6 +695,9 @@ export function CameraScreen({
 
       const recButtonPressedMonotonicMs = getMonotonicTimeMs();
       const recordingSessionId = generateBrewSessionId(Date.now());
+      activeCaptureTokenRef.current = recordingSessionId;
+      const isCurrentCapture = () =>
+        activeCaptureTokenRef.current === recordingSessionId;
       const { startedAtMonotonicMs, startedAtEpochMs, resolvedRecordingMode } =
         startRecordingSession({
           recorder: cameraRef.current,
@@ -708,18 +713,20 @@ export function CameraScreen({
             onFinished: info => {
               clearElapsedTimer();
               recordingStartMonotonicRef.current = null;
-              setElapsedMs(info.measuredDurationMs);
               const syncOutput = finishRecordingSync();
               const scaleTelemetryLog = syncOutput.scaleLog;
               const enrichedInfo: RecordedVideoInfo = {
                 ...info,
                 scaleTelemetryLog,
               };
-              setLastRecordedVideo(enrichedInfo);
-              setRecordingStatus('completed');
-              setRecordingError(null);
-              setSavePipelineState('saving');
-              setSavePipelineMessage('保存中...');
+              if (isCurrentCapture()) {
+                setElapsedMs(info.measuredDurationMs);
+                setLastRecordedVideo(enrichedInfo);
+                setRecordingStatus('completed');
+                setRecordingError(null);
+                setSavePipelineState('saving');
+                setSavePipelineMessage('保存中...');
+              }
 
               const latestOcr = beanOcrResultRef.current;
               const bestMatch = latestOcr?.matchOutput?.bestMatch ?? null;
@@ -798,9 +805,11 @@ export function CameraScreen({
                     err instanceof Error
                       ? err.message
                       : 'session.json 保存に失敗しました。';
-                  setRecordingError(message);
-                  setSavePipelineState('error');
-                  setSavePipelineMessage('メタデータ保存失敗');
+                  if (isCurrentCapture()) {
+                    setRecordingError(message);
+                    setSavePipelineState('error');
+                    setSavePipelineMessage('メタデータ保存失敗');
+                  }
                   logDiagnostic({
                     category: 'session',
                     level: 'error',
@@ -824,7 +833,9 @@ export function CameraScreen({
                       err instanceof Error
                         ? err.message
                         : 'telemetry.jsonl 保存失敗';
-                    setRecordingError(`テレメトリ保存失敗: ${msg}`);
+                    if (isCurrentCapture()) {
+                      setRecordingError(`テレメトリ保存失敗: ${msg}`);
+                    }
                     logDiagnostic({
                       category: 'session',
                       level: 'error',
@@ -863,24 +874,28 @@ export function CameraScreen({
                 const videoMetrics =
                   metricsRes.status === 'fulfilled' ? metricsRes.value : null;
 
-                if (videoMetrics?.hasFrameDropWarning) {
+                if (videoMetrics?.hasFrameDropWarning && isCurrentCapture()) {
                   setMeasuredFpsNotice(
                     `実測 ${videoMetrics.nominalFps.toFixed(1)}fps (低下)`,
                   );
                 }
 
                 if (videoPersisted) {
-                  setLastRecordedVideo({
-                    ...persistedInfo,
-                    scaleTelemetryLog,
-                  });
+                  if (isCurrentCapture()) {
+                    setLastRecordedVideo({
+                      ...persistedInfo,
+                      scaleTelemetryLog,
+                    });
+                  }
                 } else {
                   const err = persistRes.reason;
                   const message =
                     err instanceof Error
                       ? err.message
                       : '写真フォルダへの保存に失敗しました（一時ファイルのみ保持）。';
-                  setRecordingError(message);
+                  if (isCurrentCapture()) {
+                    setRecordingError(message);
+                  }
                   logDiagnostic({
                     category: 'storage',
                     level: 'error',
@@ -968,9 +983,27 @@ export function CameraScreen({
                 }
 
                 // 6. 撮影後オンデバイスAI解析パイプライン（observations.json 保存 + applyPostCaptureReanalysis + MEDIA/RECORD 反映）
+                const allCoreAssetsPersisted =
+                  videoPersisted &&
+                  telemetryState !== 'failed' &&
+                  finalMetadataSaved;
+                const partialFailureLabel = !videoPersisted
+                  ? '動画保存失敗'
+                  : telemetryState === 'failed'
+                    ? 'テレメトリ保存失敗'
+                    : '一部保存失敗';
+
                 if (metadataSavedOk || finalMetadataSaved) {
-                  setSavePipelineState('analyzing');
-                  setSavePipelineMessage('保存済 • 解析中...');
+                  if (isCurrentCapture()) {
+                    // 第3回レビュー §5: 動画またはテレメトリ保存失敗時に「保存済」と偽表示しない
+                    if (allCoreAssetsPersisted) {
+                      setSavePipelineState('analyzing');
+                      setSavePipelineMessage('保存済 • 解析中...');
+                    } else {
+                      setSavePipelineState('partial-error');
+                      setSavePipelineMessage(`${partialFailureLabel} • 解析中...`);
+                    }
+                  }
                   const analysisResult = await runPostCaptureAnalysisPipeline(
                     patchedSession,
                     {
@@ -980,29 +1013,29 @@ export function CameraScreen({
                       },
                     },
                   );
-                  if (
-                    !videoPersisted ||
-                    telemetryState === 'failed' ||
-                    !finalMetadataSaved
-                  ) {
-                    setSavePipelineState('error');
-                    setSavePipelineMessage('一部保存失敗あり');
-                  } else if (analysisResult.status === 'failed') {
-                    setSavePipelineState('saved');
-                    setSavePipelineMessage('保存完了（解析再試行可）');
-                  } else {
-                    setSavePipelineState('saved');
-                    setSavePipelineMessage('保存完了');
+                  if (isCurrentCapture()) {
+                    if (!allCoreAssetsPersisted) {
+                      setSavePipelineState('error');
+                      setSavePipelineMessage(`${partialFailureLabel}あり`);
+                    } else if (analysisResult.status === 'failed') {
+                      setSavePipelineState('saved');
+                      setSavePipelineMessage('保存完了（解析再試行可）');
+                    } else {
+                      setSavePipelineState('saved');
+                      setSavePipelineMessage('保存完了');
+                    }
                   }
-                } else {
+                } else if (isCurrentCapture()) {
                   setSavePipelineState('error');
                   setSavePipelineMessage('保存失敗');
                 }
               };
 
               runFinalizeAndAnalyze().catch(err => {
-                setSavePipelineState('error');
-                setSavePipelineMessage('保存後処理エラー');
+                if (isCurrentCapture()) {
+                  setSavePipelineState('error');
+                  setSavePipelineMessage('保存後処理エラー');
+                }
                 logDiagnostic({
                   category: 'storage',
                   level: 'error',
@@ -1034,6 +1067,7 @@ export function CameraScreen({
       startElapsedTimer(startedAtMonotonicMs);
       beginRecordingSync(startedAtMonotonicMs, startedAtEpochMs, {
         sessionId: recordingSessionId,
+        initialWeighingContext: 'unknown',
         onTelemetryCheckpoint: (sid, records) => {
           saveSessionTelemetryCheckpoint(sid, records).catch(() => {});
         },

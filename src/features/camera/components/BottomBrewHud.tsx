@@ -11,6 +11,7 @@ export type SavePipelineUiState =
   | 'idle'
   | 'saving'
   | 'analyzing'
+  | 'partial-error'
   | 'saved'
   | 'error';
 
@@ -183,7 +184,19 @@ export function BottomBrewHud({
                 {savePipelineMessage ?? '保存済 • 解析中...'}
               </Text>
             </TouchableOpacity>
-          ) : lastRecordedVideo ? (
+          ) : savePipelineState === 'partial-error' ||
+            savePipelineState === 'error' ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="保存エラー詳細を確認するため記録一覧を開く"
+              activeOpacity={0.82}
+              style={styles.saveErrorPill}
+              onPress={onOpenLibrary}>
+              <Text style={styles.saveErrorPillText} numberOfLines={1}>
+                {savePipelineMessage ?? '一部保存失敗あり'}
+              </Text>
+            </TouchableOpacity>
+          ) : savePipelineState === 'saved' && lastRecordedVideo ? (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="記録一覧を開く"
@@ -191,7 +204,8 @@ export function BottomBrewHud({
               style={styles.savedToast}
               onPress={onOpenLibrary}>
               <Text style={styles.savedToastText} numberOfLines={1}>
-                保存完了 ({lastRecordedVideo.durationSec.toFixed(1)}s)
+                {savePipelineMessage ?? '保存完了'} (
+                {lastRecordedVideo.durationSec.toFixed(1)}s)
                 {measuredFpsNotice ? ` • ${measuredFpsNotice}` : ''}
               </Text>
             </TouchableOpacity>
@@ -297,6 +311,20 @@ const styles = StyleSheet.create({
     maxWidth: '46%',
   },
   savingPillText: {
+    color: BREW_THEME.ivory,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  saveErrorPill: {
+    backgroundColor: 'rgba(229, 75, 53, 0.24)',
+    borderWidth: 1,
+    borderColor: BREW_THEME.verm,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    maxWidth: '46%',
+  },
+  saveErrorPillText: {
     color: BREW_THEME.ivory,
     fontSize: 11,
     fontWeight: '800',

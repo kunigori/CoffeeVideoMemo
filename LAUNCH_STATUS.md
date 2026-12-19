@@ -1,6 +1,6 @@
 # CoffeeVideoMemo — 実装・実機検証状況＆残課題（LAUNCH_STATUS.md）
 
-> 最終更新: 2026-12-19（第2回コードレビュー追加改修反映）  
+> 最終更新: 2026-12-19（第3回レビュー追加改修反映・基準コミット `08a8d69` 上に構築）  
 > 原則: **根拠のない進捗率（% 表記）を使用しない。** 関数の定義や単体テストの存在だけで機能完了と判断せず、すべての機能を実コードの呼び出し経路・テスト結果・実機検証実績に基づき **実装到達段階（5段階＋未実装/ダミー/確認不能）** と **iOS / Android 実機検証状況**に厳格分離して記録する。
 
 ---
@@ -44,12 +44,12 @@
 | 機能 | 実装到達段階 | iOS 実機検証 | Android 実機検証 | 実呼び出し元・根拠 |
 | --- | --- | --- | --- | --- |
 | TIMEMORE TES017 BLE 接続・デコード・Tare | **統合テスト済み** | 未検証 | 未検証 | `AppShell.tsx` → `useTimemoreScale.ts` → `timemoreScaleService.ts`（タブ切替保持・実機パケット検証はPhase F） |
-| 計量用途管理（7状態・`unknown` 初期値・非抽出分離） | **統合テスト済み** | 未検証 | 未検証 | `useTimemoreScale.ts`（初期値 `unknown`）↔ `CameraScreen.tsx` / `TopStatusHud.tsx` / `BottomBrewHud.tsx` で `setWeighingContext()` 実接続。`unknown` / `beans` / `rinse_water(120g)` を本抽出 `250g` から分離することをアプリ実経路統合テスト済 |
+| 計量用途管理（7状態・`unknown` 初期値・次回非引継ぎ・手動レス両立） | **統合テスト済み** | 未検証 | 未検証 | `useTimemoreScale.ts`（録画開始/終了時に `unknown` へ自動リセット）↔ `CameraScreen.tsx` / `multimodalTimelineEngine.ts`。手動選択あり／なし両経路で12工程フルセッション検証済（判定不能な重量増加は `unknown` 保持・捏造禁止） |
 | 1投式 vs 複数投（蒸らし）判定・任意投数状態マシン | **統合テスト済み** | 未検証 | 未検証 | `pourStateMachine.ts` / `brewSession.ts`（1投式を無条件で `bloom_pour` にしない・2投以上で確認） |
 | `BrewSession` v2 拡張指標（豆/粉重量・ロス・挽き目・抽出方式・フィルター・水質・抽出液・TDS・抽出率） | **統合テスト済み** | 未検証 | 未検証 | `brewSession.ts` ↔ `RecordMetadataEditor.tsx`（未取得値 `null`・一部注湯量不明時は総注湯量 `null` 確定禁止） |
 | 実行時 JSON バリデーション・旧スキーマ移行 | **統合テスト済み** | 未検証 | 未検証 | `brewSessionRepository.ts` → `migrateBrewSession` → `validateBrewSessionRuntime`（不正イベント配列・未対応将来スキーマ `3.0.0` を安全拒否） |
 | 再解析・集計一元再計算（部分再解析保護・種別変更重複防止） | **統合テスト済み** | 未検証 | 未検証 | `mergeReanalysisIntoSession` / `recalculateSessionAggregates`（豆/粉重量・グラインド時間・リンス水量・蒸らし時間・抽出時間・総注湯量・注湯回数・比率を再計算、ユーザー確定値保護） |
-| ローカル永続保存・競合保護・チェックポイント復旧 | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx` → `saveBrewSession` / `patchBrewSession` / `saveSessionTelemetryJsonl` / `saveSessionTelemetryCheckpoint`（保存中/保存完了UI分離・テレメトリ保存失敗時に `flushed` にしない・保存中のユーザー編集を失わない・一時動画は永続記録後に削除） |
+| ローカル永続保存・競合保護・チェックポイント復旧 | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx` / `BottomBrewHud.tsx` / `AppShell.tsx` → `patchBrewSession`（動画/テレメトリ保存失敗時に「保存済」「保存完了」と偽表示しない・新規撮影開始時に過去解析がUI上書きしない・重複解析排他・解析中削除で復活しない・`analysis_job.json`保存失敗を`recoverable: false`へ反映） |
 | `coffee-master/` 正規化マスタ＆検証スクリプト | **単体ロジック実装** | — | — | 193ロースター・227拠点・83産地・8商品・30国。`npm run validate:master` PASS（商品数は8件のみ） |
 
 ### 2.3 オンデバイス AI 認識・撮影後解析・学習基盤（完全オフライン・外部 API 不使用）
@@ -59,10 +59,11 @@
 | 豆袋 OCR & `coffee-master/` 照合 | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` → `beanOcrService.ts` → `beanMatcher.ts`（Android ML Kit 日本語依存＆EXIF 補正追加済） |
 | 器具識別 TFLite（`mill` / `dripper` 既存2モデル維持） | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` / `postCaptureAnalysisService.ts` → `equipmentInferenceService.ts` → iOS `EquipmentTFLiteBridge.swift` / Android `CameraViewModule`（SHA-256・Xcode登録検証済） |
 | 初版 TFLite モデルの学習精度・再現性 | **確認不能** | 未検証 | 未検証 | `ml/output/*.tflite` は存在するが初版学習ログ・混同行列・データセット一覧が未保存（再学習時は `ml/runs/` 必須） |
-| 撮影後AI解析パイプライン（12ステップ・進捗/失敗/中断/再試行/再起動再開） | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx`・`AppShell.tsx`・`LibraryScreen.tsx` → `postCaptureAnalysisService.ts` → `saveSessionObservationsJson()` + `applyPostCaptureReanalysis()` + `patchBrewSession()`（未配置モデル時はダミー生成なし） |
-| 器具・内容物の状態認識（9状態モデル本体） | **データ契約のみ実装** | 未検証 | 未検証 | `DRIPPER_VISUAL_STATES`・`mediaAnalysisService.ts`・`postCaptureAnalysisService.ts` 接続済。**学習用実画像データ 0 件のため専用 `.tflite` モデル本体は未学習・未配置**（ダミー生成禁止） |
-| 音響イベント認識（8クラス・周波数特徴分類器 / 学習モデル本体） | **統合テスト済み（周波数特徴分類器・パイプライン） / データ契約のみ実装（専用TFLiteモデル本体・ネイティブ音声抽出器）** | 未検証 | 未検証 | `classifyAudioEventsFromSpectralFrames`（帯域比・重心・平坦度・周期性）を `postCaptureAnalysisService.ts` へ接続・グラインド開始/終了イベント生成を統合テスト済。**学習用実音声データ 0 件のため専用 `.tflite` モデル本体およびネイティブ音声抽出ブリッジは未実装** |
-| ネイティブ動画フレーム抽出・音声スペクトル抽出ブリッジ | **未実装（TS境界・フォールバック接続済）** | 未実装 | 未実装 | `mediaAnalysisService.ts` にネイティブ呼び出し境界を定義済。実機フレーム/音声抽出の Swift / Kotlin 実装は次段階（未リンク時はダミー生成せず `available: false` で安全動作） |
+| 撮影後AI解析パイプライン（12ステップ・進捗/失敗/中断/再試行/再起動再開・競合保護） | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx`・`AppShell.tsx`・`LibraryScreen.tsx` → `postCaptureAnalysisService.ts` → `saveSessionObservationsJson()` + `applyPostCaptureReanalysis()` + `patchBrewSession(requireExistingOnDisk: true)`（適応サンプリングで長時間動画終端までカバー・一時JPEG自動削除・未配置モデル時はダミー生成なし） |
+| ネイティブ動画フレーム抽出・音声スペクトル抽出ブリッジ（iOS / Android） | **統合テスト済み（macOS Swift AVFoundation+vDSP 実MP4検証済 / Android Kotlin 実装・登録済）** | 未検証（Xcode実機ビルド未実施） | 未検証（ローカルJDK未導入のためGradle実ビルド・実機未実施） | iOS: `MediaAnalysisCore.swift` / `MediaAnalysisBridge.swift` / `.m`（`project.pbxproj`登録済、実MP4 160秒・無音・縦90度回転・ROI・WAV・中断・一時削除・ピークRSS 41.6MB検証済）。Android: `MediaAnalysisModule.kt` / `MediaAnalysisPackage.kt`（`MainApplication.kt`登録済）。TS: `mediaAnalysisService.ts` |
+| 開発者モード学習データ収集・Colab互換ローカル書き出し | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発者モード折りたたみ内のみ・通常画面非表示）→ `trainingDatasetExportService.ts` → `MediaAnalysisBridge`（本人同意必須・外部送信ゼロ・状態/工程/音響ラベル分離・`sessionId` グループ分割リーク検証済）＋ `ml/train_coffee_models.py` |
+| 器具・内容物の状態認識（9状態モデル本体） | **データ契約＋学習パイプライン実装（モデル本体未学習）** | 未検証 | 未検証 | `DRIPPER_VISUAL_STATES`・`mediaAnalysisService.ts`・`postCaptureAnalysisService.ts`・`ml/train_coffee_models.py` 実装済。**実機撮影コーヒー動画データ 0 件のため専用 `.tflite` モデル本体は未学習・未配置**（ダミー生成禁止） |
+| 音響イベント認識（8クラス・周波数特徴分類器 / 学習モデル本体） | **統合テスト済み（実MP4+vDSP特徴分類器・パイプライン） / 未学習（専用TFLite/YAMNetモデル本体）** | 未検証 | 未検証 | `MediaAnalysisCore.swift` (vDSP) → `classifyAudioEventsFromSpectralFrames`（帯域比・重心・アクティブ帯域平坦度・周期変調）を実MP4 4種で評価・校正済。**実コーヒー録音データ 0 件のため YAMNet/Log-Mel 専用 `.tflite` モデル本体は未学習** |
 
 ### 2.4 MEDIA / RECORD / MAP / SETTINGS
 
@@ -80,21 +81,24 @@
 ## 3. 未実施・引き継ぎ残課題（次チャット必読）
 
 1. **iOS / Android 実機ビルド・実機通し検証（未実施 — Phase F）:**
-   - 実 AE ロック、4K・30fps 固定録画の実測 FPS・発熱・バッテリー、TES017 BLE 実パケット、音声・動画 PTS・BLE 同期、豆 OCR、TFLite 器具認識、MEDIA 再生・iOS 書き出し、Google Maps 実タイル描画。
-2. **ネイティブ撮影後メディア抽出ブリッジの実装（Swift / Kotlin）:**
-   - `AVAssetImageGenerator` / `AVAssetReader`（iOS）および `MediaMetadataRetriever` / `MediaExtractor` + FFT（Android）による動画フレーム抽出・音声スペクトル特徴抽出を `mediaAnalysisService.ts` の境界へ接続。
-3. **独立 AI モデルの学習データ収集・学習・評価（`ml/runs/` 保存必須）:**
-   - **器具・内容物状態認識（9 状態）:** 実機サイドビュー実写データ 0 件のため未学習（詳細は [RECOGNITION.md](./RECOGNITION.md) §2.2）。
-   - **音響イベント認識（8 クラス）:** 実機音声データ 0 件のため未学習（詳細は [RECOGNITION.md](./RECOGNITION.md) §2.3）。
+   - iOS Xcode 実機ビルドおよび Android（JDK導入後）Gradle 実機ビルドでの `MediaAnalysisBridge` 動作、`ph://` / `content://` 解決、実 AE ロック、4K・30fps 固定録画の実測 FPS・発熱・バッテリー、TES017 BLE 実パケット、音声・動画 PTS・BLE 同期、豆 OCR、TFLite 器具認識、MEDIA 再生・iOS 書き出し、Google Maps 実タイル描画。
+2. **実撮影コーヒー動画での 12 工程評価＆独立 AI モデル学習（`ml/runs/` 保存必須）:**
+   - **器具・内容物状態認識（9 状態）:** 実機横画面の実撮影データ 0 件のため未学習（開発者モードの学習データ書き出しで収集後、`ml/train_coffee_models.py --task visual_state` を実行）。
+   - **音響イベント認識（8 クラス）:** 実環境での電動/手挽きグラインダー・注湯・リンス廃棄・会話/BGM 入り録音データ 0 件のため専用 YAMNet/Log-Mel TFLite 未学習（開発者モードで収集後、`ml/train_coffee_models.py --task audio_event --use-yamnet` を実行）。
    - **既存透明樹脂ドリッパー再チューニング＆商用データ移行:** `cafec_flower` / `april_plastic_brewer` の実写追加＋商用許諾済みデータへの完全置換。
-4. **Android オフライン動画書き出し合成（Media3 Transformer 等）:**
+3. **Android オフライン動画書き出し合成（Media3 Transformer 等）:**
    - 未実装。実装完了まで Android UI 上で未対応表示を維持する。
 
 ---
 
 ## 4. 人間が実施すべき作業（AI だけでは完結できない項目）
 
-1. **Google Maps API キー発行・設定:** Google Cloud Console で Maps SDK for iOS / Android を有効化し、iOS `Info.plist` / Android `gradle.properties` へ設定。
-2. **Apple / Google 署名・ストア準備:** Xcode Signing、Apple Developer Program / Google Play Console、アプリアイコン、プライバシーポリシー・利用規約。
-3. **実機ハードウェア試験:** 実 iPhone / Android ＋ TIMEMORE TES017 ＋ 実ドリッパー/ミル/豆袋での連続録画・BLE 実パケット・認識精度確認。
-4. **商用利用可能な自前データセット撮影・録音:** 横向き撮影環境での器具・9 状態映像・8 クラス音声データの収集。
+1. **実機ビルド環境整備＆実機投入:**
+   - **iOS:** Xcode で `ios/CoffeeVideoMemo.xcworkspace` を開き（必要に応じ `pod install`）、実 iPhone へビルド・インストールして実機検証を実施。
+   - **Android:** JDK 17 をインストールして `ANDROID_HOME` を設定し、`cd android && ./gradlew :app:assembleDebug` でビルド・実 Android 端末へインストールして検証。
+2. **実撮影 12 工程コーヒー動画の収録と検証（TES017 実機接続）:**
+   - 実際のキッチン環境で「豆15g計量 → グラインド → ペーパーセット → 120gリンス → リンス水廃棄 → 粉投入 → Tare → 蒸らし → 合計250g注湯 → 落ち切り → ドリッパー取り外し → 移し替え」を**手動用途選択あり／なし**でそれぞれ撮影し、実音声（会話・環境音含む）と BLE ログ・`observations.json`・集計結果を実機確認。
+3. **商用利用可能な自前データセット収集・RECORD 工程確定・Colab 学習実行:**
+   - 複数の抽出セッションを撮影 → RECORD 画面で工程区間を確定 → SETTINGS 開発者モードの「Colab用データセットをローカル出力」から `TrainingExports/<exportId>/` を取得 → Colab GPU 上で `ml/train_coffee_models.py` を実行し、`ml/runs/` 成果物と学習済み `.tflite` をアプリへ組み込む。
+4. **Google Maps API キー発行＆ストア公開準備:**
+   - Google Cloud Console で Maps SDK for iOS / Android を有効化し設定。Xcode Signing / Apple Developer Program / Google Play Console / プライバシーポリシー・利用規約の準備。

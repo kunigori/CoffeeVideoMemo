@@ -32,12 +32,15 @@ import type {
 } from '../../../domain/timemoreScaleProtocol';
 import {
   classifyAudioEventsFromSpectralFrames,
+  DEFAULT_ADAPTIVE_MAX_FRAMES,
   getMediaAnalysisAdapter,
   verifyTimelineSynchronization,
 } from '../../../platform/mediaAnalysisService';
 import {
+  BrewSessionPersistenceError,
   patchBrewSession,
   readBrewSessionById,
+  readSessionAnalysisJobJson,
   readSessionTelemetryJsonl,
   saveSessionAnalysisJobJson,
   saveSessionObservationsJson,
@@ -49,22 +52,24 @@ import {
 } from '../../camera/services/equipmentInferenceService';
 
 /**
- * 撮影後オンデバイスAI解析パイプライン（第2回レビュー §2）
+ * 撮影後オンデバイスAI解析パイプライン（第2回レビュー §2 / 第3回レビュー §1・§2・§5）
  *
  * 接続する12ステップ:
- * 1. 元動画参照の確認 -> 2. 動画フレーム取得 -> 3. 音声トラック取得
+ * 1. 元動画参照の確認 -> 2. 動画フレーム取得（適応間隔・長時間対応） -> 3. 音声トラック取得
  * -> 4. 画像状態認識・器具確認 -> 5. 音響イベント認識 -> 6. 観測データ生成
  * -> 7. observations.json 保存 -> 8. BLEテレメトリ統合 -> 9. 工程イベント生成
  * -> 10. 集計値再計算 -> 11. 最新セッションへの安全マージ保存 -> 12. MEDIA/RECORD反映
  *
- * 厳格ルール:
- * - 未実装・未配置モデルについてダミー観測結果を一切生成しない。
- * - 解析失敗・中断時も元動画と既存セッションを破壊せず、進捗・失敗理由・再試行・再起動後再開を管理する。
- * - 保存・解析中にユーザーが編集した最新セッションを `patchBrewSession` で確実に保護する。
+ * 競合・障害保護（第3回レビュー §5）:
+ * - 同一 sessionId に対する重複解析を排他制御（reuse / restart）
+ * - 解析中にユーザーがセッションを削除した場合、絶対に復活させず安全終了する
+ * - analysis_job.json の永続化失敗を握りつぶさず `recoverable: false` / `jobPersistenceError` へ反映
+ * - 抽出フレーム一時ファイルは成功・失敗・中断のいずれでも `finally` で確実に削除
+ * - 未配置モデルについてダミー観測結果を一切生成しない
  */
 
 export const POST_CAPTURE_ANALYSIS_VERSION =
-  `post-capture-pipeline-v1.0.0+${MULTIMODAL_ENGINE_VERSION}` as const;
+  `post-capture-pipeline-v1.1.0+${MULTIMODAL_ENGINE_VERSION}` as const;
 
 export interface PostCaptureAnalysisProgress {
   readonly sessionId: string;
@@ -90,30 +95,53 @@ export interface PersistedAnalysisJobRecord {
 export interface PostCaptureAnalysisOptions {
   readonly telemetryRecords?: readonly TelemetryRecord[];
   readonly signal?: AbortSignal;
+  /** 同一 sessionId の解析が既に実行中の場合の挙動（既定: 'reuse' で重複実行を防止） */
+  readonly onDuplicate?: 'reuse' | 'restart';
   readonly onProgress?: (progress: PostCaptureAnalysisProgress) => void;
   readonly onSessionUpdated?: (session: BrewSession) => void;
 }
 
 export interface PostCaptureAnalysisResult {
-  readonly session: BrewSession;
+  readonly session: BrewSession | null;
   readonly observations: SessionObservationsBundle | null;
   readonly observationsSaved: boolean;
   readonly status: PostCaptureAnalysisStatus;
   readonly errorMessage: string | null;
+  readonly deletedDuringAnalysis?: boolean;
+  readonly jobPersisted?: boolean;
 }
 
-const activeAnalysisJobs = new Map<string, AbortController>();
+const activeAnalysisControllers = new Map<string, AbortController>();
+const activeAnalysisPromises = new Map<
+  string,
+  Promise<PostCaptureAnalysisResult>
+>();
+const deletedSessionIds = new Set<string>();
 
 export function cancelPostCaptureAnalysis(sessionId: string): void {
-  const ctrl = activeAnalysisJobs.get(sessionId);
+  const ctrl = activeAnalysisControllers.get(sessionId);
   if (ctrl) {
     ctrl.abort();
-    activeAnalysisJobs.delete(sessionId);
   }
+  const adapter = getMediaAnalysisAdapter();
+  adapter.cancelMediaExtraction?.(sessionId).catch(() => {});
 }
 
-export function isSessionAnalysisResumable(session: BrewSession): boolean {
-  const status = session.analysisMeta?.status;
+/**
+ * セッション削除時に呼び出し、実行中の解析を即座に中断し復活書き込みを遮断する（第3回レビュー §5）。
+ */
+export function notifySessionDeletedForAnalysis(sessionId: string): void {
+  deletedSessionIds.add(sessionId);
+  cancelPostCaptureAnalysis(sessionId);
+}
+
+export function isAnalysisRunningForSession(sessionId: string): boolean {
+  return activeAnalysisPromises.has(sessionId);
+}
+
+export function isResumableStatus(
+  status: PostCaptureAnalysisStatus | undefined | null,
+): boolean {
   return (
     status === 'queued' ||
     status === 'interrupted' ||
@@ -123,6 +151,10 @@ export function isSessionAnalysisResumable(session: BrewSession): boolean {
     status === 'fusing_timeline' ||
     status === 'saving_results'
   );
+}
+
+export function isSessionAnalysisResumable(session: BrewSession): boolean {
+  return isResumableStatus(session.analysisMeta?.status);
 }
 
 function reconstructScaleStateFromTelemetry(
@@ -135,6 +167,7 @@ function reconstructScaleStateFromTelemetry(
   readonly immersions: readonly ImmersionIntervalRecord[];
   readonly purposeWeighings: readonly PurposeWeighingRecord[];
   readonly unclassifiedWeightChanges: readonly UnclassifiedWeightChangeRecord[];
+  readonly tareTimestampsMs: readonly number[];
 } {
   if (telemetryRecords.length === 0) {
     // telemetry.jsonl が無い場合は既存の session.processEvents からのみ再構成（不明重量を勝手に抽出化しない）
@@ -178,6 +211,9 @@ function reconstructScaleStateFromTelemetry(
           peakFlowRateGramsPerSec: ev.metrics.maxFlowRateGramsPerSec ?? 0,
           isStableAtEnd: null,
         }));
+    const tareTimestampsMs = existingEvents
+      .filter(ev => ev.eventType === 'tare')
+      .map(ev => ev.startMs);
 
     return {
       scaleSamples: session.weightSamples.map((w, idx) => ({
@@ -191,11 +227,13 @@ function reconstructScaleStateFromTelemetry(
       immersions: [],
       purposeWeighings: [],
       unclassifiedWeightChanges,
+      tareTimestampsMs,
     };
   }
 
   let machine = createInitialPourStateMachineState();
   const samples: VideoSyncedScaleSample[] = [];
+  const tareTimestampsMs: number[] = [];
   let maxOffsetMs = 0;
 
   for (const rec of telemetryRecords) {
@@ -224,13 +262,21 @@ function reconstructScaleStateFromTelemetry(
         weighingPurpose: rec.weighingPurpose,
       });
       maxOffsetMs = Math.max(maxOffsetMs, rec.videoOffsetMs);
-    } else if (rec.kind === 'tare_ack' && rec.videoOffsetMs !== null) {
-      machine = stepPourStateMachine(machine, {
-        timestampMs: rec.videoOffsetMs,
-        weightGrams: 0,
-        flowRateGramsPerSec: 0,
-        isTare: true,
-      });
+    } else if (
+      (rec.kind === 'tare_ack' || rec.kind === 'tare_request') &&
+      rec.videoOffsetMs !== null
+    ) {
+      // 近接した request + ack の二重計上を防止（1秒以内は同一Tareとみなす）
+      const prevTare = tareTimestampsMs[tareTimestampsMs.length - 1];
+      if (prevTare === undefined || rec.videoOffsetMs - prevTare > 1000) {
+        tareTimestampsMs.push(rec.videoOffsetMs);
+        machine = stepPourStateMachine(machine, {
+          timestampMs: rec.videoOffsetMs,
+          weightGrams: 0,
+          flowRateGramsPerSec: 0,
+          isTare: true,
+        });
+      }
       maxOffsetMs = Math.max(maxOffsetMs, rec.videoOffsetMs);
     }
   }
@@ -247,10 +293,18 @@ function reconstructScaleStateFromTelemetry(
     immersions: finalized.immersions,
     purposeWeighings: finalized.purposeWeighings,
     unclassifiedWeightChanges: finalized.unclassifiedWeightChanges,
+    tareTimestampsMs,
   };
 }
 
-function checkAborted(signal?: AbortSignal): void {
+function checkAbortedOrDeleted(sessionId: string, signal?: AbortSignal): void {
+  if (deletedSessionIds.has(sessionId)) {
+    const err = new BrewSessionPersistenceError(
+      'session/deleted',
+      `セッション (${sessionId}) が解析中に削除されました。`,
+    );
+    throw err;
+  }
   if (signal?.aborted) {
     const err = new Error('撮影後解析が中断されました。');
     err.name = 'AbortError';
@@ -258,40 +312,83 @@ function checkAborted(signal?: AbortSignal): void {
   }
 }
 
+function isDeletedSessionError(err: unknown): boolean {
+  return (
+    err instanceof BrewSessionPersistenceError && err.code === 'session/deleted'
+  );
+}
+
 /**
  * 撮影後オンデバイスAI解析パイプラインを実行し、observations.json および最新 BrewSession を更新する。
+ * 同一 sessionId に対する重複実行を排他保護する（第3回レビュー §5）。
  */
 export async function runPostCaptureAnalysisPipeline(
   initialSession: BrewSession,
   options?: PostCaptureAnalysisOptions,
 ): Promise<PostCaptureAnalysisResult> {
   const sessionId = initialSession.sessionId;
-  const internalController = new AbortController();
-  const externalSignal = options?.signal;
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      internalController.abort();
+  deletedSessionIds.delete(sessionId);
+
+  const existingPromise = activeAnalysisPromises.get(sessionId);
+  if (existingPromise) {
+    if (options?.onDuplicate === 'restart') {
+      cancelPostCaptureAnalysis(sessionId);
+      await existingPromise.catch(() => undefined);
     } else {
-      externalSignal.addEventListener(
-        'abort',
-        () => internalController.abort(),
-        { once: true },
-      );
+      return existingPromise;
     }
   }
-  activeAnalysisJobs.set(sessionId, internalController);
+
+  const taskPromise = executePostCaptureAnalysisInternal(
+    initialSession,
+    options,
+  );
+  activeAnalysisPromises.set(sessionId, taskPromise);
+  try {
+    return await taskPromise;
+  } finally {
+    if (activeAnalysisPromises.get(sessionId) === taskPromise) {
+      activeAnalysisPromises.delete(sessionId);
+    }
+  }
+}
+
+async function executePostCaptureAnalysisInternal(
+  initialSession: BrewSession,
+  options?: PostCaptureAnalysisOptions,
+): Promise<PostCaptureAnalysisResult> {
+  const sessionId = initialSession.sessionId;
+  const internalController = new AbortController();
+  const externalSignal = options?.signal;
+  const onExternalAbort = () => {
+    internalController.abort();
+    getMediaAnalysisAdapter().cancelMediaExtraction?.(sessionId).catch(() => {});
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      onExternalAbort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  activeAnalysisControllers.set(sessionId, internalController);
 
   const startedAtIso = new Date().toISOString();
   const previousAttempts = initialSession.analysisMeta?.attemptCount ?? 0;
   const attemptCount = previousAttempts + 1;
   const jobId = `job_${sessionId}_${attemptCount}`;
+  let jobPersisted = true;
+  let jobPersistenceError: string | null = null;
 
   const reportStage = async (
     status: PostCaptureAnalysisStatus,
     step: string,
     progress: number,
     errorMessage: string | null = null,
-  ) => {
+  ): Promise<void> => {
+    if (deletedSessionIds.has(sessionId)) {
+      return;
+    }
     const updatedAtIso = new Date().toISOString();
     options?.onProgress?.({
       sessionId,
@@ -313,12 +410,38 @@ export async function runPostCaptureAnalysisPipeline(
         status === 'completed' || status === 'partial' ? updatedAtIso : null,
       errorMessage,
     };
-    await saveSessionAnalysisJobJson(sessionId, jobRecord).catch(() => {});
+    try {
+      await saveSessionAnalysisJobJson(sessionId, jobRecord);
+    } catch (jobErr) {
+      // 第3回レビュー §5: analysis_job.json の永続化失敗を握りつぶさず復旧可能性へ反映する
+      jobPersisted = false;
+      jobPersistenceError =
+        jobErr instanceof Error
+          ? jobErr.message
+          : 'analysis_job.json の保存に失敗しました。';
+      logDiagnostic({
+        category: 'session',
+        level: 'warn',
+        code: 'analysis/job-persist-failed',
+        message: `セッション (${sessionId}) の解析ジョブ状態永続化に失敗しました（再起動後の自動復旧不可）: ${jobPersistenceError}`,
+      });
+    }
   };
 
   try {
+    checkAbortedOrDeleted(sessionId, internalController.signal);
+
+    // ステップ 0: ディスク上の存在を確認（削除済みセッションを復活させない）
+    const existingOnDisk = await readBrewSessionById(sessionId);
+    if (!existingOnDisk) {
+      throw new BrewSessionPersistenceError(
+        'session/deleted',
+        `セッション (${sessionId}) は既に削除されているため解析を中止しました。`,
+      );
+    }
+
     await reportStage('queued', '解析ジョブを準備しています', 0.05);
-    await patchBrewSession(
+    const queuedSession = await patchBrewSession(
       sessionId,
       latest => ({
         ...latest,
@@ -332,6 +455,8 @@ export async function runPostCaptureAnalysisPipeline(
           updatedAtIso: new Date().toISOString(),
           completedAtIso: null,
           errorMessage: null,
+          recoverable: jobPersisted,
+          jobPersistenceError,
           completeness: latest.analysisMeta?.completeness ?? {
             videoFramesExtracted: false,
             audioTrackExtracted: false,
@@ -344,14 +469,21 @@ export async function runPostCaptureAnalysisPipeline(
           },
         },
       }),
-      initialSession,
-    ).then(s => options?.onSessionUpdated?.(s));
+      undefined,
+      { requireExistingOnDisk: true },
+    );
+    options?.onSessionUpdated?.(queuedSession);
 
-    checkAborted(internalController.signal);
+    checkAbortedOrDeleted(sessionId, internalController.signal);
 
-    // ステップ 1-3: 最新セッションから元動画パスを取得し、フレーム抽出 & 音声特徴抽出
-    const latestBeforeExtract =
-      (await readBrewSessionById(sessionId)) ?? initialSession;
+    // ステップ 1-3: 最新セッションから元動画パスを取得し、適応間隔フレーム抽出 & 音声特徴抽出
+    const latestBeforeExtract = await readBrewSessionById(sessionId);
+    if (!latestBeforeExtract) {
+      throw new BrewSessionPersistenceError(
+        'session/deleted',
+        `セッション (${sessionId}) がメディア抽出前に削除されました。`,
+      );
+    }
     const videoPath = latestBeforeExtract.video.localPath;
     const adapter = getMediaAnalysisAdapter();
 
@@ -360,26 +492,35 @@ export async function runPostCaptureAnalysisPipeline(
     const frameExtraction = await adapter
       .extractSampledVideoFrames(videoPath, sessionId, {
         intervalMs: 2000,
-        maxFrames: 60,
+        maxFrames: DEFAULT_ADAPTIVE_MAX_FRAMES,
       })
-      .catch(err => ({
-        available: false,
-        frames: [] as const,
-        firstFramePtsMs: null,
-        durationMs: null,
-        reason:
-          err instanceof Error
-            ? err.message
-            : 'video-frame-extraction-failed',
-      }));
+      .catch(err => {
+        if (
+          err instanceof Error &&
+          (err.name === 'AbortError' || err.message.includes('中断'))
+        ) {
+          throw err;
+        }
+        return {
+          available: false,
+          frames: [] as const,
+          firstFramePtsMs: null,
+          durationMs: null,
+          reason:
+            err instanceof Error
+              ? err.message
+              : 'video-frame-extraction-failed',
+        };
+      });
 
-    checkAborted(internalController.signal);
+    checkAbortedOrDeleted(sessionId, internalController.signal);
 
     const audioRecorded =
       latestBeforeExtract.recordingSync?.audioRecorded ?? true;
     const audioExtraction = !audioRecorded
       ? {
           available: false,
+          audioTrackPresent: false,
           spectralFrames: [] as const,
           sampleRateHz: null,
           durationMs: null,
@@ -391,29 +532,41 @@ export async function runPostCaptureAnalysisPipeline(
           .extractAudioSpectralFeatures(videoPath, sessionId, {
             windowMs: 500,
           })
-          .catch(err => ({
-            available: false,
-            spectralFrames: [] as const,
-            sampleRateHz: null,
-            durationMs: null,
-            reason:
-              err instanceof Error
-                ? err.message
-                : 'audio-extraction-failed',
-          }));
+          .catch(err => {
+            if (
+              err instanceof Error &&
+              (err.name === 'AbortError' || err.message.includes('中断'))
+            ) {
+              throw err;
+            }
+            return {
+              available: false,
+              audioTrackPresent: false,
+              spectralFrames: [] as const,
+              sampleRateHz: null,
+              durationMs: null,
+              reason:
+                err instanceof Error
+                  ? err.message
+                  : 'audio-extraction-failed',
+            };
+          });
 
-    checkAborted(internalController.signal);
+    checkAbortedOrDeleted(sessionId, internalController.signal);
 
     // ステップ 4: 器具確認 + 画像状態認識（未配置モデルについてダミー生成しない）
     await reportStage('analyzing_visual', '映像から器具・状態を解析中', 0.4);
-    const equipModelStatus = await checkPatternAEquipmentModels().catch(() => null);
+    const equipModelStatus = await checkPatternAEquipmentModels().catch(
+      () => null,
+    );
     const equipmentObservations: EquipmentObservation[] = [];
 
     if (
       frameExtraction.available &&
       frameExtraction.frames.length > 0 &&
       equipModelStatus &&
-      (equipModelStatus.millModelBundled || equipModelStatus.dripperModelBundled)
+      (equipModelStatus.millModelBundled ||
+        equipModelStatus.dripperModelBundled)
     ) {
       const sampleFrame = frameExtraction.frames[0];
       if (sampleFrame) {
@@ -469,14 +622,17 @@ export async function runPostCaptureAnalysisPipeline(
             : 'visual-state-inference-failed',
       }));
 
-    checkAborted(internalController.signal);
+    checkAbortedOrDeleted(sessionId, internalController.signal);
 
     // ステップ 5: 音響イベント認識（音声取得時のみスペクトル分類/モデル実行、ダミー禁止）
     await reportStage('analyzing_audio', '音響イベントを解析中', 0.6);
     let audioObservations: readonly AudioEventObservation[] = [];
     let audioModelAvailable = false;
 
-    if (audioExtraction.available && audioExtraction.spectralFrames.length > 0) {
+    if (
+      audioExtraction.available &&
+      audioExtraction.spectralFrames.length > 0
+    ) {
       if (adapter.classifyAudioWithModel) {
         const modelRes = await adapter
           .classifyAudioWithModel(audioExtraction.spectralFrames)
@@ -493,7 +649,7 @@ export async function runPostCaptureAnalysisPipeline(
       }
     }
 
-    checkAborted(internalController.signal);
+    checkAbortedOrDeleted(sessionId, internalController.signal);
 
     // ステップ 6-8: BLEテレメトリ読込・時刻同期検証・observations.json 生成・保存
     await reportStage('fusing_timeline', 'BLE・映像・音響を統合中', 0.78);
@@ -542,7 +698,9 @@ export async function runPostCaptureAnalysisPipeline(
         : (audioExtraction.reason ?? 'audio-unavailable'),
       modelAvailability: {
         equipmentMillBundled: Boolean(equipModelStatus?.millModelBundled),
-        equipmentDripperBundled: Boolean(equipModelStatus?.dripperModelBundled),
+        equipmentDripperBundled: Boolean(
+          equipModelStatus?.dripperModelBundled,
+        ),
         visualStateModelBundled: visualStateRes.modelAvailable,
         audioClassifierBundled: audioModelAvailable,
         audioExtractorAvailable: audioExtraction.available,
@@ -568,6 +726,8 @@ export async function runPostCaptureAnalysisPipeline(
       unclassifiedWeightObservations,
     };
 
+    checkAbortedOrDeleted(sessionId, internalController.signal);
+
     let observationsSaved = false;
     try {
       await saveSessionObservationsJson(sessionId, observationsBundle);
@@ -584,7 +744,7 @@ export async function runPostCaptureAnalysisPipeline(
       });
     }
 
-    checkAborted(internalController.signal);
+    checkAbortedOrDeleted(sessionId, internalController.signal);
 
     // ステップ 9-12: マルチモーダル統合・集計再計算・最新セッションへの安全マージ保存
     await reportStage('saving_results', '解析結果をセッションへ反映中', 0.9);
@@ -610,6 +770,9 @@ export async function runPostCaptureAnalysisPipeline(
     }
     if (!observationsSaved) {
       missingComponents.push('observations_json_save_failed');
+    }
+    if (!jobPersisted) {
+      missingComponents.push('analysis_job_persist_failed');
     }
     if (syncVerification.driftWarning) {
       missingComponents.push('timeline_sync_warning');
@@ -647,6 +810,8 @@ export async function runPostCaptureAnalysisPipeline(
           updatedAtIso: completedAtIso,
           completedAtIso,
           errorMessage: syncVerification.driftWarning,
+          recoverable: jobPersisted,
+          jobPersistenceError,
           completeness,
         };
 
@@ -661,6 +826,7 @@ export async function runPostCaptureAnalysisPipeline(
           immersions: reconstructed.immersions,
           purposeWeighings: reconstructed.purposeWeighings,
           unclassifiedWeightChanges: reconstructed.unclassifiedWeightChanges,
+          tareTimestampsMs: reconstructed.tareTimestampsMs,
           dataGaps: latest.telemetryMeta?.dataGaps ?? [],
           recordingDurationMs: effectiveVideoDurationMs,
           scope: 'full',
@@ -688,7 +854,8 @@ export async function runPostCaptureAnalysisPipeline(
           },
         };
       },
-      initialSession,
+      undefined,
+      { requireExistingOnDisk: true },
     );
 
     await reportStage(
@@ -699,7 +866,9 @@ export async function runPostCaptureAnalysisPipeline(
       1,
       syncVerification.driftWarning,
     );
-    options?.onSessionUpdated?.(updatedSession);
+    if (!deletedSessionIds.has(sessionId)) {
+      options?.onSessionUpdated?.(updatedSession);
+    }
 
     return {
       session: updatedSession,
@@ -707,14 +876,38 @@ export async function runPostCaptureAnalysisPipeline(
       observationsSaved,
       status: finalStatus,
       errorMessage: syncVerification.driftWarning,
+      deletedDuringAnalysis: false,
+      jobPersisted,
     };
   } catch (err) {
-    const isAborted = err instanceof Error && err.name === 'AbortError';
+    if (isDeletedSessionError(err) || deletedSessionIds.has(sessionId)) {
+      logDiagnostic({
+        category: 'session',
+        level: 'info',
+        code: 'analysis/aborted-session-deleted',
+        message: `セッション (${sessionId}) が削除されたため解析を終了しました（復活書き込みなし）。`,
+      });
+      return {
+        session: null,
+        observations: null,
+        observationsSaved: false,
+        status: 'interrupted',
+        errorMessage: 'セッションが削除されたため解析を終了しました。',
+        deletedDuringAnalysis: true,
+        jobPersisted,
+      };
+    }
+
+    const isAborted =
+      (err instanceof Error && err.name === 'AbortError') ||
+      internalController.signal.aborted;
     const failStatus: PostCaptureAnalysisStatus = isAborted
       ? 'interrupted'
       : 'failed';
     const errMsg =
-      err instanceof Error ? err.message : '撮影後解析でエラーが発生しました。';
+      err instanceof Error
+        ? err.message
+        : '撮影後解析でエラーが発生しました。';
 
     logDiagnostic({
       category: 'session',
@@ -730,36 +923,57 @@ export async function runPostCaptureAnalysisPipeline(
       errMsg,
     );
 
-    const failedSession = await patchBrewSession(
-      sessionId,
-      latest => ({
-        ...latest,
-        analysisMeta: {
-          analysisVersion: POST_CAPTURE_ANALYSIS_VERSION,
-          status: failStatus,
-          step: isAborted ? '解析中断' : '解析失敗',
-          progress: 0,
-          attemptCount,
-          startedAtIso,
-          updatedAtIso: new Date().toISOString(),
-          completedAtIso: null,
-          errorMessage: errMsg,
-          completeness: latest.analysisMeta?.completeness ?? {
-            videoFramesExtracted: false,
-            audioTrackExtracted: false,
-            visualStateModelAvailable: false,
-            audioModelAvailable: false,
-            bleTelemetryAvailable: latest.weightSamples.length > 0,
-            syncVerified: false,
-            hasUnknownPourVolume: false,
-            missingComponents: ['analysis_failed'],
+    let failedSession: BrewSession | null = null;
+    try {
+      failedSession = await patchBrewSession(
+        sessionId,
+        latest => ({
+          ...latest,
+          analysisMeta: {
+            analysisVersion: POST_CAPTURE_ANALYSIS_VERSION,
+            status: failStatus,
+            step: isAborted ? '解析中断' : '解析失敗',
+            progress: 0,
+            attemptCount,
+            startedAtIso,
+            updatedAtIso: new Date().toISOString(),
+            completedAtIso: null,
+            errorMessage: errMsg,
+            recoverable: jobPersisted,
+            jobPersistenceError,
+            completeness: latest.analysisMeta?.completeness ?? {
+              videoFramesExtracted: false,
+              audioTrackExtracted: false,
+              visualStateModelAvailable: false,
+              audioModelAvailable: false,
+              bleTelemetryAvailable: latest.weightSamples.length > 0,
+              syncVerified: false,
+              hasUnknownPourVolume: false,
+              missingComponents: [
+                ...(jobPersisted ? [] : ['analysis_job_persist_failed']),
+                'analysis_failed',
+              ],
+            },
           },
-        },
-      }),
-      initialSession,
-    ).catch(() => initialSession);
-
-    options?.onSessionUpdated?.(failedSession);
+        }),
+        undefined,
+        { requireExistingOnDisk: true },
+      );
+      options?.onSessionUpdated?.(failedSession);
+    } catch (patchErr) {
+      if (isDeletedSessionError(patchErr)) {
+        return {
+          session: null,
+          observations: null,
+          observationsSaved: false,
+          status: 'interrupted',
+          errorMessage: 'セッションが削除されたため解析を終了しました。',
+          deletedDuringAnalysis: true,
+          jobPersisted,
+        };
+      }
+      failedSession = initialSession;
+    }
 
     return {
       session: failedSession,
@@ -767,16 +981,26 @@ export async function runPostCaptureAnalysisPipeline(
       observationsSaved: false,
       status: failStatus,
       errorMessage: errMsg,
+      deletedDuringAnalysis: false,
+      jobPersisted,
     };
   } finally {
-    if (activeAnalysisJobs.get(sessionId) === internalController) {
-      activeAnalysisJobs.delete(sessionId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
     }
+    if (activeAnalysisControllers.get(sessionId) === internalController) {
+      activeAnalysisControllers.delete(sessionId);
+    }
+    // 抽出した一時フレームJPEGを成功・失敗・中断のいずれでも確実に削除（第3回レビュー §1）
+    getMediaAnalysisAdapter()
+      .cleanupSessionAnalysisTempFiles?.(sessionId)
+      .catch(() => {});
   }
 }
 
 /**
- * アプリ再起動時に、中断または待機中だった撮影後解析ジョブを検出して安全に再開する（第2回レビュー §2）。
+ * アプリ再起動時に、中断または待機中だった撮影後解析ジョブ（session.analysisMeta または analysis_job.json）
+ * を検出して安全に再開する（第2回レビュー §2 / 第3回レビュー §5）。
  */
 export async function resumeIncompletePostCaptureAnalyses(
   sessions: readonly BrewSession[],
@@ -785,10 +1009,21 @@ export async function resumeIncompletePostCaptureAnalyses(
     readonly onProgress?: (progress: PostCaptureAnalysisProgress) => void;
   },
 ): Promise<number> {
-  const resumable = sessions.filter(isSessionAnalysisResumable);
   let resumedCount = 0;
-  for (const session of resumable) {
-    if (activeAnalysisJobs.has(session.sessionId)) {
+  for (const session of sessions) {
+    if (activeAnalysisPromises.has(session.sessionId)) {
+      continue;
+    }
+    let shouldResume = isSessionAnalysisResumable(session);
+    if (!shouldResume) {
+      const persistedJob = await readSessionAnalysisJobJson<PersistedAnalysisJobRecord>(
+        session.sessionId,
+      ).catch(() => null);
+      if (persistedJob && isResumableStatus(persistedJob.status)) {
+        shouldResume = true;
+      }
+    }
+    if (!shouldResume) {
       continue;
     }
     resumedCount += 1;

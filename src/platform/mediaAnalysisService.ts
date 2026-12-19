@@ -7,21 +7,29 @@ import type {
   VisualStateObservation,
 } from '../domain/recognitionObservations';
 import type { VideoSyncedScaleSample } from '../domain/timemoreScaleProtocol';
+import type { NormalizedRect } from '../features/camera/constants';
 
 /**
- * 撮影後オンデバイス解析用のメディア抽出・推論境界（第2回レビュー §2）
+ * 撮影後オンデバイス解析用のメディア抽出・推論境界（第2回レビュー §2 / 第3回レビュー §1・§3）
  *
  * - 外部クラウドAI APIは一切使用しない（完全オンデバイス）。
+ * - iOS: `MediaAnalysisBridge.swift` (AVAssetImageGenerator + AVAssetReader + Accelerate/vDSP)
+ * - Android: `MediaAnalysisModule.kt` (MediaMetadataRetriever + MediaExtractor/MediaCodec + FFT)
  * - 未リンクのネイティブ抽出器や未配置モデルについてダミー結果を生成することを厳禁とする。
  * - 音響イベント判定は音量(RMS)のみでは行わず、周波数帯域比・スペクトル重心・平坦度・周期性を用いる。
  */
 
 export const SPECTRAL_AUDIO_HEURISTIC_VERSION =
-  'audio-spectral-local-v1.0.0' as const;
+  'audio-spectral-local-v1.1.0' as const;
+
+/** 長時間動画の後半を切り捨てないための既定サンプリング上限（適応間隔で全区間を均等カバー） */
+export const DEFAULT_ADAPTIVE_MAX_FRAMES = 180 as const;
 
 export interface SampledVideoFrame {
   readonly timestampMs: number;
   readonly filePath: string;
+  readonly width?: number;
+  readonly height?: number;
 }
 
 export interface VideoFrameExtractionResult {
@@ -29,11 +37,17 @@ export interface VideoFrameExtractionResult {
   readonly frames: readonly SampledVideoFrame[];
   readonly firstFramePtsMs: number | null;
   readonly durationMs: number | null;
+  readonly videoWidth?: number | null;
+  readonly videoHeight?: number | null;
+  readonly orientation?: 'landscape' | 'portrait' | null;
+  readonly effectiveIntervalMs?: number | null;
+  readonly tempDirectory?: string | null;
   readonly reason: string | null;
 }
 
 export interface AudioExtractionResult {
   readonly available: boolean;
+  readonly audioTrackPresent?: boolean;
   readonly spectralFrames: readonly AudioSpectralFrame[];
   readonly sampleRateHz: number | null;
   readonly durationMs: number | null;
@@ -54,6 +68,25 @@ export interface AudioModelInferenceResult {
   readonly reason: string | null;
 }
 
+export interface ExtractedTrainingFrameResult {
+  readonly timestampMs: number;
+  readonly framePath: string;
+  readonly roiCropPath: string | null;
+  readonly width: number;
+  readonly height: number;
+  readonly roiWidth: number;
+  readonly roiHeight: number;
+  readonly orientation: 'landscape' | 'portrait';
+}
+
+export interface ExtractedTrainingAudioClipResult {
+  readonly audioTrackPresent: boolean;
+  readonly audioClipPath: string | null;
+  readonly sampleRateHz: number | null;
+  readonly durationMs: number;
+  readonly reason: string | null;
+}
+
 export interface MediaAnalysisAdapter {
   extractSampledVideoFrames: (
     videoPath: string,
@@ -71,6 +104,27 @@ export interface MediaAnalysisAdapter {
   classifyAudioWithModel?: (
     spectralFrames: readonly AudioSpectralFrame[],
   ) => Promise<AudioModelInferenceResult>;
+  cancelMediaExtraction?: (sessionId: string) => Promise<void>;
+  cleanupSessionAnalysisTempFiles?: (sessionId: string) => Promise<number>;
+  getTrainingExportsRootDirectory?: () => Promise<string | null>;
+  extractTrainingFrameWithRoi?: (
+    videoPath: string,
+    timestampMs: number,
+    outputDir: string,
+    baseName: string,
+    roiRect: NormalizedRect | null,
+  ) => Promise<ExtractedTrainingFrameResult | null>;
+  extractTrainingAudioClipWav?: (
+    videoPath: string,
+    startMs: number,
+    endMs: number,
+    outputDir: string,
+    baseName: string,
+  ) => Promise<ExtractedTrainingAudioClipResult | null>;
+  writeTrainingDatasetFile?: (
+    filePath: string,
+    content: string,
+  ) => Promise<string>;
 }
 
 interface NativeMediaAnalysisModule {
@@ -80,19 +134,35 @@ interface NativeMediaAnalysisModule {
     intervalMs: number,
     maxFrames: number,
   ) => Promise<{
-    frames?: Array<{ timestampMs: number; filePath: string }>;
+    frames?: Array<{
+      timestampMs: number;
+      filePath: string;
+      width?: number;
+      height?: number;
+    }>;
     firstFramePtsMs?: number | null;
     durationMs?: number | null;
+    videoWidth?: number | null;
+    videoHeight?: number | null;
+    orientation?: 'landscape' | 'portrait' | null;
+    effectiveIntervalMs?: number | null;
+    tempDirectory?: string | null;
   }>;
   extractAudioSpectralFeatures?: (
     videoPath: string,
     sessionId: string,
     windowMs: number,
   ) => Promise<{
+    audioTrackPresent?: boolean;
     spectralFrames?: AudioSpectralFrame[];
     sampleRateHz?: number | null;
     durationMs?: number | null;
+    reason?: string | null;
   }>;
+  cancelMediaExtraction?: (sessionId: string) => Promise<boolean>;
+  cleanupSessionAnalysisTempFiles?: (
+    sessionId: string,
+  ) => Promise<{ removedCount?: number }>;
   classifyDripperVisualStates?: (
     framePaths: string[],
     timestampsMs: number[],
@@ -100,7 +170,27 @@ interface NativeMediaAnalysisModule {
     modelAvailable?: boolean;
     modelVersion?: string | null;
     observations?: VisualStateObservation[];
+    reason?: string | null;
   }>;
+  getTrainingExportsRootDirectory?: () => Promise<string>;
+  extractTrainingFrameWithRoi?: (
+    videoPath: string,
+    timestampMs: number,
+    outputDir: string,
+    baseName: string,
+    roiRect: NormalizedRect | null,
+  ) => Promise<ExtractedTrainingFrameResult>;
+  extractTrainingAudioClipWav?: (
+    videoPath: string,
+    startMs: number,
+    endMs: number,
+    outputDir: string,
+    baseName: string,
+  ) => Promise<ExtractedTrainingAudioClipResult>;
+  writeTrainingDatasetFile?: (
+    filePath: string,
+    content: string,
+  ) => Promise<string>;
 }
 
 function getNativeMediaAnalysisModule(): NativeMediaAnalysisModule | null {
@@ -114,6 +204,54 @@ function getNativeMediaAnalysisModule(): NativeMediaAnalysisModule | null {
   return (candidate as NativeMediaAnalysisModule | null) ?? null;
 }
 
+export function isNativeMediaAnalysisBridgeLinked(): boolean {
+  const mod = getNativeMediaAnalysisModule();
+  return Boolean(
+    mod &&
+      typeof mod.extractVideoFrames === 'function' &&
+      typeof mod.extractAudioSpectralFeatures === 'function',
+  );
+}
+
+/**
+ * 長時間動画の後半が固定フレーム上限で切り捨てられないよう、動画全体 [0 .. durationMs] を
+ * 均等カバーする適応サンプリング計画を算出する（iOS / Android ネイティブと同一計算式）。
+ */
+export function computeAdaptiveFrameTimestamps(
+  durationMs: number,
+  requestedIntervalMs: number = 2000,
+  maxFrames: number = DEFAULT_ADAPTIVE_MAX_FRAMES,
+): { readonly timestampsMs: readonly number[]; readonly effectiveIntervalMs: number } {
+  const safeInterval = Math.max(250, Math.round(requestedIntervalMs));
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    return { timestampsMs: [0], effectiveIntervalMs: safeInterval };
+  }
+  const endMarginMs = Math.max(0, Math.round(durationMs) - 100);
+  let effectiveInterval = safeInterval;
+  if (maxFrames > 1) {
+    const estimatedCount = Math.floor(endMarginMs / safeInterval) + 1;
+    if (estimatedCount > maxFrames) {
+      effectiveInterval = Math.max(
+        safeInterval,
+        Math.ceil(endMarginMs / (maxFrames - 1)),
+      );
+    }
+  }
+  const timestamps: number[] = [];
+  let t = 0;
+  while (t < endMarginMs) {
+    timestamps.push(t);
+    t += effectiveInterval;
+    if (maxFrames > 0 && timestamps.length >= maxFrames - 1) {
+      break;
+    }
+  }
+  if (timestamps.length === 0 || timestamps[timestamps.length - 1] !== endMarginMs) {
+    timestamps.push(endMarginMs);
+  }
+  return { timestampsMs: timestamps, effectiveIntervalMs: effectiveInterval };
+}
+
 export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
   return {
     async extractSampledVideoFrames(videoPath, sessionId, options) {
@@ -124,6 +262,11 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
           frames: [],
           firstFramePtsMs: null,
           durationMs: null,
+          videoWidth: null,
+          videoHeight: null,
+          orientation: null,
+          effectiveIntervalMs: null,
+          tempDirectory: null,
           reason: 'native-video-frame-extractor-not-linked',
         };
       }
@@ -131,7 +274,7 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         videoPath,
         sessionId,
         options?.intervalMs ?? 2000,
-        options?.maxFrames ?? 60,
+        options?.maxFrames ?? DEFAULT_ADAPTIVE_MAX_FRAMES,
       );
       return {
         available: true,
@@ -139,6 +282,19 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         firstFramePtsMs:
           typeof res?.firstFramePtsMs === 'number' ? res.firstFramePtsMs : null,
         durationMs: typeof res?.durationMs === 'number' ? res.durationMs : null,
+        videoWidth: typeof res?.videoWidth === 'number' ? res.videoWidth : null,
+        videoHeight:
+          typeof res?.videoHeight === 'number' ? res.videoHeight : null,
+        orientation:
+          res?.orientation === 'landscape' || res?.orientation === 'portrait'
+            ? res.orientation
+            : null,
+        effectiveIntervalMs:
+          typeof res?.effectiveIntervalMs === 'number'
+            ? res.effectiveIntervalMs
+            : null,
+        tempDirectory:
+          typeof res?.tempDirectory === 'string' ? res.tempDirectory : null,
         reason: null,
       };
     },
@@ -148,6 +304,7 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
       if (!mod || typeof mod.extractAudioSpectralFeatures !== 'function') {
         return {
           available: false,
+          audioTrackPresent: false,
           spectralFrames: [],
           sampleRateHz: null,
           durationMs: null,
@@ -159,8 +316,20 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         sessionId,
         options?.windowMs ?? 500,
       );
+      const audioTrackPresent = res?.audioTrackPresent !== false;
+      if (!audioTrackPresent) {
+        return {
+          available: false,
+          audioTrackPresent: false,
+          spectralFrames: [],
+          sampleRateHz: null,
+          durationMs: null,
+          reason: res?.reason ?? 'no-audio-track',
+        };
+      }
       return {
         available: true,
+        audioTrackPresent: true,
         spectralFrames: Array.isArray(res?.spectralFrames)
           ? res.spectralFrames
           : [],
@@ -198,8 +367,84 @@ export function createNativeMediaAnalysisAdapter(): MediaAnalysisAdapter {
         modelVersion:
           typeof res?.modelVersion === 'string' ? res.modelVersion : null,
         observations: Array.isArray(res?.observations) ? res.observations : [],
-        reason: res?.modelAvailable ? null : 'visual-state-model-not-bundled',
+        reason: res?.modelAvailable
+          ? null
+          : (res?.reason ?? 'visual-state-model-not-bundled'),
       };
+    },
+
+    async cancelMediaExtraction(sessionId) {
+      const mod = getNativeMediaAnalysisModule();
+      if (mod && typeof mod.cancelMediaExtraction === 'function') {
+        await mod.cancelMediaExtraction(sessionId);
+      }
+    },
+
+    async cleanupSessionAnalysisTempFiles(sessionId) {
+      const mod = getNativeMediaAnalysisModule();
+      if (mod && typeof mod.cleanupSessionAnalysisTempFiles === 'function') {
+        const res = await mod.cleanupSessionAnalysisTempFiles(sessionId);
+        return typeof res?.removedCount === 'number' ? res.removedCount : 0;
+      }
+      return 0;
+    },
+
+    async getTrainingExportsRootDirectory() {
+      const mod = getNativeMediaAnalysisModule();
+      if (mod && typeof mod.getTrainingExportsRootDirectory === 'function') {
+        return mod.getTrainingExportsRootDirectory();
+      }
+      return null;
+    },
+
+    async extractTrainingFrameWithRoi(
+      videoPath,
+      timestampMs,
+      outputDir,
+      baseName,
+      roiRect,
+    ) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.extractTrainingFrameWithRoi !== 'function') {
+        return null;
+      }
+      return mod.extractTrainingFrameWithRoi(
+        videoPath,
+        timestampMs,
+        outputDir,
+        baseName,
+        roiRect,
+      );
+    },
+
+    async extractTrainingAudioClipWav(
+      videoPath,
+      startMs,
+      endMs,
+      outputDir,
+      baseName,
+    ) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.extractTrainingAudioClipWav !== 'function') {
+        return null;
+      }
+      return mod.extractTrainingAudioClipWav(
+        videoPath,
+        startMs,
+        endMs,
+        outputDir,
+        baseName,
+      );
+    },
+
+    async writeTrainingDatasetFile(filePath, content) {
+      const mod = getNativeMediaAnalysisModule();
+      if (!mod || typeof mod.writeTrainingDatasetFile !== 'function') {
+        throw new Error(
+          '学習データ書き出し用ネイティブブリッジ (MediaAnalysisBridge.writeTrainingDatasetFile) が未リンクです。',
+        );
+      }
+      return mod.writeTrainingDatasetFile(filePath, content);
     },
   };
 }
@@ -221,11 +466,21 @@ export function getMediaAnalysisAdapter(): MediaAnalysisAdapter {
  * 周波数帯域比・スペクトル重心・平坦度・周期変調から1フレームの音響クラスを分類する。
  * 音量(RMS)単独での判定は行わない（RECOGNITION.md §2.3）。
  */
-function classifySingleSpectralFrame(
+export function classifySingleSpectralFrame(
   frame: AudioSpectralFrame,
 ): { readonly eventClass: AudioEventClass; readonly confidence: number } {
   if (!frame.isAboveNoiseFloor) {
     return { eventClass: 'ambient_noise', confidence: 0.7 };
+  }
+
+  // 手挽きグラインダー: 中高域の豆破砕音＋明確な回転周期変調（rhythmicModulationScore >= 0.42）
+  if (
+    frame.midBandRatio + frame.highBandRatio >= 0.55 &&
+    frame.spectralCentroidHz >= 900 &&
+    frame.rhythmicModulationScore >= 0.42 &&
+    frame.spectralFlatness <= 0.92
+  ) {
+    return { eventClass: 'hand_grinder', confidence: 0.8 };
   }
 
   // 電動グラインダー: 中〜高域の強い連続成分＋低いスペクトル平坦度（モーター調波）＋周期変調少
@@ -234,46 +489,38 @@ function classifySingleSpectralFrame(
     frame.spectralCentroidHz >= 750 &&
     frame.spectralCentroidHz <= 3200 &&
     frame.spectralFlatness <= 0.42 &&
-    frame.rhythmicModulationScore < 0.45
+    frame.rhythmicModulationScore < 0.42
   ) {
     return { eventClass: 'electric_grinder', confidence: 0.82 };
   }
 
-  // 手挽きグラインダー: 中高域の豆破砕音＋明確な回転周期変調（rhythmicModulationScore >= 0.45）
+  // 注湯音: 高域優位かつ広帯域ノイズ的
   if (
-    frame.midBandRatio + frame.highBandRatio >= 0.55 &&
-    frame.spectralCentroidHz >= 900 &&
-    frame.rhythmicModulationScore >= 0.45 &&
-    frame.spectralFlatness <= 0.65
-  ) {
-    return { eventClass: 'hand_grinder', confidence: 0.8 };
-  }
-
-  // 注湯音: 高域優位かつ高平坦度（広帯域ノイズ的）
-  if (
-    frame.highBandRatio >= 0.45 &&
-    frame.spectralFlatness >= 0.6 &&
+    frame.highBandRatio >= 0.55 &&
+    frame.spectralFlatness >= 0.45 &&
     frame.spectralCentroidHz >= 2200
   ) {
     return { eventClass: 'water_pouring', confidence: 0.78 };
   }
 
-  // 液体の廃棄音: 中高域で平坦度中〜高、重心1200-2200Hz
+  // 液体の廃棄音: 中高域バランス（中域>=0.30 かつ 高域0.20〜0.55）で広帯域ノイズ的
   if (
     frame.midBandRatio >= 0.3 &&
-    frame.highBandRatio >= 0.25 &&
-    frame.spectralFlatness >= 0.55 &&
-    frame.spectralCentroidHz >= 1200 &&
-    frame.spectralCentroidHz < 2200
+    frame.highBandRatio >= 0.2 &&
+    frame.highBandRatio < 0.55 &&
+    frame.spectralFlatness >= 0.35 &&
+    frame.spectralCentroidHz >= 1100 &&
+    frame.spectralCentroidHz <= 2800
   ) {
     return { eventClass: 'liquid_discard', confidence: 0.72 };
   }
 
-  // ケトル沸騰音: 低〜中域の持続広帯域ノイズ
+  // ケトル沸騰音: 低〜中域優位（高域<0.20）の持続広帯域ノイズ
   if (
-    frame.lowBandRatio >= 0.4 &&
-    frame.spectralFlatness >= 0.5 &&
-    frame.spectralCentroidHz < 1200
+    frame.lowBandRatio >= 0.3 &&
+    frame.highBandRatio < 0.2 &&
+    frame.spectralFlatness >= 0.35 &&
+    frame.spectralCentroidHz < 2000
   ) {
     return { eventClass: 'kettle_boiling', confidence: 0.74 };
   }

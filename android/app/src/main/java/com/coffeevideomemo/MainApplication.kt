@@ -14,8 +14,8 @@ class MainApplication : Application(), ReactApplication {
       context = applicationContext,
       packageList =
         PackageList(this).packages.apply {
-          // Packages that cannot be autolinked yet can be added manually here, for example:
-          // add(MyReactNativePackage())
+          // オンデバイス撮影後メディア抽出・学習データ出力ネイティブブリッジ（第3回レビュー §1・§3）
+          add(MediaAnalysisPackage())
         },
     )
   }

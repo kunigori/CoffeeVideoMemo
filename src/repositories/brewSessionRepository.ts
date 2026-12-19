@@ -406,16 +406,25 @@ export async function saveBrewSession(
 }
 
 /**
- * 最新の永続化済み BrewSession を読み込み、updater で部分適用して直列保存する（第2回レビュー §6）。
- * 録画後処理や非同期解析の最終更新が、保存中にユーザーが編集した最新セッションを上書きしないことを保証する。
+ * 最新の永続化済み BrewSession を読み込み、updater で部分適用して直列保存する（第2回・第3回レビュー §5-§6）。
+ * - 録画後処理や非同期解析の最終更新が、保存中にユーザーが編集した最新セッションを上書きしないことを保証する。
+ * - `requireExistingOnDisk: true` の場合、解析中にユーザーがセッションを削除済みであれば復活させず
+ *   `session/deleted` エラーを送出して安全に中断する。
  */
 export async function patchBrewSession(
   sessionId: string,
   updater: (latest: BrewSession) => BrewSession,
   fallbackSession?: BrewSession,
+  options?: { readonly requireExistingOnDisk?: boolean },
 ): Promise<BrewSession> {
   return enqueueSessionOperation(sessionId, async () => {
     const latestOnDisk = await readLatestSessionDirect(sessionId);
+    if (options?.requireExistingOnDisk && !latestOnDisk) {
+      throw new BrewSessionPersistenceError(
+        'session/deleted',
+        `更新対象のセッション (${sessionId}) は既に削除されています。`,
+      );
+    }
     const base = latestOnDisk ?? fallbackSession;
     if (!base) {
       throw new BrewSessionPersistenceError(
@@ -572,9 +581,12 @@ export async function saveSessionObservationsJson(
 export async function saveSessionAnalysisJobJson(
   sessionId: string,
   jobPayload: unknown,
-): Promise<string | null> {
+): Promise<string> {
   if (!activeStorageAdapter.writeSessionAuxFile) {
-    return null;
+    throw new BrewSessionPersistenceError(
+      'persistence/analysis-job-unavailable',
+      `analysis_job.json (${sessionId}) の保存ブリッジが未リンクのため解析ジョブを永続化できません。`,
+    );
   }
   return enqueueSessionOperation(sessionId, async () =>
     activeStorageAdapter.writeSessionAuxFile!(

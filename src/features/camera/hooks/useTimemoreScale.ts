@@ -572,10 +572,10 @@ export function useTimemoreScale(options?: {
         syncOptions?.onTelemetryCheckpoint ?? null;
       lastCheckpointMonotonicRef.current = recordingStartMonotonicMs;
       lastCheckpointCountRef.current = 0;
-      if (syncOptions?.initialWeighingContext !== undefined) {
-        weighingContextRef.current = syncOptions.initialWeighingContext;
-        setWeighingContextState(syncOptions.initialWeighingContext);
-      }
+      // 第3回レビュー §2: 前回撮影の計量用途が次回撮影へ引き継がれないよう必ず unknown へ初期化（明示指定時のみ上書き）
+      const initialPurpose = syncOptions?.initialWeighingContext ?? 'unknown';
+      weighingContextRef.current = initialPurpose;
+      setWeighingContextState(initialPurpose);
       isRecordingSyncActiveRef.current = true;
       pourMachineRef.current = createInitialPourStateMachineState();
       syncedSamplesRef.current = [];
@@ -744,6 +744,9 @@ export function useTimemoreScale(options?: {
 
       activeRecordingSessionIdRef.current = null;
       checkpointCallbackRef.current = null;
+      // 録画終了時に計量用途を unknown へ戻し、次回撮影への引き継ぎを防止（第3回レビュー §2）
+      weighingContextRef.current = 'unknown';
+      setWeighingContextState('unknown');
 
       return {
         scaleLog,
