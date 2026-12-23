@@ -1,3 +1,4 @@
+import {touchesScaleDataGap} from './timemoreScaleProtocol';
 import {
   BrewProcessEventType,
   BrewSession,
@@ -395,7 +396,9 @@ export function runMultimodalTimelineFusion(
       metrics: {
         startWeightGrams: p.startWeightGrams,
         endWeightGrams: p.endWeightGrams,
-        deltaWeightGrams: p.pouredGrams,
+        deltaWeightGrams: touchesScaleDataGap(p.startMs, p.endMs, input.dataGaps)
+          ? null
+          : p.pouredGrams,
         weighingPurpose: 'brew_water',
         purposeClassification: {
           purpose: 'brew_water',
@@ -634,7 +637,9 @@ export function runMultimodalTimelineFusion(
       metrics: {
         startWeightGrams: uw.startWeightGrams,
         endWeightGrams: uw.endWeightGrams,
-        deltaWeightGrams: uw.deltaWeightGrams,
+        deltaWeightGrams: touchesScaleDataGap(uw.startMs, uw.endMs, input.dataGaps)
+          ? null
+          : uw.deltaWeightGrams,
         maxFlowRateGramsPerSec: uw.peakFlowRateGramsPerSec,
         weighingPurpose: classifiedPurpose,
         purposeClassification: {

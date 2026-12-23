@@ -1,3 +1,4 @@
+import type {BeanBagCorrection} from '../../../domain/beanBagOcr';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -63,6 +64,7 @@ import {
 } from '../services/beanOcrService';
 import {
   checkPatternAEquipmentModels,
+  combineEquipmentInference,
   createInitialEquipmentSnapshot,
   EquipmentInferenceSnapshot,
   hasNativeEquipmentStatusBridge,
@@ -100,6 +102,7 @@ export interface CameraScreenProps {
   onDiagnosticsChange?: (summary: CameraDiagnosticsSummary) => void;
   /** AppShell で上位管理された持続 BLE スケールコントローラ */
   externalScale?: UseTimemoreScaleResult;
+  beanBagCorrections?: readonly BeanBagCorrection[];
   /** 永続化済みアプリ設定 */
   appSettings?: PersistedAppSettings;
   settingsLoaded?: boolean;
@@ -121,6 +124,7 @@ export function CameraScreen({
   onSessionSaved,
   onDiagnosticsChange,
   externalScale,
+  beanBagCorrections,
   appSettings = DEFAULT_APP_SETTINGS,
   settingsLoaded = true,
   onUpdateSettings,
@@ -170,6 +174,7 @@ export function CameraScreen({
   );
   const autoScanRunningRef = useRef<boolean>(false);
   const autoScanAttemptsRef = useRef<number>(0);
+  const prepScanGenerationRef = useRef(0);
   // 現在アクティブな撮影セッションIDトークン（過去撮影のバックグラウンド解析完了が新規撮影のUIを上書きするのを防止 / 第3回レビュー §5）
   const activeCaptureTokenRef = useRef<string | null>(null);
 
@@ -519,6 +524,13 @@ export function CameraScreen({
   );
 
   // 待機時（録画前）に豆袋OCR + 器具TFLite推論を実行（手動スキャン・自動スキャン共通）
+  useEffect(() => {
+    autoScanAttemptsRef.current = 0;
+    return () => {
+      prepScanGenerationRef.current += 1;
+    };
+  }, [device?.id, isCameraActive]);
+
   const runPrepRecognitionOnce = useCallback(
     async (options?: { readonly frameCount?: number; readonly silent?: boolean }) => {
       if (
@@ -542,13 +554,17 @@ export function CameraScreen({
       }
 
       autoScanRunningRef.current = true;
+      const generation = prepScanGenerationRef.current;
+      const canFinishScan = () =>
+        generation === prepScanGenerationRef.current &&
+        !['starting', 'recording', 'stopping'].includes(recordingStatusRef.current);
       if (!options?.silent) {
         setBeanOcrResult({
           state: 'scanning',
           engine: null,
           photoPath: null,
           rawLines: [],
-          matchOutput: null,
+          fields: {},
           frameCount: 0,
           needsManualConfirmation: false,
           errorMessage: null,
@@ -557,50 +573,41 @@ export function CameraScreen({
 
       try {
         const result = await captureMultiFrameAndRecognizeBeanInfo(cam, {
+          corrections: beanBagCorrections,
+          retainCapturedPhotos: true,
+          shouldContinue: canFinishScan,
           frameCount: options?.frameCount ?? 3,
           intervalMs: options?.frameCount === 1 ? 0 : 240,
         });
-        const statusAfterOcr = recordingStatusRef.current as RecordingStatus;
-        if (
-          statusAfterOcr === 'recording' ||
-          statusAfterOcr === 'starting'
-        ) {
-          return;
-        }
-        // 自動スキャンで失敗のみだった場合は既存認識を壊さない
-        if (!options?.silent || result.state !== 'error') {
-          setBeanOcrResult(result);
-        }
-
-        if (result.photoPath) {
-          try {
-            const equipResult = await runPatternAEquipmentInference(
-              result.photoPath,
-            );
-            setEquipmentSnapshot(equipResult);
-          } catch (err) {
-            logDiagnostic({
-              category: 'ocr',
-              level: 'warn',
-              code: 'equipment/scan-failed',
-              message:
-                err instanceof Error
-                  ? err.message
-                  : '器具スキャンに失敗しました。',
-            });
-          }
-        }
-
-        const tempPaths = [
+        const paths = Array.from(new Set([
           ...(result.capturedPhotoPaths ?? []),
-          result.photoPath,
-        ];
-        deleteTempFilesSafe(tempPaths).catch(() => {});
+          ...(result.photoPath ? [result.photoPath] : []),
+        ]));
+        try {
+          if (!canFinishScan()) {
+            return;
+          }
+          if (!options?.silent || result.state !== 'error') {
+            setBeanOcrResult(result);
+          }
+          const equipmentFrames: EquipmentInferenceSnapshot[] = [];
+          for (const path of paths) {
+            if (!canFinishScan()) {
+              return;
+            }
+            equipmentFrames.push(await runPatternAEquipmentInference(path));
+          }
+          if (canFinishScan() && equipmentFrames.length > 0) {
+            setEquipmentSnapshot(combineEquipmentInference(equipmentFrames));
+          }
+        } finally {
+          await deleteTempFilesSafe(paths);
+        }
       } finally {
         autoScanRunningRef.current = false;
       }
     },
-    [],
+    [beanBagCorrections],
   );
 
   const handleTriggerBeanScan = useCallback(async () => {
@@ -623,22 +630,28 @@ export function CameraScreen({
       return;
     }
 
-    const alreadyMatchedAll =
-      beanOcrResultRef.current?.state === 'matched' &&
-      equipmentSnapshotRef.current.resolvedDripperName !== null;
-    if (alreadyMatchedAll || autoScanAttemptsRef.current >= 3) {
-      return;
-    }
-
     let cancelled = false;
-    const timerId = setTimeout(() => {
-      if (cancelled || autoScanAttemptsRef.current >= 3) {
+    let timerId: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const current = equipmentSnapshotRef.current;
+      if (cancelled || autoScanAttemptsRef.current >= 3 ||
+          (beanOcrResultRef.current?.state === 'parsed' &&
+            current.resolvedMillName && current.resolvedDripperName)) {
         return;
       }
-      autoScanAttemptsRef.current += 1;
-      runPrepRecognitionOnce({ frameCount: 1, silent: true }).catch(() => {});
-    }, 4500);
-
+      timerId = setTimeout(() => {
+        if (cancelled) {
+          return;
+        }
+        autoScanAttemptsRef.current += 1;
+        runPrepRecognitionOnce({frameCount: 1, silent: true})
+          .catch(err => logDiagnostic({
+            category: 'ocr', level: 'warn', code: 'prep-scan/failed', message: String(err),
+          }))
+          .finally(schedule);
+      }, 4500);
+    };
+    schedule();
     return () => {
       cancelled = true;
       clearTimeout(timerId);
@@ -650,8 +663,6 @@ export function CameraScreen({
     isInitialized,
     activeFlyout,
     recordingStatus,
-    beanOcrResult?.state,
-    equipmentSnapshot.resolvedDripperName,
     runPrepRecognitionOnce,
   ]);
 
@@ -729,14 +740,6 @@ export function CameraScreen({
               }
 
               const latestOcr = beanOcrResultRef.current;
-              const bestMatch = latestOcr?.matchOutput?.bestMatch ?? null;
-              const ocrCandidates = (
-                latestOcr?.matchOutput?.candidates ?? []
-              ).map(c => ({
-                catalogId: c.bean.id,
-                displaySummary: c.bean.displaySummary,
-                confidence: c.confidence,
-              }));
               const latestEquip = equipmentSnapshotRef.current;
               const telemetryRecords = scaleTelemetryLog.telemetryRecords ?? [];
               const hasTelemetryRecords = telemetryRecords.length > 0;
@@ -750,16 +753,16 @@ export function CameraScreen({
                 height: info.height,
                 fps: info.requestedFps,
                 durationMs: info.measuredDurationMs,
-                matchedBean: bestMatch?.bean ?? null,
-                ocrConfidence: bestMatch?.confidence ?? null,
-                ocrCandidates,
+                matchedBean: null,
+                ocrConfidence: null,
+                ocrFields: latestOcr?.fields ?? {},
                 rawOcrLines: latestOcr?.rawLines ?? [],
                 millName: latestEquip.resolvedMillName,
                 millConfidence: latestEquip.millConfidence,
                 dripperName: latestEquip.resolvedDripperName,
                 dripperShape: latestEquip.resolvedDripperShape,
                 dripperConfidence: latestEquip.dripperConfidence,
-                scaleConnected: scaleConnectionState === 'connected',
+                scaleConnected: scaleTelemetryLog.samples.length > 0,
                 scaleDeviceModel:
                   scaleDeviceName ?? scaleTelemetryLog.deviceModel,
                 scaleSamples: scaleTelemetryLog.samples,
@@ -1096,7 +1099,6 @@ export function CameraScreen({
     startElapsedTimer,
     beginRecordingSync,
     finishRecordingSync,
-    scaleConnectionState,
     scaleDeviceName,
     appSettings.targetDoseGrams,
     appSettings.targetWaterGrams,
@@ -1209,7 +1211,7 @@ export function CameraScreen({
   const beansZoneStatus: ZoneRecognitionBadgeStatus =
     beanOcrResult?.state === 'scanning'
       ? 'detecting'
-      : beanOcrResult?.state === 'matched'
+      : beanOcrResult?.state === 'parsed'
         ? beanOcrResult.needsManualConfirmation
           ? 'uncertain'
           : 'recognized'

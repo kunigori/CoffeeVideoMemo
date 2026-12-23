@@ -429,11 +429,7 @@ export async function runPatternAEquipmentInference(
             rawMillConf !== null &&
             rawMillConf >= 0.25
           ? 'present'
-          : rawMillLabel === 'none_or_other' &&
-              rawMillConf !== null &&
-              rawMillConf >= confidenceThreshold
-            ? 'absent'
-            : 'unknown');
+          : 'unknown');
 
     const dripperPresence: 'present' | 'absent' | 'unknown' =
       res.dripperPresence ??
@@ -444,11 +440,7 @@ export async function runPatternAEquipmentInference(
             rawDripperConf !== null &&
             rawDripperConf >= 0.25
           ? 'present'
-          : rawDripperLabel === 'none_or_other' &&
-              rawDripperConf !== null &&
-              rawDripperConf >= confidenceThreshold
-            ? 'absent'
-            : 'unknown');
+          : 'unknown');
 
     const { millName, dripperName, dripperShape } = formatEquipmentDisplayNames(
       {
@@ -463,7 +455,7 @@ export async function runPatternAEquipmentInference(
     } else if (millPresence === 'present') {
       summaryParts.push('ミル: 検出済（機種未特定）');
     } else {
-      summaryParts.push('ミル: 未判定');
+      summaryParts.push(`ミル: 未判定 (${rawMillLabel ?? 'ラベルなし'} ${rawMillConf ?? 'スコアなし'})`);
     }
     if (dripperName && rawDripperConf !== null) {
       summaryParts.push(
@@ -472,7 +464,7 @@ export async function runPatternAEquipmentInference(
     } else if (dripperPresence === 'present') {
       summaryParts.push('ドリッパー: 検出済（機種未特定）');
     } else {
-      summaryParts.push('ドリッパー: 未判定');
+      summaryParts.push(`ドリッパー: 未判定 (${rawDripperLabel ?? 'ラベルなし'} ${rawDripperConf ?? 'スコアなし'})`);
     }
 
     return {
@@ -492,7 +484,10 @@ export async function runPatternAEquipmentInference(
       resolvedMillName: millName,
       resolvedDripperName: dripperName,
       resolvedDripperShape: dripperShape,
-      diagnosticMessage: summaryParts.join(' / '),
+      diagnosticMessage: [
+        ...summaryParts,
+        `ROI 左 ${JSON.stringify(leftMillZone)} / 中央 ${JSON.stringify(centerDripperZone)}`,
+      ].join(' / '),
     };
   } catch (err) {
     const msg =
@@ -503,4 +498,34 @@ export async function runPatternAEquipmentInference(
       diagnosticMessage: msg,
     };
   }
+}
+
+/** 同じ名前が有効な撮影枚数の過半数で出た場合に採用する。 */
+export function combineEquipmentInference(
+  frames: readonly EquipmentInferenceSnapshot[],
+): EquipmentInferenceSnapshot {
+  const latest = frames[frames.length - 1];
+  if (!latest || frames.length === 1) {
+    return latest ?? createInitialEquipmentSnapshot();
+  }
+  const best = (field: 'resolvedMillName' | 'resolvedDripperName') =>
+    frames.find(candidate => candidate[field] && frames.filter(frame =>
+      frame[field] === candidate[field],
+    ).length > frames.length / 2);
+  const mill = best('resolvedMillName');
+  const dripper = best('resolvedDripperName');
+  return {
+    ...latest,
+    readiness: frames.some(frame => frame.readiness === 'inferred') ? 'inferred' : latest.readiness,
+    millLabel: mill?.millLabel ?? null,
+    millConfidence: mill?.millConfidence ?? null,
+    resolvedMillName: mill?.resolvedMillName ?? null,
+    millPresence: frames.some(frame => frame.millPresence === 'present') ? 'present' : 'unknown',
+    dripperLabel: dripper?.dripperLabel ?? null,
+    dripperConfidence: dripper?.dripperConfidence ?? null,
+    resolvedDripperName: dripper?.resolvedDripperName ?? null,
+    resolvedDripperShape: dripper?.resolvedDripperShape ?? null,
+    dripperPresence: frames.some(frame => frame.dripperPresence === 'present') ? 'present' : 'unknown',
+    diagnosticMessage: `複数フレーム判定 ミル ${mill?.resolvedMillName ?? '未特定'} / ドリッパー ${dripper?.resolvedDripperName ?? '未特定'}。最終フレーム ${latest.diagnosticMessage}`,
+  };
 }

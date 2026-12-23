@@ -2,7 +2,7 @@
 /**
  * Timemore Black Mirror Dot (型番: TES017) — Open Scale Protocol 純粋ドメインロジック
  *
- * 公式仕様 (TIMEMORE-COFFEE/open-scale-protocol) および OSS実装 (MateuxLucax/caparao) に基づく:
+ * 公式仕様 (TIMEMORE-COFFEE/open-scale-protocol) に基づく:
  * - BLE GATT Service UUID: 0xFFF0 (0000fff0-0000-1000-8000-00805f9b34fb)
  * - Notify Characteristic (Uplink): 0xFFF1 (0000fff1-0000-1000-8000-00805f9b34fb)
  * - Write Characteristic (Downlink): 0xFFF2 (0000fff2-0000-1000-8000-00805f9b34fb)
@@ -28,18 +28,14 @@ export const TIMEMORE_DEVICE_NAME_KEYWORDS = [
   'dot',
 ] as const;
 
-/** フレームヘッダ・オペコード定数 (open-scale-protocol) */
-export const TIMEMORE_FRAME_HEADER = 0x55 as const;
-export const TIMEMORE_ALT_HEADER = 0xaa as const;
-
-export const TIMEMORE_OPCODE_NOTIFY = 0x01 as const;
-export const TIMEMORE_OPCODE_READ = 0x02 as const;
-export const TIMEMORE_OPCODE_WRITE = 0x03 as const;
-
-export const TIMEMORE_CMD_HANDSHAKE = 0x01 as const;
-export const TIMEMORE_CMD_TARE = 0x02 as const;
-export const TIMEMORE_CMD_TIMER_START = 0x03 as const;
-export const TIMEMORE_CMD_TIMER_RESET = 0x04 as const;
+const TIMEMORE_HEADER = 0xa55a;
+const OPCODE_NOTIFY = 0x01;
+const OPCODE_READ = 0x02;
+const OPCODE_WRITE = 0x03;
+const CMD_WEIGHT = 0x01;
+const CMD_BATTERY = 0x05;
+const CMD_UNIT = 0x06;
+const CMD_TARE = 0x0d;
 
 /** UI表示更新のスロットリング間隔（ミリ秒: 5〜10fps相当 = 150ms） */
 export const SCALE_UI_THROTTLE_INTERVAL_MS = 150 as const;
@@ -56,8 +52,6 @@ export interface DecodedScalePacket {
   readonly batteryPercent: number | null;
   /** 重量値が安定しているか */
   readonly isStable: boolean;
-  /** 風袋引き（Tare）完了応答フレームか */
-  readonly isTareAck: boolean;
   /** パケットのCRC/チェックサムが有効か */
   readonly checksumValid: boolean;
   /** 生バイト配列 */
@@ -186,6 +180,17 @@ export interface VideoSyncedDataGap {
   readonly reason: 'ble_disconnect' | 'packet_timeout' | 'app_background';
 }
 
+/** 欠損直前で閉じた区間も、実際の終了重量が確認できない場合がある。 */
+export function touchesScaleDataGap(
+  startMs: number,
+  endMs: number | null,
+  gaps?: readonly VideoSyncedDataGap[],
+): boolean {
+  return gaps?.some(gap =>
+    gap.endMs > startMs && (endMs === null || gap.startMs <= endMs),
+  ) ?? false;
+}
+
 export interface VideoSyncedScaleLog {
   readonly deviceModel: string | null;
   readonly deviceId?: string | null;
@@ -303,225 +308,148 @@ export function isTimemoreScaleDevice(params: {
   );
 }
 
-/**
- * パケット末尾の1バイトチェックサム（XOR または 8bit加算）を計算・検証する
- * open-scale-protocol のフレームは先頭から (length - 1) バイトまでの XOR または SUM8 を末尾1バイトに格納する。
- */
-export function calculateXorChecksum(
-  bytes: Uint8Array,
-  endExclusive: number = bytes.length,
-): number {
-  let xor = 0;
-  const limit = Math.min(bytes.length, Math.max(0, endExclusive));
-  for (let i = 0; i < limit; i++) {
-    xor ^= bytes[i] ?? 0;
-  }
-  return xor & 0xff;
-}
-
-export function calculateSum8Checksum(
-  bytes: Uint8Array,
-  endExclusive: number = bytes.length,
-): number {
-  let sum = 0;
-  const limit = Math.min(bytes.length, Math.max(0, endExclusive));
-  for (let i = 0; i < limit; i++) {
-    sum = (sum + (bytes[i] ?? 0)) & 0xff;
-  }
-  return sum;
-}
-
-export function verifyTimemorePacketChecksum(bytes: Uint8Array): boolean {
-  if (bytes.length < 4) {
-    return false;
-  }
-  const expected = bytes[bytes.length - 1] ?? 0;
-  const xorAll = calculateXorChecksum(bytes, bytes.length - 1);
-  if (xorAll === expected) {
-    return true;
-  }
-  // ヘッダを除いたペイロードXOR / SUM8 バリアントにも対応
-  const xorWithoutHeader = calculateXorChecksum(
-    bytes.subarray(1),
-    bytes.length - 2,
-  );
-  if (xorWithoutHeader === expected) {
-    return true;
-  }
-  const sumAll = calculateSum8Checksum(bytes, bytes.length - 1);
-  return sumAll === expected;
-}
-
-/**
- * 初期ハンドシェイク用バイト配列を生成（0xFFF2 Write用）
- */
-export function buildTimemoreHandshakeCommand(): {
-  bytes: Uint8Array;
-  base64: string;
-} {
-  const frame = new Uint8Array([
-    TIMEMORE_FRAME_HEADER,
-    TIMEMORE_OPCODE_WRITE,
-    TIMEMORE_CMD_HANDSHAKE,
-    0x01,
-    0x00,
-    0x00,
-  ]);
-  frame[frame.length - 1] = calculateXorChecksum(frame, frame.length - 1);
-  return {
-    bytes: frame,
-    base64: encodeBytesToBase64(frame),
-  };
-}
-
-/**
- * 風袋引き（Tare / 0.0g ゼロリセット）コマンド用バイト配列を生成（0xFFF2 Write用）
- */
-export function buildTimemoreTareCommand(): {
-  bytes: Uint8Array;
-  base64: string;
-} {
-  const frame = new Uint8Array([
-    TIMEMORE_FRAME_HEADER,
-    TIMEMORE_OPCODE_WRITE,
-    TIMEMORE_CMD_TARE,
-    0x01,
-    0x00,
-    0x00,
-  ]);
-  frame[frame.length - 1] = calculateXorChecksum(frame, frame.length - 1);
-  return {
-    bytes: frame,
-    base64: encodeBytesToBase64(frame),
-  };
-}
-
-/**
- * 0xFFF1 Notification で受信したバイト列（またはBase64文字列）をデコードし、
- * 重量（0.1g単位・符号付き）、流速（g/s）、バッテリー残量（%）、安定フラグを抽出する。
- *
- * フレーム構造 (open-scale-protocol / TES017):
- * - Byte 0: Header (0x55 or 0xAA)
- * - Byte 1: Opcode (0x01 = Notify, 0x03 = Write Ack)
- * - Byte 2: Sub-command / Flags (bit0 = stable, bit1 = negative sign, 0x02 = Tare Ack)
- * - Byte 3..4 (or 3..5): Weight raw integer (0.1g or 0.01g scale, big-endian or little-endian)
- * - Byte 5..6: Flow rate raw (0.1g/s unit, optional)
- * - Byte 7: Battery percentage (0..100, optional)
- * - Last Byte: CRC / Checksum
- */
-export function decodeTimemoreScalePacket(
-  input: Uint8Array | string,
-): DecodedScalePacket | null {
-  const bytes =
-    typeof input === 'string' ? decodeBase64ToBytes(input) : input;
-
-  if (bytes.length < 5) {
-    return null;
-  }
-
-  const header = bytes[0] ?? 0;
-  if (header !== TIMEMORE_FRAME_HEADER && header !== TIMEMORE_ALT_HEADER) {
-    return null;
-  }
-
-  const checksumValid = verifyTimemorePacketChecksum(bytes);
-  if (!checksumValid) {
-    return null;
-  }
-
-  const opcode = bytes[1] ?? 0;
-  const statusOrCmd = bytes[2] ?? 0;
-
-  if (opcode === TIMEMORE_OPCODE_WRITE && statusOrCmd === TIMEMORE_CMD_TARE) {
-    return {
-      weightGrams: 0.0,
-      deviceFlowRateGramsPerSec: 0.0,
-      batteryPercent: null,
-      isStable: true,
-      isTareAck: true,
-      checksumValid: true,
-      rawBytes: bytes,
-    };
-  }
-
-  const isStable = (statusOrCmd & 0x01) !== 0;
-  const isNegative = (statusOrCmd & 0x02) !== 0 || (statusOrCmd & 0x80) !== 0;
-
-  // 重量値: Big-Endian 16bit (0.1g単位)
-  const weightHigh = bytes[3] ?? 0;
-  const weightLow = bytes[4] ?? 0;
-  const rawWeightDeciGrams = (weightHigh << 8) | weightLow;
-  const signedWeight = isNegative
-    ? -rawWeightDeciGrams / 10
-    : rawWeightDeciGrams / 10;
-  const weightGrams = Math.round(signedWeight * 10) / 10;
-
-  // 流速 (Byte 5..6、存在する場合 0.1g/s 単位)
-  let deviceFlowRateGramsPerSec: number | null = null;
-  if (bytes.length >= 8) {
-    const flowRaw = ((bytes[5] ?? 0) << 8) | (bytes[6] ?? 0);
-    deviceFlowRateGramsPerSec = Math.round((flowRaw / 10) * 10) / 10;
-  }
-
-  // バッテリー残量 (Byte 7、存在する場合 0〜100%)
-  let batteryPercent: number | null = null;
-  if (bytes.length >= 9) {
-    const rawBatt = bytes[7] ?? 0;
-    if (rawBatt >= 0 && rawBatt <= 100) {
-      batteryPercent = rawBatt;
+/** CRC-16/IBM, reflected polynomial 0xA001, initial value 0xFFFF. */
+export function calculateTimemoreCrc(bytes: Uint8Array): number {
+  let crc = 0xffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xa001 : 0);
     }
   }
+  return crc;
+}
 
-  return {
-    weightGrams,
-    deviceFlowRateGramsPerSec,
-    batteryPercent,
-    isStable,
-    isTareAck: false,
-    checksumValid: true,
-    rawBytes: bytes,
+function encodeFrame(opcode: number, command: number, payload = new Uint8Array()) {
+  const bytes = new Uint8Array(8 + payload.length);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, TIMEMORE_HEADER);
+  view.setUint8(2, opcode);
+  view.setUint8(3, command);
+  view.setUint16(4, payload.length);
+  bytes.set(payload, 6);
+  view.setUint16(bytes.length - 2, calculateTimemoreCrc(bytes.subarray(0, -2)));
+  return {bytes, base64: encodeBytesToBase64(bytes)};
+}
+
+export function buildTimemoreTareCommand() {
+  return encodeFrame(OPCODE_WRITE, CMD_TARE);
+}
+
+export function buildTimemoreUnitReadCommand() {
+  return encodeFrame(OPCODE_READ, CMD_UNIT);
+}
+
+export type TimemoreNotification =
+  | {kind: 'weight'; sample: DecodedScalePacket}
+  | {kind: 'unit'; unit: 'g' | 'oz'}
+  | {kind: 'tare'; success: boolean}
+  | {kind: 'overload'}
+  | {kind: 'battery'; percent: number}
+  | {kind: 'other'};
+
+export function decodeTimemoreNotification(
+  input: string | Uint8Array,
+): TimemoreNotification | null {
+  const bytes = typeof input === 'string' ? decodeBase64ToBytes(input) : input;
+  if (bytes.length < 8) {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const length = view.getUint16(4);
+  const receivedCrc = view.getUint16(bytes.length - 2);
+  // DOT firmware can leave the scale-to-app CRC field reserved (00 00).
+  if (view.getUint16(0) !== TIMEMORE_HEADER || length + 8 !== bytes.length ||
+      (receivedCrc !== 0 && receivedCrc !== calculateTimemoreCrc(bytes.subarray(0, -2)))) {
+    return null;
+  }
+  const opcode = view.getUint8(2);
+  const command = view.getUint8(3);
+  if (opcode === OPCODE_NOTIFY && command === CMD_WEIGHT && length === 9) {
+    if (view.getUint8(14) !== 0) {
+      return {kind: 'overload'};
+    }
+    return {
+      kind: 'weight',
+      sample: {
+        weightGrams: view.getInt32(6) / 10,
+        deviceFlowRateGramsPerSec: view.getInt16(10) / 10,
+        batteryPercent: null,
+        isStable: false,
+        checksumValid: receivedCrc !== 0,
+        rawBytes: bytes,
+      },
+    };
+  }
+  if ((opcode === OPCODE_NOTIFY || opcode === OPCODE_READ) &&
+      command === CMD_BATTERY && length === 2 && bytes[7] <= 100) {
+    return {kind: 'battery', percent: bytes[7]};
+  }
+  if (length === 1 && (bytes[6] === 0 || bytes[6] === 1)) {
+    if ((opcode === OPCODE_NOTIFY || opcode === OPCODE_READ) && command === CMD_UNIT) {
+      return {kind: 'unit', unit: bytes[6] === 0 ? 'g' : 'oz'};
+    }
+    if (opcode === OPCODE_WRITE && command === CMD_TARE) {
+      return {kind: 'tare', success: bytes[6] === 1};
+    }
+  }
+  return {kind: 'other'};
+}
+
+/** A notification may contain several protocol frames or a fragment of one. */
+export function createTimemoreNotificationReader() {
+  let pending = new Uint8Array();
+  return (base64: string): TimemoreNotification[] => {
+    const chunk = decodeBase64ToBytes(base64);
+    const joined = new Uint8Array(pending.length + chunk.length);
+    joined.set(pending);
+    joined.set(chunk, pending.length);
+    const notifications: TimemoreNotification[] = [];
+    let offset = 0;
+    while (offset + 1 < joined.length) {
+      if (joined[offset] !== 0xa5 || joined[offset + 1] !== 0x5a) {
+        offset += 1;
+        continue;
+      }
+      if (offset + 6 > joined.length) {
+        break;
+      }
+      const payloadLength = joined[offset + 4] * 256 + joined[offset + 5];
+      if (payloadLength > 64) {
+        offset += 1;
+        continue;
+      }
+      const end = offset + 8 + payloadLength;
+      if (end > joined.length) {
+        break;
+      }
+      const frame = decodeTimemoreNotification(joined.subarray(offset, end));
+      if (!frame) {
+        offset += 1;
+        continue;
+      }
+      notifications.push(frame);
+      offset = end;
+    }
+    pending = joined.slice(offset);
+    return notifications;
   };
 }
 
-/**
- * テストおよびエンコード検証用: 指定した重量・流速・バッテリー値から有効なテレメトリパケットを生成する
- */
+export function decodeTimemoreScalePacket(input: string | Uint8Array): DecodedScalePacket | null {
+  const result = decodeTimemoreNotification(input);
+  return result?.kind === 'weight' ? result.sample : null;
+}
+
 export function buildTimemoreTelemetryPacketForTest(params: {
   weightGrams: number;
   flowRateGramsPerSec?: number;
-  batteryPercent?: number;
-  isStable?: boolean;
-}): { bytes: Uint8Array; base64: string } {
-  const isNegative = params.weightGrams < 0;
-  const absDeciGrams = Math.round(Math.abs(params.weightGrams) * 10);
-  const flowDeci = Math.round(Math.max(0, params.flowRateGramsPerSec ?? 0) * 10);
-  const battery = Math.max(0, Math.min(100, Math.round(params.batteryPercent ?? 85)));
-
-  let statusFlags = 0;
-  if (params.isStable ?? true) {
-    statusFlags |= 0x01;
-  }
-  if (isNegative) {
-    statusFlags |= 0x02;
-  }
-
-  const frame = new Uint8Array([
-    TIMEMORE_FRAME_HEADER,
-    TIMEMORE_OPCODE_NOTIFY,
-    statusFlags,
-    (absDeciGrams >> 8) & 0xff,
-    absDeciGrams & 0xff,
-    (flowDeci >> 8) & 0xff,
-    flowDeci & 0xff,
-    battery,
-    0x00,
-  ]);
-  frame[frame.length - 1] = calculateXorChecksum(frame, frame.length - 1);
-
-  return {
-    bytes: frame,
-    base64: encodeBytesToBase64(frame),
-  };
+}) {
+  const payload = new Uint8Array(9);
+  const view = new DataView(payload.buffer);
+  view.setInt32(0, Math.round(params.weightGrams * 10));
+  view.setInt16(4, Math.round((params.flowRateGramsPerSec ?? 0) * 10));
+  return encodeFrame(OPCODE_NOTIFY, CMD_WEIGHT, payload);
 }
 
 /**

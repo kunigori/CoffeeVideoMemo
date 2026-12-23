@@ -1,3 +1,5 @@
+import {touchesScaleDataGap} from './timemoreScaleProtocol';
+import type {BeanBagCorrection, BeanBagField, BeanBagFields} from './beanBagOcr';
 import type {
   CoffeeBeanCatalogEntry,
   GeoLocationInfo,
@@ -200,6 +202,8 @@ export interface SessionBeanSnapshot {
   readonly rawOcrLines: readonly string[];
   readonly ocrCandidates: readonly BrewSessionBeanCandidate[];
   readonly bagRecognitionStage: BagRecognitionStage;
+  readonly ocrFields?: BeanBagFields;
+  readonly ocrCorrections?: readonly BeanBagCorrection[];
 }
 
 export interface BrewSessionTargetRecipe {
@@ -541,6 +545,7 @@ export interface CreateBrewSessionInput {
   readonly ocrConfidence: number | null;
   readonly ocrCandidates?: readonly BrewSessionBeanCandidate[];
   readonly rawOcrLines?: readonly string[];
+  readonly ocrFields?: BeanBagFields;
   readonly bagImageRelativePath?: string | null;
   readonly thumbnailPath?: string | null;
   readonly thumbnailRelativePath?: string | null;
@@ -1051,6 +1056,7 @@ function buildProcessEventsFromCapture(
       totalPours,
       pour.isBloom,
     );
+    const interrupted = touchesScaleDataGap(pour.startMs, pour.endMs, input.dataGaps);
     events.push({
       eventId: `ev_pour_${pour.pourIndex}_${pour.startMs}`,
       eventType,
@@ -1060,7 +1066,7 @@ function buildProcessEventsFromCapture(
       metrics: {
         startWeightGrams: pour.startWeightGrams,
         endWeightGrams: pour.endWeightGrams,
-        deltaWeightGrams: pour.pouredGrams,
+        deltaWeightGrams: interrupted ? null : pour.pouredGrams,
         weighingPurpose: 'brew_water',
         purposeClassification: {
           purpose: 'brew_water',
@@ -1129,6 +1135,38 @@ function buildBeanSnapshotFromCapture(
   const bean = input.matchedBean;
   const rawOcrLines = input.rawOcrLines ?? [];
   const ocrCandidates = input.ocrCandidates ?? [];
+
+  if (input.ocrFields) {
+    const fields = input.ocrFields;
+    const field = (name: BeanBagField): TrackedValue<string> =>
+      fields[name]
+        ? createTrackedValue(fields[name].value, 'estimated', {updatedAtIso: recordedAtIso})
+        : createUnknownTrackedValue<string>();
+    return {
+      masterDataVersion: null,
+      coffeeId: null,
+      roasterId: null,
+      roasterLocationId: null,
+      originIds: [],
+      productName: field('productName'),
+      roasterName: field('roasterName'),
+      roasterLocationName: createUnknownTrackedValue<string>(),
+      country: field('country'),
+      region: field('region'),
+      farmOrProducer: field('farmOrProducer'),
+      varieties: fields.variety ? [fields.variety.value] : [],
+      process: field('process'),
+      roastLevel: field('roastLevel'),
+      roastDate: field('roastDate'),
+      purchaseDate: createUnknownTrackedValue<string>(),
+      lotNumber: field('lotNumber'),
+      bagImageRelativePath: input.bagImageRelativePath ?? null,
+      rawOcrLines,
+      ocrCandidates: [],
+      ocrFields: fields,
+      bagRecognitionStage: rawOcrLines.length ? 'ocr_succeeded' : 'none',
+    };
+  }
 
   let bagRecognitionStage: BagRecognitionStage = 'none';
   if (bean) {
@@ -1319,11 +1357,14 @@ export function createBrewSessionFromCapture(
   );
 
   const bean = input.matchedBean;
+  const scanned = input.ocrFields;
+  const scannedSummary = [scanned?.productName?.value ?? scanned?.country?.value, scanned?.roasterName?.value]
+    .filter(Boolean).join(' / ');
   const beanStatus: RecognitionConfidenceStatus = bean
     ? (input.ocrConfidence ?? 0) >= 0.65
       ? 'detected'
       : 'unverified'
-    : 'unrecognized';
+    : input.rawOcrLines?.length ? 'unverified' : 'unrecognized';
 
   const targetRecipe: BrewSessionTargetRecipe = {
     doseGrams:
@@ -1515,13 +1556,13 @@ export function createBrewSessionFromCapture(
     },
     beans: {
       catalogId: bean?.id ?? null,
-      name: bean?.name ?? '未登録のコーヒー豆',
-      displaySummary: bean?.displaySummary ?? '未認識（RECORD画面で編集可能）',
-      country: bean?.country ?? 'UNKNOWN',
-      region: bean?.region ?? null,
-      variety: bean?.variety ?? null,
-      process: bean?.process ?? null,
-      roastLevel: bean?.roastLevel ?? null,
+      name: bean?.name ?? scanned?.productName?.value ?? '未登録のコーヒー豆',
+      displaySummary: bean?.displaySummary ?? (scannedSummary || '未認識（RECORD画面で編集可能）'),
+      country: bean?.country ?? scanned?.country?.value ?? 'UNKNOWN',
+      region: bean?.region ?? scanned?.region?.value ?? null,
+      variety: bean?.variety ?? scanned?.variety?.value ?? null,
+      process: bean?.process ?? scanned?.process?.value ?? null,
+      roastLevel: bean?.roastLevel ?? scanned?.roastLevel?.value ?? null,
       ocrConfidence: input.ocrConfidence,
       ocrCandidates: input.ocrCandidates ?? [],
       status: beanStatus,
@@ -1529,14 +1570,14 @@ export function createBrewSessionFromCapture(
     beanSnapshot: buildBeanSnapshotFromCapture(input, recordedAtIso),
     roaster: {
       id: bean?.roasterId ?? null,
-      name: bean?.roaster ?? '未登録ロースター',
+      name: bean?.roaster ?? scanned?.roasterName?.value ?? '未登録ロースター',
       locationId: bean?.roasterLocationId ?? null,
       locationName: bean?.roasterLocationName ?? null,
       location: bean?.roasterLocation ?? null,
     },
     farm: {
       id: bean?.farmId ?? null,
-      name: bean?.farmOrProducer ?? '未登録農園',
+      name: bean?.farmOrProducer ?? scanned?.farmOrProducer?.value ?? '未登録農園',
       location: bean?.farmLocation ?? null,
     },
     equipment: {
@@ -1930,6 +1971,7 @@ export interface CustomBeanRegistrationInput {
   readonly country: string;
   readonly region?: string;
   readonly farmName?: string;
+  readonly variety?: string;
   readonly process?: string;
   readonly roastLevel?: string;
   readonly roastDate?: string;
@@ -1951,45 +1993,72 @@ export function applyCustomBeanToSession(
   const country = input.country.trim() || 'UNKNOWN';
   const region = input.region?.trim() || null;
   const farmName = input.farmName?.trim() || '未登録農園';
+  const variety = input.variety?.trim() ?? session.beans.variety;
   const process = input.process?.trim() || null;
   const roastLevel = input.roastLevel?.trim() || null;
   const roastDate = input.roastDate?.trim() || null;
   const purchaseDate = input.purchaseDate?.trim() || null;
   const lotNumber = input.lotNumber?.trim() || null;
 
-  const displaySummary = `${beanName} / ${roasterName}`;
+  const displaySummary = [input.beanName.trim() || input.country.trim(), input.roasterName.trim()]
+    .filter(Boolean).join(' / ') || '豆情報未入力';
   const prevSnapshot = session.beanSnapshot;
+  const confirmed = (value?: string): TrackedValue<string> => value?.trim()
+    ? createTrackedValue(value.trim(), 'user_entered', {
+        confirmationStatus: 'edited',
+        updatedAtIso: nowIso,
+      })
+    : createUnknownTrackedValue<string>();
+
+  const corrections = [...(prevSnapshot?.ocrCorrections ?? [])];
+  const editedFields: Partial<Record<BeanBagField, string | null | undefined>> = {
+    roasterName: input.roasterName,
+    productName: input.beanName,
+    country: input.country,
+    region: input.region,
+    farmOrProducer: input.farmName,
+    variety: input.variety,
+    process: input.process,
+    roastLevel: input.roastLevel,
+  };
+  for (const [field, value] of Object.entries(editedFields)) {
+    const name = field as BeanBagField;
+    const reading = prevSnapshot?.ocrFields?.[name];
+    const correctedText = value?.trim();
+    if (!reading || value === undefined) {
+      continue;
+    }
+    const previous = corrections.findIndex(item =>
+      item.field === name && item.rawText === reading.rawText,
+    );
+    if (previous >= 0) {
+      corrections.splice(previous, 1);
+    }
+    if (correctedText && correctedText !== reading.value) {
+      corrections.push({field: name, rawText: reading.rawText, correctedText});
+    }
+  }
 
   const nextSnapshot: SessionBeanSnapshot = {
-    masterDataVersion: prevSnapshot?.masterDataVersion ?? 'coffee-master-v1',
+    masterDataVersion: prevSnapshot?.masterDataVersion ?? null,
+    ocrFields: prevSnapshot?.ocrFields,
+    ocrCorrections: corrections,
     coffeeId: null,
     roasterId: null,
     roasterLocationId: null,
     originIds: [],
-    productName: createTrackedValue(beanName, 'user_entered', {
-      confirmationStatus: 'edited',
-      updatedAtIso: nowIso,
-    }),
-    roasterName: createTrackedValue(roasterName, 'user_entered', {
-      confirmationStatus: 'edited',
-      updatedAtIso: nowIso,
-    }),
+    productName: confirmed(input.beanName),
+    roasterName: confirmed(input.roasterName),
     roasterLocationName: createUnknownTrackedValue<string>(),
-    country: createTrackedValue(country, 'user_entered', {
-      confirmationStatus: 'edited',
-      updatedAtIso: nowIso,
-    }),
+    country: confirmed(input.country),
     region: region
       ? createTrackedValue(region, 'user_entered', {
           confirmationStatus: 'edited',
           updatedAtIso: nowIso,
         })
       : createUnknownTrackedValue<string>(),
-    farmOrProducer: createTrackedValue(farmName, 'user_entered', {
-      confirmationStatus: 'edited',
-      updatedAtIso: nowIso,
-    }),
-    varieties: prevSnapshot?.varieties ?? [],
+    farmOrProducer: confirmed(input.farmName),
+    varieties: input.variety === undefined ? prevSnapshot?.varieties ?? [] : variety ? [variety] : [],
     process: process
       ? createTrackedValue(process, 'user_entered', {
           confirmationStatus: 'edited',
@@ -2137,6 +2206,8 @@ export function updateSessionBeanSnapshotDetails(
         })
       : createUnknownTrackedValue<string>(),
     bagImageRelativePath: prev?.bagImageRelativePath ?? null,
+    ocrFields: prev?.ocrFields,
+    ocrCorrections: prev?.ocrCorrections,
     rawOcrLines: prev?.rawOcrLines ?? [],
     ocrCandidates: prev?.ocrCandidates ?? session.beans.ocrCandidates ?? [],
     bagRecognitionStage: prev?.bagRecognitionStage ?? 'user_confirmed',

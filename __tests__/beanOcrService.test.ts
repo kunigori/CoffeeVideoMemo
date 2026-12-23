@@ -9,7 +9,7 @@ describe('beanOcrService & equipmentInferenceService', () => {
     setBeanOcrAdapter(null);
   });
 
-  it('captures a still photo, crops right region, and matches noisy OCR lines to Glitch Ethiopia Tamiru', async () => {
+  it('captures a still photo, crops right region, and corrects a country while preserving unknown bag text', async () => {
     const mockCamera = {
       takePhoto: jest.fn().mockResolvedValue({
         path: '/tmp/test_bean_photo.jpg',
@@ -39,13 +39,10 @@ describe('beanOcrService & equipmentInferenceService', () => {
       width: 0.28,
       height: 0.64,
     });
-    expect(result.state).toBe('matched');
-    expect(result.matchOutput?.bestMatch?.bean.id).toBe(
-      'coffee-glitch-ethiopia-tamiru',
-    );
-    expect(result.matchOutput?.bestMatch?.bean.displaySummary).toBe(
-      'Glitch / エチオピア・タミル (Natural)',
-    );
+    expect(result.state).toBe('parsed');
+    expect(result.fields).toEqual({country: {rawText: 'ETH10P1A', value: 'Ethiopia'}});
+    expect(result.rawLines).toEqual(['GL1TCH', 'ETH10P1A', 'TAMIRU']);
+    expect(result.needsManualConfirmation).toBe(true);
   });
 
   it('returns no-text when right region OCR detects no text lines', async () => {
@@ -65,7 +62,7 @@ describe('beanOcrService & equipmentInferenceService', () => {
 
     const result = await captureAndRecognizeBeanInfo(mockCamera);
     expect(result.state).toBe('no-text');
-    expect(result.matchOutput).toBeNull();
+    expect(result.fields).toEqual({});
   });
 
   it('returns error when camera reference is null', async () => {

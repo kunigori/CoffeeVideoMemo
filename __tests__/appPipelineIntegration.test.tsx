@@ -17,6 +17,8 @@ import {
 } from '../src/domain/brewSession';
 import {
   buildTimemoreTelemetryPacketForTest,
+  buildTimemoreTareCommand,
+  encodeBytesToBase64,
   TelemetryRecord,
 } from '../src/domain/timemoreScaleProtocol';
 import {
@@ -73,10 +75,17 @@ function createFakeBleTransport() {
       });
     },
     stopScan: () => {},
-    connectAndHandshake: async (_deviceId, _handshake, onData) => {
+    connectAndSubscribe: async (_deviceId, onData) => {
       notifyCallback = onData;
     },
-    writeCommandBase64: async () => {},
+    writeCommandBase64: async (_deviceId, payload) => {
+      if (payload === buildTimemoreTareCommand().base64) {
+        notifyCallback?.(encodeBytesToBase64(new Uint8Array([0xa5,0x5a,3,13,0,1,1,0,0])));
+      } else {
+        notifyCallback?.(encodeBytesToBase64(new Uint8Array([0xa5,0x5a,2,6,0,1,0,0,0])));
+        notifyCallback?.(buildTimemoreTelemetryPacketForTest({weightGrams: 0}).base64);
+      }
+    },
     disconnectDevice: async () => {
       notifyCallback = null;
     },
@@ -87,13 +96,11 @@ function createFakeBleTransport() {
     emitWeightPacket: (
       weightGrams: number,
       flowRateGramsPerSec: number,
-      isStable: boolean = true,
+      _isStable: boolean = true,
     ) => {
       const pkt = buildTimemoreTelemetryPacketForTest({
         weightGrams,
         flowRateGramsPerSec,
-        batteryPercent: 90,
-        isStable,
       });
       notifyCallback?.(pkt.base64);
     },

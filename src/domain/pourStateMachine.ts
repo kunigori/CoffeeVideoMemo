@@ -79,7 +79,7 @@ export interface PourIntervalRecord {
   readonly endMs: number | null;
   readonly startWeightGrams: number;
   readonly endWeightGrams: number | null;
-  readonly pouredGrams: number;
+  readonly pouredGrams: number | null;
   /** 2投以上または蒸らし待機を伴う1投目の場合のみ true（1投式を無条件で蒸らしとみなさない） */
   readonly isBloom?: boolean;
 }
@@ -509,7 +509,7 @@ function stepUnclassifiedWeightChange(
 export function sumBrewPourWaterGrams(
   pours: readonly PourIntervalRecord[],
 ): number {
-  const sum = pours.reduce((acc, p) => acc + Math.max(0, p.pouredGrams), 0);
+  const sum = pours.reduce((acc, p) => acc + Math.max(0, p.pouredGrams ?? 0), 0);
   return round1(sum);
 }
 
@@ -667,6 +667,12 @@ export function stepPourStateMachine(
       pours: nextPours,
       rinsePours: nextRinsePours,
       events: nextEvents,
+      lastTimestampMs: ts,
+      lastWeightGrams: weight,
+      purposeWeighings: closeOpenPurposeWeighing(state.purposeWeighings, gapTime, gapWeight, null),
+      unclassifiedWeightChanges: closeOpenUnclassifiedWeightChange(
+        state.unclassifiedWeightChanges, gapTime, gapWeight, null,
+      ),
       dataGaps: [
         ...state.dataGaps,
         {

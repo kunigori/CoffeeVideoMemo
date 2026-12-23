@@ -72,7 +72,8 @@ CoffeeVideoMemo/
 │   │   └── AppShell.tsx                        # 4画面調停・ローカルセッション状態管理
 │   ├── domain/
 │   │   ├── coffeeMaster.ts                     # 正規化マスター統合・IDリダイレクト・拠点解決・項目別OCR照合
-│   │   ├── beanMatcher.ts                      # OCR誤読補正・2段階ファジー照合・未登録商品の合成推論
+│   │   ├── beanBagOcr.ts                       # 豆袋の項目抽出・用語補正・訂正再利用
+│   │   ├── beanMatcher.ts                      # 旧カタログ互換の照合ロジック
 │   │   ├── brewSession.ts                      # BrewSessionモデル・タイムライン解決・事後修正・書き出し仕様
 │   │   ├── communityBrewSamples.ts             # MAPデモ用サンプルデータ（実ユーザーデータと分離）
 │   │   ├── pourStateMachine.ts                 # BLE重量・流速からの注湯状態マシン（Phase B で拡張対象）

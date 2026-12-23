@@ -159,7 +159,10 @@ export function TopStatusHud({
             </View>
           ) : (
             <Text style={styles.scaleDisconnectedText}>
-              {isScaleBusy ? 'スケール接続中...' : 'スケール未接続'}
+              {scaleConnectionState === 'handshaking'
+                ? '重量通知待ち…'
+                : isScaleBusy ? 'スケール接続中…' : scaleConnectionState === 'error'
+                  ? '重量取得エラー' : 'スケール未接続'}
             </Text>
           )}
         </TouchableOpacity>

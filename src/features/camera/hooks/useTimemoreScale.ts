@@ -157,7 +157,7 @@ export function useTimemoreScale(options?: {
   const bleDisconnectStartOffsetRef = useRef<number | null>(null);
   const pourMarkersRef = useRef<VideoSyncedPourMarker[]>([]);
   const tareCountRef = useRef<number>(0);
-  const lastTareRequestMonotonicRef = useRef<number | null>(null);
+  const tarePendingRef = useRef(false);
   // 第2回レビュー §1: 初期計量用途は必ず unknown（brew_water 初期化による豆計量誤認を防止）
   const weighingContextRef = useRef<WeighingPurpose>('unknown');
   const pourMachineRef = useRef<PourStateMachineState>(
@@ -236,6 +236,11 @@ export function useTimemoreScale(options?: {
         setConnectionState(nextState);
         setDeviceName(nextName);
         setDiagnosticMessage(message);
+        if (nextState !== 'connected') {
+          hasReceivedRealPacketRef.current = false;
+          movingWindowRef.current = [];
+          setUiSnapshot(INITIAL_UI_SNAPSHOT);
+        }
 
         if (
           isRecordingSyncActiveRef.current &&
@@ -250,10 +255,11 @@ export function useTimemoreScale(options?: {
             (prevState === 'connected' || prevState === 'handshaking') &&
             (nextState === 'disconnected' ||
               nextState === 'reconnecting' ||
-              nextState === 'error')
+              nextState === 'bluetooth-off' || nextState === 'error')
           ) {
             if (bleDisconnectStartOffsetRef.current === null) {
-              bleDisconnectStartOffsetRef.current = offsetMs;
+              bleDisconnectStartOffsetRef.current =
+                syncedSamplesRef.current.at(-1)?.timestampMs ?? offsetMs;
             }
             telemetryRecordsRef.current.push({
               kind: 'ble_connection',
@@ -297,24 +303,19 @@ export function useTimemoreScale(options?: {
       onPacketDecoded: packet => {
         const nowMonotonicMs = getMonotonicTimeMs();
         const nowEpochMs = Date.now();
+        const isFirstPacket = !hasReceivedRealPacketRef.current;
         hasReceivedRealPacketRef.current = true;
 
-        if (packet.isTareAck) {
-          movingWindowRef.current = [
-            { monotonicMs: nowMonotonicMs, weightGrams: 0.0 },
-          ];
-        } else {
-          const cutoff = nowMonotonicMs - (DEFAULT_FLOW_RATE_WINDOW_MS + 400);
-          const filtered = movingWindowRef.current.filter(
-            s => s.monotonicMs >= cutoff,
-          );
-          filtered.push({
-            monotonicMs: nowMonotonicMs,
-            weightGrams: packet.weightGrams,
-          });
-          movingWindowRef.current = filtered;
-        }
+        const cutoff = nowMonotonicMs - (DEFAULT_FLOW_RATE_WINDOW_MS + 400);
+        movingWindowRef.current = [
+          ...movingWindowRef.current.filter(sample => sample.monotonicMs >= cutoff),
+          {monotonicMs: nowMonotonicMs, weightGrams: packet.weightGrams},
+        ];
 
+        const window = movingWindowRef.current.slice(-3);
+        const isStable = window.length === 3 && window.every(
+          sample => Math.abs(sample.weightGrams - packet.weightGrams) < 0.11,
+        );
         const smoothedFlow = calculateMovingAverageFlowRate(
           movingWindowRef.current,
           DEFAULT_FLOW_RATE_WINDOW_MS,
@@ -347,7 +348,7 @@ export function useTimemoreScale(options?: {
             sampleEpochMs: nowEpochMs,
             weightGrams: packet.weightGrams,
             flowRateGramsPerSec: effectiveFlowRate,
-            isStable: packet.isStable,
+            isStable,
             batteryPercent: packet.batteryPercent,
             weighingPurpose: currentPurpose,
           });
@@ -364,7 +365,7 @@ export function useTimemoreScale(options?: {
               weightGrams: syncedPoint.weight,
               deviceFlowRateGramsPerSec: packet.deviceFlowRateGramsPerSec,
               computedFlowRateGramsPerSec: smoothedFlow,
-              isStable: packet.isStable,
+              isStable,
               zeroOffsetGrams: null,
               batteryPercent: packet.batteryPercent,
               weighingPurpose: currentPurpose,
@@ -388,30 +389,13 @@ export function useTimemoreScale(options?: {
               onCheckpoint(sid, [...telemetryRecordsRef.current]);
             }
 
-            // 既に tare() 直後に状態マシンへ Tare を反映済みの場合は二重適用を防止
-            const recentlyAppliedTareRequest =
-              lastTareRequestMonotonicRef.current !== null &&
-              nowMonotonicMs - lastTareRequestMonotonicRef.current < 1000;
-
-            if (packet.isTareAck) {
-              telemetryRecordsRef.current.push({
-                kind: 'tare_ack',
-                receivedAtMonotonicMs: nowMonotonicMs,
-                videoOffsetMs: syncedPoint.timestampMs,
-                preTareWeightGrams: latestRealtimeRef.current.weightGrams,
-              });
-              if (!recentlyAppliedTareRequest) {
-                tareCountRef.current += 1;
-              }
-              lastTareRequestMonotonicRef.current = null;
-            }
-
             const prevPourCount = pourMachineRef.current.pours.length;
             const nextMachine = stepPourStateMachine(pourMachineRef.current, {
               timestampMs: syncedPoint.timestampMs,
               weightGrams: syncedPoint.weight,
               flowRateGramsPerSec: syncedPoint.flowRate,
-              isTare: packet.isTareAck && !recentlyAppliedTareRequest,
+              isTare: false,
+              isStable,
               weighingPurpose: currentPurpose,
             });
             pourMachineRef.current = nextMachine;
@@ -451,21 +435,26 @@ export function useTimemoreScale(options?: {
           flowRateGramsPerSec: effectiveFlowRate,
           batteryPercent:
             packet.batteryPercent ?? latestRealtimeRef.current.batteryPercent,
-          isStable: packet.isStable,
+          isStable,
           autoPourPhase: pourMachineRef.current.phase,
           autoPourIndex: pourMachineRef.current.currentPourIndex,
         };
         isDirtyRef.current = true;
+        if (isFirstPacket) {
+          setUiSnapshot(latestRealtimeRef.current);
+        }
       },
     });
   }, []);
 
   const tare = useCallback(async (): Promise<boolean> => {
     const ctrl = controllerRef.current;
-    if (!ctrl || connectionStateRef.current !== 'connected') {
+    if (!ctrl || connectionStateRef.current !== 'connected' || tarePendingRef.current) {
       return false;
     }
+    tarePendingRef.current = true;
     const preTareWeight = latestRealtimeRef.current.weightGrams;
+    const recordingStart = recordingStartMonotonicRef.current;
     const nowMono = getMonotonicTimeMs();
     const offsetMs = getCurrentVideoOffsetMs(nowMono);
     if (isRecordingSyncActiveRef.current) {
@@ -481,9 +470,15 @@ export function useTimemoreScale(options?: {
       if (ok) {
         const ackMono = getMonotonicTimeMs();
         const ackOffsetMs = getCurrentVideoOffsetMs(ackMono);
-        movingWindowRef.current = [{ monotonicMs: ackMono, weightGrams: 0.0 }];
-        if (isRecordingSyncActiveRef.current && ackOffsetMs !== null) {
-          lastTareRequestMonotonicRef.current = ackMono;
+        movingWindowRef.current = [];
+        if (isRecordingSyncActiveRef.current && ackOffsetMs !== null &&
+            recordingStartMonotonicRef.current === recordingStart) {
+          telemetryRecordsRef.current.push({
+            kind: 'tare_ack',
+            receivedAtMonotonicMs: ackMono,
+            videoOffsetMs: ackOffsetMs,
+            preTareWeightGrams: preTareWeight,
+          });
           tareCountRef.current += 1;
           pourMachineRef.current = stepPourStateMachine(
             pourMachineRef.current,
@@ -496,17 +491,9 @@ export function useTimemoreScale(options?: {
             },
           );
         }
-        latestRealtimeRef.current = {
-          ...latestRealtimeRef.current,
-          weightGrams: 0.0,
-          flowRateGramsPerSec: 0.0,
-          isStable: true,
-          autoPourPhase: pourMachineRef.current.phase,
-          autoPourIndex: pourMachineRef.current.currentPourIndex,
-        };
-        isDirtyRef.current = true;
-        setUiSnapshot(latestRealtimeRef.current);
-        setDiagnosticMessage('Tare (0.0g ゼロリセット) を送信しました');
+        setDiagnosticMessage('Tareの成功応答を受信しました。');
+      } else {
+        setDiagnosticMessage('Tareを確認できませんでした。スケールを確認して再試行してください。');
       }
       return ok;
     } catch (err) {
@@ -514,6 +501,8 @@ export function useTimemoreScale(options?: {
         err instanceof Error ? err.message : 'Tare送信に失敗しました。';
       setDiagnosticMessage(msg);
       return false;
+    } finally {
+      tarePendingRef.current = false;
     }
   }, [getCurrentVideoOffsetMs]);
 
@@ -583,7 +572,6 @@ export function useTimemoreScale(options?: {
       bleDataGapsRef.current = [];
       bleDisconnectStartOffsetRef.current = null;
       tareCountRef.current = 0;
-      lastTareRequestMonotonicRef.current = null;
       pourMarkersRef.current = [];
       setPourMarkers([]);
 
@@ -597,29 +585,6 @@ export function useTimemoreScale(options?: {
         deviceId: null,
         resolutionGrams: isConnected ? 0.1 : null,
       });
-
-      // スケール実接続済みで実測値を受信済みの場合のみ t=0 初期基準サンプルを記録（未接続時は捏造しない）
-      if (isConnected && hasReceivedRealPacketRef.current) {
-        const currentWeight = latestRealtimeRef.current.weightGrams;
-        const currentFlow = latestRealtimeRef.current.flowRateGramsPerSec;
-        const currentPurpose = weighingContextRef.current;
-        syncedSamplesRef.current.push({
-          timestampMs: 0,
-          weight: currentWeight,
-          flowRate: currentFlow,
-          receivedAtMonotonicMs: recordingStartMonotonicMs,
-          receivedAtEpochMs: startedAtEpochMs,
-          isStable: latestRealtimeRef.current.isStable,
-          batteryPercent: latestRealtimeRef.current.batteryPercent,
-          weighingPurpose: currentPurpose,
-          purposeClassification: {
-            purpose: currentPurpose,
-            source: currentPurpose === 'unknown' ? 'unknown' : 'user_entered',
-            confidence: null,
-            modelVersion: null,
-          },
-        });
-      }
     },
     [],
   );
@@ -629,24 +594,26 @@ export function useTimemoreScale(options?: {
       !isRecordingSyncActiveRef.current ||
       recordingStartMonotonicRef.current === null ||
       !Number.isFinite(stageNumber) ||
+      !hasReceivedRealPacketRef.current ||
+      connectionStateRef.current !== 'connected' ||
+      weighingContextRef.current !== 'brew_water' ||
       stageNumber < 1
     ) {
       return;
     }
+    const sample = syncedSamplesRef.current.at(-1);
+    if (!sample || sample.weighingPurpose !== 'brew_water') {
+      return;
+    }
     const normalizedStage = Math.floor(stageNumber);
-    const elapsedMs = Math.max(
-      0,
-      Math.round(getMonotonicTimeMs() - recordingStartMonotonicRef.current),
-    );
-    const currentWeight = latestRealtimeRef.current.weightGrams;
 
     const existingIdx = pourMarkersRef.current.findIndex(
       m => m.stageNumber === normalizedStage,
     );
     const marker: VideoSyncedPourMarker = {
       stageNumber: normalizedStage,
-      timestampMs: elapsedMs,
-      weightAtMarker: currentWeight,
+      timestampMs: sample.timestampMs,
+      weightAtMarker: sample.weight,
     };
 
     if (existingIdx >= 0) {
@@ -695,40 +662,50 @@ export function useTimemoreScale(options?: {
 
       const finalizedMachine = finalizePourStateMachine(
         pourMachineRef.current,
-        elapsedEndMs,
+        bleDataGapsRef.current.at(-1)?.endMs === elapsedEndMs
+          ? (syncedSamplesRef.current.at(-1)?.timestampMs ?? elapsedEndMs)
+          : elapsedEndMs,
       );
       pourMachineRef.current = finalizedMachine;
-
-      // 自動判定された投数があればそれを優先し、なければ明示的な手動マーカーのみから構築（未注湯時に捏造しない）
-      const pourIntervals: PourIntervalRecord[] =
-        finalizedMachine.pours.length > 0
-          ? [...finalizedMachine.pours]
-          : pourMarkersRef.current.map((marker, idx, arr) => {
-              const nextMarker = arr[idx + 1];
-              const endMs = nextMarker ? nextMarker.timestampMs : null;
-              const endWeight = nextMarker
-                ? nextMarker.weightAtMarker
-                : latestRealtimeRef.current.weightGrams;
-              return {
-                pourIndex: marker.stageNumber,
-                startMs: marker.timestampMs,
-                endMs,
-                startWeightGrams: marker.weightAtMarker,
-                endWeightGrams: endWeight,
-                pouredGrams: Math.max(
-                  0,
-                  Math.round((endWeight - marker.weightAtMarker) * 10) / 10,
-                ),
-              };
-            });
 
       const mergedGaps: VideoSyncedDataGap[] = [
         ...bleDataGapsRef.current,
         ...finalizedMachine.dataGaps,
       ].sort((a, b) => a.startMs - b.startMs);
 
-      const wasEverConnected =
-        deviceNameRef.current !== null || syncedSamplesRef.current.length > 0;
+      // 手動マーカーは同じ計量用途の実測サンプルが続く範囲だけ差分を使う。
+      const manualMarkers = [...pourMarkersRef.current].sort((a, b) => a.timestampMs - b.timestampMs);
+      const pourIntervals: PourIntervalRecord[] = finalizedMachine.pours.length
+        ? [...finalizedMachine.pours]
+        : manualMarkers.flatMap((marker, index) => {
+            const nextStart = manualMarkers[index + 1]?.timestampMs ?? elapsedEndMs;
+            const samples = syncedSamplesRef.current.filter(sample =>
+              sample.timestampMs >= marker.timestampMs && sample.timestampMs <= nextStart,
+            );
+            const start = samples[0];
+            if (!start) {
+              return [];
+            }
+            const last = samples.findIndex(sample => sample.weighingPurpose !== 'brew_water');
+            const end = last < 0 ? samples.at(-1) : samples[last - 1];
+            if (!end || end.timestampMs <= start.timestampMs || end.weight <= start.weight ||
+                mergedGaps.some(gap => gap.startMs <= end.timestampMs && gap.endMs > start.timestampMs) ||
+                telemetryRecordsRef.current.some(record => record.kind === 'tare_ack' &&
+                  record.videoOffsetMs !== null &&
+                  record.videoOffsetMs > start.timestampMs && record.videoOffsetMs <= end.timestampMs)) {
+              return [];
+            }
+            return [{
+              pourIndex: marker.stageNumber,
+              startMs: start.timestampMs,
+              endMs: end.timestampMs,
+              startWeightGrams: start.weight,
+              endWeightGrams: end.weight,
+              pouredGrams: Math.round((end.weight - start.weight) * 10) / 10,
+            }];
+          });
+
+      const wasEverConnected = syncedSamplesRef.current.length > 0;
 
       const scaleLog: VideoSyncedScaleLog = {
         deviceModel: deviceNameRef.current,

@@ -38,6 +38,24 @@ describe('Phase D: 4系統オンデバイス認識・マルチモーダル工程
     expect(AUDIO_EVENT_CLASSES).toHaveLength(8);
   });
 
+  it('does not turn an interrupted or unknown pour into a measured total during reanalysis', () => {
+    const observations = createEmptyObservationsBundle('ble-gap');
+    const fusion = runMultimodalTimelineFusion({
+      observations,
+      scaleConnected: true,
+      scaleSamples: [],
+      recordingDurationMs: 10000,
+      dataGaps: [{startMs: 2500, endMs: 5000, reason: 'packet_timeout'}],
+      pourIntervals: [
+        {pourIndex: 1, startMs: 1000, endMs: 2500, startWeightGrams: 0, endWeightGrams: 25, pouredGrams: 25},
+        {pourIndex: 2, startMs: 6000, endMs: 7000, startWeightGrams: 72, endWeightGrams: null, pouredGrams: null},
+      ],
+    });
+    expect(fusion.processEvents.filter(event =>
+      event.eventType === 'bloom_pour' || event.eventType === 'brew_pour',
+    ).map(event => event.metrics.deltaWeightGrams)).toEqual([null, null]);
+  });
+
   it('[Cases 1, 4, 6, 7, 12] fuses visual + audio + BLE telemetry for concurrent grind/rinse, 5-pour, immersion, and post-drawdown exclusion', () => {
     const observations: SessionObservationsBundle = {
       schemaVersion: '1.0.0',

@@ -1,8 +1,8 @@
 # CoffeeVideoMemo — 実装・実機検証状況＆残課題（LAUNCH_STATUS.md）
 
-> 最終更新: 2026-12-20（第7回レビュー残課題修正反映・基準コミット `b95e49f` 上に構築）  
+> 最終更新: Phase F1-A〜F1-E のコード改修を反映。実機確認は F1-F に残る。
 > 原則: **根拠のない進捗率（% 表記）を使用しない。** 関数の定義や単体テストの存在だけで機能完了と判断せず、すべての機能を実コードの呼び出し経路・テスト結果・実機検証実績に基づき **実装到達段階（5段階＋未実装/ダミー/確認不能）** と **iOS / Android 実機検証状況**に厳格分離して記録する。  
-> **運用方針:** 実機や実データなしで実施可能な品質ゲート・評価処理・自動配置・CI ビルド検証はすべて完了。新規機能・設計書追加を停止し、**実機投入・12 工程実写収録・正解ラベル確定・Colab 学習**へ移行する。
+> **運用方針:** F1-F で両OSの実機通し確認を行い、12工程の実写収録・正解ラベル確定・Colab 学習へ進む。順序と各段階の終了条件は [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) を参照。
 
 ---
 
@@ -44,7 +44,7 @@
 
 | 機能 | 実装到達段階 | iOS 実機検証 | Android 実機検証 | 実呼び出し元・根拠 |
 | --- | --- | --- | --- | --- |
-| TIMEMORE TES017 BLE 接続・デコード・Tare | **統合テスト済み** | 未検証 | 未検証 | `AppShell.tsx` → `useTimemoreScale.ts` → `timemoreScaleService.ts`（タブ切替保持・実機パケット検証はPhase F） |
+| TIMEMORE TES017 BLE 接続・デコード・Tare | **統合テスト済み** | 未検証 | 未検証 | `AppShell.tsx` → `useTimemoreScale.ts` → `timemoreScaleService.ts`（初回重量受信で計測可能・通知途絶時に欠損扱い・Tare応答確認。実機パケット検証はF1-F） |
 | 計量用途管理（7状態・`unknown` 初期値・次回非引継ぎ・手動レス両立） | **統合テスト済み** | 未検証 | 未検証 | `useTimemoreScale.ts`（録画開始/終了時に `unknown` へ自動リセット）↔ `CameraScreen.tsx` / `multimodalTimelineEngine.ts`。手動選択あり／なし両経路で12工程フルセッション検証済（判定不能な重量増加は `unknown` 保持・捏造禁止） |
 | 1投式 vs 複数投（蒸らし）判定・任意投数状態マシン | **統合テスト済み** | 未検証 | 未検証 | `pourStateMachine.ts` / `brewSession.ts`（1投式を無条件で `bloom_pour` にしない・2投以上で確認） |
 | `BrewSession` v2 拡張指標（豆/粉重量・ロス・挽き目・抽出方式・フィルター・水質・抽出液・TDS・抽出率） | **統合テスト済み** | 未検証 | 未検証 | `brewSession.ts` ↔ `RecordMetadataEditor.tsx`（未取得値 `null`・一部注湯量不明時は総注湯量 `null` 確定禁止） |
@@ -57,8 +57,8 @@
 
 | 機能 | 実装到達段階 | iOS 実機検証 | Android 実機検証 | 実呼び出し元・根拠 |
 | --- | --- | --- | --- | --- |
-| 豆袋 OCR & `coffee-master/` 照合 | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` → `beanOcrService.ts` → `beanMatcher.ts`（Android ML Kit 日本語依存＆EXIF 補正追加済） |
-| 器具識別 TFLite（`mill` / `dripper` 既存2モデル維持） | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` / `postCaptureAnalysisService.ts` → `equipmentInferenceService.ts` → iOS `EquipmentTFLiteBridge.swift` / Android `CameraViewModule`（SHA-256・Xcode登録検証済） |
+| 豆袋OCR・専門用語補正・訂正履歴 | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx` → `beanOcrService.ts` → `beanBagOcr.ts`。RECORDで確定した訂正を後続スキャンで再利用。 |
+| 器具識別 TFLite（`mill` / `dripper` 既存2モデル維持） | **アプリ接続済み** | 未検証 | 未検証 | `CameraScreen.tsx` / `postCaptureAnalysisService.ts` → `equipmentInferenceService.ts` → iOS `EquipmentTFLiteBridge.swift` / Android `CameraViewModule`（手動スキャン時の複数フレーム判定・開発者画面のROIと結果表示。モデル精度は実機未検証） |
 | 初版 TFLite モデルの学習精度・再現性 | **確認不能** | 未検証 | 未検証 | `ml/output/*.tflite` は存在するが初版学習ログ・混同行列・データセット一覧が未保存（再学習時は `ml/runs/` 必須） |
 | 撮影後AI解析パイプライン（12ステップ・進捗/失敗/中断/再試行/再起動再開・競合保護） | **統合テスト済み** | 未検証 | 未検証 | `CameraScreen.tsx`・`AppShell.tsx`・`LibraryScreen.tsx` → `postCaptureAnalysisService.ts` → `saveSessionObservationsJson()` + `applyPostCaptureReanalysis()` + `patchBrewSession(requireExistingOnDisk: true)`（適応サンプリングで長時間動画終端までカバー・一時JPEG自動削除・未配置モデル時はダミー生成なし） |
 | ネイティブ動画フレーム抽出・音声スペクトル抽出・ZIP共有ブリッジ（iOS / Android） | **統合テスト済み（iOS Simulator & Device SDK 署名なしビルド成功・Android Kotlin コンパイル & Debug APK 生成 CI 成功・Swift/Kotlin 実コンパイル数値一致検証済 / 実機投入未実施）** | 未検証（iOS Simulator `iphonesimulator27.0` & Device SDK `iphoneos27.0` 署名なし `xcodebuild` ビルド成功、実 iPhone 投入は人間側作業） | 未検証（GitHub Actions Ubuntu CI で `:app:compileDebugKotlin` & `:app:assembleDebug` Debug APK 生成成功、実 Android 端末投入は人間側作業。ローカル Mac は空き容量 2.9GB 制約あり） | iOS: `MediaAnalysisCore.swift` / `MediaAnalysisBridge.swift` / `.m`（`project.pbxproj`登録済、O(1)ストリーミングLog-Mel・SHA-256検証付き画像再利用・`getBundledModelsStatus`実装済）。Android: `AudioLogMelExtractor.kt`（純粋JVM抽出・実実行数値検証済）/ `MediaAnalysisModule.kt` / `MediaAnalysisPackage.kt`。TS: `mediaAnalysisService.ts` |

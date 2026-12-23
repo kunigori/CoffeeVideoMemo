@@ -625,6 +625,20 @@ describe('brewSession domain, repository & mapProjection', () => {
     ]);
   });
 
+  it('keeps interrupted pour amounts unknown instead of reporting a partial total', () => {
+    const session = createBrewSessionFromCapture({
+      sessionId: 'interrupted-pour', recordedAtEpochMs: 0, videoPath: '/tmp/brew.mp4',
+      storageStatus: 'persisted', width: 3840, height: 2160, fps: 30, durationMs: 10000,
+      matchedBean: null, ocrConfidence: null, scaleConnected: true, scaleSamples: [],
+      pourIntervals: [
+        {pourIndex: 1, startMs: 1000, endMs: 2500, startWeightGrams: 0, endWeightGrams: 30, pouredGrams: 30},
+      ],
+      dataGaps: [{startMs: 2500, endMs: 7000, reason: 'ble_disconnect'}],
+    });
+    expect(session.processEvents?.find(event => event.eventType === 'brew_pour')?.metrics.deltaWeightGrams).toBeNull();
+    expect(session.actualSummary?.totalBrewWaterGrams.value).toBeNull();
+  });
+
   it('[Case 13] protects user-confirmed/edited values and user-deleted events during AI reanalysis', () => {
     let session = createBrewSessionFromCapture({
       sessionId: 'brew_reanalysis_guard',

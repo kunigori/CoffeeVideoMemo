@@ -13,6 +13,7 @@ import {
   formatEquipmentDisplayNames,
   MILL_CLASSIFIER_LABELS,
   runPatternAEquipmentInference,
+  combineEquipmentInference,
   setEquipmentInferenceAdapter,
 } from '../src/features/camera/services/equipmentInferenceService';
 import {
@@ -87,6 +88,11 @@ describe('Phase 2-3 Services: TFLite inference, multi-frame OCR, thumbnail & vid
     expect(matched.resolvedMillName).toBe('1Zpresso');
     expect(matched.resolvedDripperName).toBe('TIMEMORE B75');
     expect(matched.resolvedDripperShape).toBe('フラットボトム');
+
+    const combined = combineEquipmentInference([matched, snapshot, matched]);
+    expect(combined.resolvedMillName).toBe('1Zpresso');
+    expect(combined.resolvedDripperName).toBe('TIMEMORE B75');
+    expect(combineEquipmentInference([matched, snapshot]).resolvedMillName).toBeNull();
 
     // none_or_other は高信頼度でも機種名として登録しない
     const emptyDisplay = formatEquipmentDisplayNames({
@@ -183,12 +189,11 @@ describe('Phase 2-3 Services: TFLite inference, multi-frame OCR, thumbnail & vid
       intervalMs: 0,
     });
     expect(mockCamera.takePhoto).toHaveBeenCalledTimes(3);
-    expect(result.state).toBe('matched');
+    expect(result.state).toBe('parsed');
     expect(result.frameCount).toBe(3);
-    expect(result.matchOutput?.bestMatch?.bean.id).toBe(
-      'coffee-glitch-ethiopia-tamiru',
-    );
-    expect(result.needsManualConfirmation).toBe(false);
+    expect(result.fields.country?.value).toBe('Ethiopia');
+    expect(result.fields.productName).toBeUndefined();
+    expect(result.needsManualConfirmation).toBe(true);
   });
 
   it('generates thumbnail.jpg and exports composed video via native bridges', async () => {

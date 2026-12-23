@@ -72,7 +72,7 @@ export function BottomBrewHud({
   onRetryCamera,
 }: BottomBrewHudProps): React.JSX.Element | null {
   const alertMessage = recordingError ?? blockingReason ?? aeErrorMessage;
-  const bestMatch = beanOcrResult?.matchOutput?.bestMatch ?? null;
+  const bagScanned = beanOcrResult?.state === 'parsed';
   const isScanning = beanOcrResult?.state === 'scanning';
 
   // 録画中でエラーも計量用途選択バーもなければビューファインダーを一切遮らない
@@ -146,21 +146,21 @@ export function BottomBrewHud({
             disabled={isScanning}
             style={[
               styles.scanChip,
-              bestMatch && styles.scanChipMatched,
+              bagScanned && styles.scanChipMatched,
             ]}
             onPress={onTriggerBeanScan}>
             <Text
               style={[
                 styles.scanChipText,
-                bestMatch && styles.scanChipTextMatched,
+                bagScanned && styles.scanChipTextMatched,
               ]}
               numberOfLines={1}>
               {isScanning
                 ? '認識中...'
-                : bestMatch
-                  ? `✓ ${bestMatch.bean.displaySummary}`
+                : bagScanned
+                  ? '○ 豆袋を読取（RECORDで確認）'
                   : beanOcrResult?.state === 'unmatched'
-                    ? '○ 豆袋検出（未照合）'
+                    ? '○ 文字を読取（RECORDで確認）'
                     : '豆・器具スキャン'}
             </Text>
           </TouchableOpacity>

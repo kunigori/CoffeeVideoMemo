@@ -1,3 +1,4 @@
+import {BEAN_BAG_FIELDS} from '../../../domain/beanBagOcr';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   StyleSheet,
@@ -127,6 +128,9 @@ export function RecordMetadataEditor({
   const [customFarmText, setCustomFarmText] = useState<string>(
     session.farm.name === '未登録農園' ? '' : session.farm.name,
   );
+  const [customRegionText, setCustomRegionText] = useState(session.beans.region ?? '');
+  const [customVarietyText, setCustomVarietyText] = useState(session.beans.variety ?? '');
+  const [customRoastLevelText, setCustomRoastLevelText] = useState(session.beans.roastLevel ?? '');
   const [customProcessText, setCustomProcessText] = useState<string>(
     session.beans.process ?? '',
   );
@@ -239,6 +243,9 @@ export function RecordMetadataEditor({
       session.farm.name === '未登録農園' ? '' : session.farm.name,
     );
     setCustomProcessText(session.beans.process ?? '');
+    setCustomRegionText(session.beans.region ?? '');
+    setCustomVarietyText(session.beans.variety ?? '');
+    setCustomRoastLevelText(session.beans.roastLevel ?? '');
     setRoastDateText(session.beanSnapshot?.roastDate.value ?? '');
     setPurchaseDateText(session.beanSnapshot?.purchaseDate.value ?? '');
     setLotNumberText(session.beanSnapshot?.lotNumber.value ?? '');
@@ -282,6 +289,9 @@ export function RecordMetadataEditor({
     session.beans.name,
     session.beans.country,
     session.beans.process,
+    session.beans.region,
+    session.beans.variety,
+    session.beans.roastLevel,
     session.beanSnapshot?.roastDate.value,
     session.beanSnapshot?.purchaseDate.value,
     session.beanSnapshot?.lotNumber.value,
@@ -297,10 +307,11 @@ export function RecordMetadataEditor({
     session.actualSummary?.tdsPercent?.value,
   ]);
 
-  const needsBeanConfirm =
-    session.beans.status !== 'detected' ||
+  const scannedBean = session.beanSnapshot?.ocrFields;
+  const needsBeanConfirm = session.beanSnapshot?.bagRecognitionStage !== 'user_confirmed' &&
+    (session.beans.status !== 'detected' ||
     (session.beans.ocrConfidence !== null &&
-      session.beans.ocrConfidence < 0.72);
+      session.beans.ocrConfidence < 0.72));
 
   const ocrCandidates = session.beans.ocrCandidates ?? [];
 
@@ -347,6 +358,9 @@ export function RecordMetadataEditor({
       country: customCountryText,
       farmName: customFarmText,
       process: customProcessText,
+      region: customRegionText,
+      variety: customVarietyText,
+      roastLevel: customRoastLevelText,
     });
     await onCommitUpdate(
       updated,
@@ -590,11 +604,11 @@ export function RecordMetadataEditor({
       <View style={styles.sectionBox}>
         <View style={styles.headerRow}>
           <Text style={styles.sectionTitle}>
-            BEAN CATALOG & OCR MANUAL CONFIRM
+            豆袋の読み取り・編集
           </Text>
           {needsBeanConfirm ? (
             <View style={styles.warnBadge}>
-              <Text style={styles.warnBadgeText}>低信頼度 / 手動確認推奨</Text>
+              <Text style={styles.warnBadgeText}>未確認</Text>
             </View>
           ) : (
             <View style={styles.okBadge}>
@@ -602,6 +616,21 @@ export function RecordMetadataEditor({
             </View>
           )}
         </View>
+
+        {session.beanSnapshot?.rawOcrLines.length ? (
+          <View style={styles.candidateGroup}>
+            <Text style={styles.subLabel}>OCR原文</Text>
+            <Text style={styles.subLabel}>{session.beanSnapshot.rawOcrLines.join(' / ')}</Text>
+            {BEAN_BAG_FIELDS.map(field => {
+              const reading = scannedBean?.[field];
+              return reading ? (
+                <Text key={field} style={styles.subLabel}>
+                  {reading.rawText === reading.value ? reading.value : `${reading.rawText} → ${reading.value}`}
+                </Text>
+              ) : null;
+            })}
+          </View>
+        ) : null}
 
         {ocrCandidates.length > 0 ? (
           <View style={styles.candidateGroup}>
@@ -682,36 +711,40 @@ export function RecordMetadataEditor({
         ) : null}
 
         <View style={styles.beanToggleRow}>
-          <TouchableOpacity
-            style={styles.catalogToggleBtn}
-            onPress={() => setShowMasterPicker(prev => !prev)}>
-            <Text style={styles.catalogToggleText}>
-              {showMasterPicker
-                ? '▲ ロースター・農園マスタ検索を閉じる'
-                : '▼ ロースター・農園マスタから選択'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.catalogToggleBtn}
-            onPress={() => setShowAllCatalog(prev => !prev)}>
-            <Text style={styles.catalogToggleText}>
-              {showAllCatalog
-                ? '▲ 登録済み商品カタログを閉じる'
-                : '▼ 登録済み商品カタログから選択'}
-            </Text>
-          </TouchableOpacity>
+          {!scannedBean ? (
+            <TouchableOpacity
+              style={styles.catalogToggleBtn}
+              onPress={() => setShowMasterPicker(prev => !prev)}>
+              <Text style={styles.catalogToggleText}>
+                {showMasterPicker
+                  ? '▲ ロースター・農園マスタ検索を閉じる'
+                  : '▼ ロースター・農園マスタから選択'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {!scannedBean ? (
+            <TouchableOpacity
+              style={styles.catalogToggleBtn}
+              onPress={() => setShowAllCatalog(prev => !prev)}>
+              <Text style={styles.catalogToggleText}>
+                {showAllCatalog
+                  ? '▲ 登録済み商品カタログを閉じる'
+                  : '▼ 登録済み商品カタログから選択'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={styles.catalogToggleBtn}
             onPress={() => setShowCustomBeanForm(prev => !prev)}>
             <Text style={styles.customBeanToggleText}>
               {showCustomBeanForm
                 ? '▲ 自由入力フォームを閉じる'
-                : '＋ カタログ外の豆を自由入力'}
+                : scannedBean ? '＋ 豆袋の情報を編集・保存' : '＋ カタログ外の豆を自由入力'}
             </Text>
           </TouchableOpacity>
         </View>
 
-        {showMasterPicker ? (
+        {!scannedBean && showMasterPicker ? (
           <View style={styles.customBeanBox}>
             <Text style={styles.inputLabel}>
               1. ロースター検索（coffee-master/ 登録済み）
@@ -789,7 +822,7 @@ export function RecordMetadataEditor({
           </View>
         ) : null}
 
-        {showAllCatalog ? (
+        {!scannedBean && showAllCatalog ? (
           <View style={styles.chipWrap}>
             {catalog.map(entry => {
               const isSelected = session.beans.catalogId === entry.id;
@@ -869,6 +902,18 @@ export function RecordMetadataEditor({
                   placeholderTextColor={APP_THEME.textMuted}
                 />
               </View>
+            </View>
+            <View style={styles.inlineInputsRow}>
+              {([
+                ['生産地域', customRegionText, setCustomRegionText],
+                ['品種', customVarietyText, setCustomVarietyText],
+                ['焙煎度', customRoastLevelText, setCustomRoastLevelText],
+              ] as const).map(([label, value, setValue]) => (
+                <View key={label} style={styles.inputColWide}>
+                  <Text style={styles.inputLabel}>{label}</Text>
+                  <TextInput style={styles.textInput} value={value} onChangeText={setValue} />
+                </View>
+              ))}
             </View>
             <TouchableOpacity
               style={styles.saveMiniBtn}

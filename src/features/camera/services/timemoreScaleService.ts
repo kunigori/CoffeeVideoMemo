@@ -1,9 +1,9 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import {
-  buildTimemoreHandshakeCommand,
+  buildTimemoreUnitReadCommand,
   buildTimemoreTareCommand,
   DecodedScalePacket,
-  decodeTimemoreScalePacket,
+  createTimemoreNotificationReader,
   isTimemoreScaleDevice,
   TIMEMORE_NOTIFY_CHAR_UUID,
   TIMEMORE_SERVICE_UUID,
@@ -53,9 +53,8 @@ export interface TimemoreScaleBleAdapter {
     onError: (error: Error) => void,
   ) => void;
   stopScan: () => void;
-  connectAndHandshake: (
+  connectAndSubscribe: (
     deviceId: string,
-    handshakeBase64: string,
     onNotificationBase64: (base64Payload: string) => void,
     onDisconnected: (error: Error | null) => void,
   ) => Promise<void>;
@@ -139,7 +138,7 @@ interface DynamicBlePlxManager {
   stopDeviceScan: () => void;
   connectToDevice: (
     deviceId: string,
-    options?: { autoConnect?: boolean },
+    options?: { autoConnect?: boolean; timeout?: number },
   ) => Promise<DynamicBlePlxDevice>;
   onDeviceDisconnected: (
     deviceId: string,
@@ -273,9 +272,8 @@ export function createDefaultBlePlxScaleAdapter(): TimemoreScaleBleAdapter {
       getManager()?.stopDeviceScan();
     },
 
-    async connectAndHandshake(
+    async connectAndSubscribe(
       deviceId,
-      handshakeBase64,
       onNotificationBase64,
       onDisconnected,
     ): Promise<void> {
@@ -289,6 +287,7 @@ export function createDefaultBlePlxScaleAdapter(): TimemoreScaleBleAdapter {
 
       const connectedDevice = await mgr.connectToDevice(deviceId, {
         autoConnect: false,
+        timeout: 10000,
       });
       await connectedDevice.discoverAllServicesAndCharacteristics();
 
@@ -301,19 +300,17 @@ export function createDefaultBlePlxScaleAdapter(): TimemoreScaleBleAdapter {
         TIMEMORE_SERVICE_UUID,
         TIMEMORE_NOTIFY_CHAR_UUID,
         (err, characteristic) => {
-          if (err || !characteristic?.value) {
+          if (err) {
+            onDisconnected(err);
+            return;
+          }
+          if (!characteristic?.value) {
             return;
           }
           onNotificationBase64(characteristic.value);
         },
       );
 
-      // 2. 0xFFF2 (Write) へ open-scale-protocol の初期ハンドシェイクを書き込み
-      await connectedDevice.writeCharacteristicWithoutResponseForService(
-        TIMEMORE_SERVICE_UUID,
-        TIMEMORE_WRITE_CHAR_UUID,
-        handshakeBase64,
-      );
     },
 
     async writeCommandBase64(deviceId, base64Payload): Promise<void> {
@@ -371,9 +368,13 @@ export interface TimemoreReconnectOptions {
  */
 export class TimemoreScaleSessionController {
   private connectedDeviceId: string | null = null;
-  private connectedDeviceName: string | null = null;
+  private activeDeviceId: string | null = null;
+  private connectionAttempt = 0;
+  private stopMeasurement: (() => void) | null = null;
+  private resolveTare: ((success: boolean) => void) | null = null;
   private lastKnownDeviceId: string | null = null;
   private lastKnownDeviceName: string | null = null;
+  private cancelScan: (() => void) | null = null;
   private scanTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private powerStateSub: { remove: () => void } | null = null;
@@ -456,10 +457,12 @@ export class TimemoreScaleSessionController {
     if (typeof adapter.onPowerStateChange === 'function') {
       this.powerStateSub = adapter.onPowerStateChange(nextPower => {
         if (nextPower === 'PoweredOff') {
-          this.clearScanTimeout();
+          this.cancelScan?.();
           this.clearReconnectTimeout();
           this.connectedDeviceId = null;
-          this.connectedDeviceName = null;
+          this.connectionAttempt += 1;
+          this.activeDeviceId = null;
+          this.stopMeasurement?.();
           adapter.stopScan();
           const msg =
             'BluetoothがOFFになりました。設定でBluetoothをONにして再接続してください。';
@@ -488,10 +491,12 @@ export class TimemoreScaleSessionController {
         if (!settled) {
           settled = true;
           this.clearScanTimeout();
+          this.cancelScan = null;
           resolve(ok);
         }
       };
 
+      this.cancelScan = () => finish(false);
       this.scanTimeoutId = setTimeout(() => {
         adapter.stopScan();
         callbacks.onStateChange(
@@ -504,7 +509,7 @@ export class TimemoreScaleSessionController {
 
       adapter.startScan(
         device => {
-          if (this.isConnecting) {
+          if (settled || this.isConnecting || this.manualDisconnectRequested) {
             return;
           }
           this.isConnecting = true;
@@ -512,7 +517,7 @@ export class TimemoreScaleSessionController {
           this.clearScanTimeout();
 
           const displayName = device.name ?? 'Timemore TES017';
-          this.connectDeviceWithHandshake(
+          this.connectDevice(
             device.id,
             displayName,
             callbacks,
@@ -539,7 +544,7 @@ export class TimemoreScaleSessionController {
     });
   }
 
-  private async connectDeviceWithHandshake(
+  private async connectDevice(
     deviceId: string,
     displayName: string,
     callbacks: TimemoreScaleSessionCallbacks,
@@ -551,69 +556,115 @@ export class TimemoreScaleSessionController {
       `${displayName} へ接続中...`,
     );
 
-    const handshake = buildTimemoreHandshakeCommand();
-    callbacks.onStateChange(
-      'handshaking',
-      displayName,
-      `${displayName} とハンドシェイク中 (0xFFF2 / 0xFFF1)...`,
-    );
-
+    const attempt = ++this.connectionAttempt;
+    this.activeDeviceId = deviceId;
+    const readNotifications = createTimemoreNotificationReader();
+    let batteryPercent: number | null = null;
+    let linked = false;
+    let unit: 'g' | 'oz' | null = null;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let settleFirstSample: (success: boolean) => void = () => {};
+    const firstSample = new Promise<boolean>(resolve => {
+      settleFirstSample = resolve;
+    });
+    const active = () =>
+      this.connectionAttempt === attempt && !this.manualDisconnectRequested;
+    const stop = () => {
+      clearTimeout(timeout);
+      settleFirstSample(false);
+      this.resolveTare?.(false);
+    };
+    this.stopMeasurement = stop;
+    const failed = (error: Error | null) => {
+      if (!active()) {
+        return;
+      }
+      const wasMeasuring = this.connectedDeviceId === deviceId;
+      this.connectionAttempt += 1;
+      this.connectedDeviceId = null;
+      this.activeDeviceId = null;
+      stop();
+      const message = error?.message ?? '重量通知が停止しました。';
+      callbacks.onStateChange(
+        'error',
+        displayName,
+        `${message} DOTの電源とg単位を確認してください。`,
+      );
+      logDiagnostic({
+        category: 'ble',
+        level: 'warn',
+        code: 'ble/measurement-lost',
+        message,
+      });
+      adapter.disconnectDevice(deviceId).catch(err =>
+        logDiagnostic({category: 'ble', level: 'warn', code: 'ble/disconnect-failed', message: String(err)}),
+      ).finally(() => {
+        if (wasMeasuring && this.connectionAttempt === attempt + 1 && !this.manualDisconnectRequested) {
+          this.scheduleAutoReconnect(callbacks);
+        }
+      });
+    };
+    const armTimeout = (ms: number) => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => failed(new Error('有効な重量通知を受信できませんでした。')), ms);
+    };
     try {
-      await adapter.connectAndHandshake(
+      await adapter.connectAndSubscribe(
         deviceId,
-        handshake.base64,
-        base64Payload => {
-          const decoded = decodeTimemoreScalePacket(base64Payload);
-          if (decoded) {
-            callbacks.onPacketDecoded(decoded);
-          }
-        },
-        () => {
-          this.connectedDeviceId = null;
-          this.connectedDeviceName = null;
-          if (this.manualDisconnectRequested) {
-            callbacks.onStateChange(
-              'disconnected',
-              null,
-              'スケールとのBLE接続を切断しました。',
-            );
+        payload => {
+          if (!active()) {
             return;
           }
-          this.scheduleAutoReconnect(callbacks);
+          for (const frame of readNotifications(payload)) {
+            if (!active()) {
+              break;
+            }
+            if (frame.kind === 'unit') {
+              unit = frame.unit;
+              if (unit === 'oz') {
+                failed(new Error('スケールの単位を g に設定して再接続してください。'));
+              }
+            } else if (frame.kind === 'tare') {
+              this.resolveTare?.(frame.success);
+            } else if (frame.kind === 'battery') {
+              batteryPercent = frame.percent;
+            } else if (frame.kind === 'weight' && unit === 'g' && linked) {
+              if (this.connectedDeviceId !== deviceId) {
+                this.connectedDeviceId = deviceId;
+                this.lastKnownDeviceId = deviceId;
+                this.lastKnownDeviceName = displayName;
+                this.reconnectAttempt = 0;
+                callbacks.onStateChange('connected', displayName, '重量計測中（タップでTare）');
+                settleFirstSample(true);
+              }
+              callbacks.onPacketDecoded({...frame.sample, batteryPercent});
+              armTimeout(2500);
+            }
+          }
         },
+        failed,
       );
-
-      this.connectedDeviceId = deviceId;
-      this.connectedDeviceName = displayName;
-      this.lastKnownDeviceId = deviceId;
-      this.lastKnownDeviceName = displayName;
-      this.reconnectAttempt = 0;
-      this.clearReconnectTimeout();
-
-      callbacks.onStateChange(
-        'connected',
-        displayName,
-        `${displayName} 接続完了 (タップで 0.0g Tare リセット)`,
-      );
-      logDiagnostic({
-        category: 'ble',
-        level: 'info',
-        code: 'ble/connected',
-        message: `${displayName} 接続完了`,
-      });
-      return true;
+      if (!active()) {
+        return false;
+      }
+      linked = true;
+      callbacks.onStateChange('handshaking', displayName, '重量通知を待っています…');
+      armTimeout(4000);
+      const readUnit = () => adapter.writeCommandBase64(deviceId, buildTimemoreUnitReadCommand().base64);
+      await readUnit();
+      // 購読設定が完了する前に応答が来る場合に備えた再照会。
+      const retry = setInterval(() => {
+        if (active() && unit === null) {
+          readUnit().catch(failed);
+        }
+      }, 500);
+      try {
+        return await firstSample;
+      } finally {
+        clearInterval(retry);
+      }
     } catch (err) {
-      this.connectedDeviceId = null;
-      this.connectedDeviceName = null;
-      const msg =
-        err instanceof Error ? err.message : 'BLE接続に失敗しました。';
-      callbacks.onStateChange('error', null, msg);
-      logDiagnostic({
-        category: 'ble',
-        level: 'error',
-        code: 'ble/connect-failed',
-        message: msg,
-      });
+      failed(err instanceof Error ? err : new Error(String(err)));
       return false;
     }
   }
@@ -665,7 +716,7 @@ export class TimemoreScaleSessionController {
       if (this.manualDisconnectRequested) {
         return;
       }
-      const ok = await this.connectDeviceWithHandshake(
+      const ok = await this.connectDevice(
         targetId,
         targetName,
         callbacks,
@@ -680,32 +731,47 @@ export class TimemoreScaleSessionController {
    * 0xFFF2 (Write) へ風袋引き（Tare / 0.0gリセット）コマンドを送信する
    */
   public async sendTare(): Promise<boolean> {
-    if (!this.connectedDeviceId) {
+    const deviceId = this.connectedDeviceId;
+    if (!deviceId || this.resolveTare) {
       return false;
     }
     const adapter = getTimemoreScaleBleAdapter();
-    const tareCmd = buildTimemoreTareCommand();
-    await adapter.writeCommandBase64(this.connectedDeviceId, tareCmd.base64);
-    return true;
+    const ack = new Promise<boolean>(resolve => {
+      const timer = setTimeout(() => this.resolveTare?.(false), 2000);
+      this.resolveTare = success => {
+        clearTimeout(timer);
+        this.resolveTare = null;
+        resolve(success);
+      };
+    });
+    try {
+      await adapter.writeCommandBase64(deviceId, buildTimemoreTareCommand().base64);
+      return await ack;
+    } catch (err) {
+      this.cancelTare();
+      throw err;
+    }
+  }
+
+  private cancelTare(): void {
+    this.resolveTare?.(false);
   }
 
   public async disconnect(): Promise<void> {
     this.manualDisconnectRequested = true;
-    this.clearScanTimeout();
+    this.connectionAttempt += 1;
+    this.stopMeasurement?.();
+    this.cancelScan?.();
     this.clearReconnectTimeout();
     this.powerStateSub?.remove();
     this.powerStateSub = null;
     const adapter = getTimemoreScaleBleAdapter();
     adapter.stopScan();
-    if (this.connectedDeviceId) {
-      const targetId = this.connectedDeviceId;
-      this.connectedDeviceId = null;
-      this.connectedDeviceName = null;
-      try {
-        await adapter.disconnectDevice(targetId);
-      } catch {
-        // 切断時の例外は無視
-      }
+    const targetId = this.activeDeviceId;
+    this.activeDeviceId = null;
+    this.connectedDeviceId = null;
+    if (targetId) {
+      await adapter.disconnectDevice(targetId);
     }
   }
 

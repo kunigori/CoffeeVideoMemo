@@ -1,9 +1,5 @@
 import { NativeModules } from 'react-native';
-import {
-  aggregateMultiFrameOcrAndMatch,
-  MatchCoffeeBeanResult,
-  matchCoffeeBeanFromOcr,
-} from '../../../domain/beanMatcher';
+import {BeanBagCorrection, BeanBagFields, readBeanBagFields} from '../../../domain/beanBagOcr';
 import { deleteTempFileSafe } from '../../../platform/storageService';
 import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
 import { NormalizedRect, PLACEMENT_GUIDE_ZONES } from '../constants';
@@ -32,7 +28,7 @@ export interface BeanOcrAdapter {
 export type BeanRecognitionState =
   | 'idle'
   | 'scanning'
-  | 'matched'
+  | 'parsed'
   | 'unmatched'
   | 'no-text'
   | 'error';
@@ -43,7 +39,7 @@ export interface BeanOcrSessionResult {
   photoPath: string | null;
   capturedPhotoPaths?: readonly string[];
   rawLines: string[];
-  matchOutput: MatchCoffeeBeanResult | null;
+  fields: BeanBagFields;
   frameCount?: number;
   needsManualConfirmation?: boolean;
   errorMessage: string | null;
@@ -111,11 +107,12 @@ export function getRightBeansZoneRect(): NormalizedRect {
 
 /**
  * 静止画1枚を撮影し、右側ゾーン（豆袋配置枠）のみをクロップしてオンデバイスOCRを実行、
- * 2段階ファジーマッチャー（ロースター特定 → 農園・産地スコア計算）で豆銘柄を推論する。
+ * コーヒー用語と確認済みの訂正を使って豆袋に書かれた項目を抽出する。
  */
 export async function captureAndRecognizeBeanInfo(
   camera: PhotoCaptureCapable | null,
   customRegion?: NormalizedRect,
+  corrections: readonly BeanBagCorrection[] = [],
 ): Promise<BeanOcrSessionResult> {
   if (!camera || typeof camera.takePhoto !== 'function') {
     return {
@@ -123,7 +120,7 @@ export async function captureAndRecognizeBeanInfo(
       engine: null,
       photoPath: null,
       rawLines: [],
-      matchOutput: null,
+      fields: {},
       frameCount: 0,
       needsManualConfirmation: true,
       errorMessage: '静止画撮影用のカメラ参照が有効ではありません。',
@@ -140,7 +137,7 @@ export async function captureAndRecognizeBeanInfo(
         engine: null,
         photoPath: null,
         rawLines: [],
-        matchOutput: null,
+        fields: {},
         frameCount: 0,
         needsManualConfirmation: true,
         errorMessage: '静止画ファイルパスの取得に失敗しました。',
@@ -159,7 +156,7 @@ export async function captureAndRecognizeBeanInfo(
         engine: ocrResult.engine,
         photoPath: photo.path,
         rawLines: [],
-        matchOutput: null,
+        fields: {},
         frameCount: 1,
         needsManualConfirmation: true,
         errorMessage:
@@ -167,31 +164,16 @@ export async function captureAndRecognizeBeanInfo(
       };
     }
 
-    const matchOutput = matchCoffeeBeanFromOcr(ocrResult.lines);
-
-    if (matchOutput.bestMatch) {
-      return {
-        state: 'matched',
-        engine: ocrResult.engine,
-        photoPath: photo.path,
-        rawLines: ocrResult.lines,
-        matchOutput,
-        frameCount: 1,
-        needsManualConfirmation: matchOutput.bestMatch.confidence < 0.72,
-        errorMessage: null,
-      };
-    }
-
+    const fields = readBeanBagFields([ocrResult.lines], corrections);
     return {
-      state: 'unmatched',
+      state: Object.keys(fields).length ? 'parsed' : 'unmatched',
       engine: ocrResult.engine,
       photoPath: photo.path,
       rawLines: ocrResult.lines,
-      matchOutput,
+      fields,
       frameCount: 1,
       needsManualConfirmation: true,
-      errorMessage:
-        'OCR文字列は抽出できましたが、登録済みカタログと一致する豆が特定できませんでした。',
+      errorMessage: null,
     };
   } catch (err) {
     const message =
@@ -203,7 +185,7 @@ export async function captureAndRecognizeBeanInfo(
       engine: null,
       photoPath: null,
       rawLines: [],
-      matchOutput: null,
+      fields: {},
       frameCount: 0,
       needsManualConfirmation: true,
       errorMessage: message,
@@ -224,6 +206,9 @@ function delayMs(ms: number): Promise<void> {
 export async function captureMultiFrameAndRecognizeBeanInfo(
   camera: PhotoCaptureCapable | null,
   options?: {
+    retainCapturedPhotos?: boolean;
+    shouldContinue?: () => boolean;
+    corrections?: readonly BeanBagCorrection[];
     frameCount?: number;
     intervalMs?: number;
     customRegion?: NormalizedRect;
@@ -235,7 +220,7 @@ export async function captureMultiFrameAndRecognizeBeanInfo(
       engine: null,
       photoPath: null,
       rawLines: [],
-      matchOutput: null,
+      fields: {},
       frameCount: 0,
       needsManualConfirmation: true,
       errorMessage: '静止画撮影用のカメラ参照が有効ではありません。',
@@ -256,6 +241,9 @@ export async function captureMultiFrameAndRecognizeBeanInfo(
     if (i > 0 && intervalMs > 0) {
       await delayMs(intervalMs);
     }
+    if (options?.shouldContinue?.() === false) {
+      break;
+    }
     try {
       const photo = await camera.takePhoto({ enableShutterSound: false });
       if (!photo || typeof photo.path !== 'string' || !photo.path.trim()) {
@@ -266,7 +254,7 @@ export async function captureMultiFrameAndRecognizeBeanInfo(
       capturedPaths.push(photo.path);
 
       // 直前のフレームが不要になった時点で一時JPEGを順次クリーンアップ（最終フレームのみTFLite推論用に残す）
-      if (prevPath && prevPath !== photo.path) {
+      if (!options?.retainCapturedPhotos && prevPath && prevPath !== photo.path) {
         deleteTempFileSafe(prevPath).catch(() => {});
       }
 
@@ -298,7 +286,7 @@ export async function captureMultiFrameAndRecognizeBeanInfo(
         photoPath: null,
         capturedPhotoPaths: capturedPaths,
         rawLines: [],
-        matchOutput: null,
+        fields: {},
         frameCount: 0,
         needsManualConfirmation: true,
         errorMessage: lastError,
@@ -310,7 +298,7 @@ export async function captureMultiFrameAndRecognizeBeanInfo(
       photoPath: lastPhotoPath,
       capturedPhotoPaths: capturedPaths,
       rawLines: [],
-      matchOutput: null,
+      fields: {},
       frameCount: targetFrames,
       needsManualConfirmation: true,
       errorMessage:
@@ -318,33 +306,16 @@ export async function captureMultiFrameAndRecognizeBeanInfo(
     };
   }
 
-  const aggregated = aggregateMultiFrameOcrAndMatch(frameLinesList);
-  const mergedUniqueLines = Array.from(new Set(frameLinesList.flat()));
-
-  if (aggregated.bestMatch) {
-    return {
-      state: 'matched',
-      engine: lastEngine,
-      photoPath: lastPhotoPath,
-      capturedPhotoPaths: capturedPaths,
-      rawLines: mergedUniqueLines,
-      matchOutput: aggregated,
-      frameCount: aggregated.frameCount,
-      needsManualConfirmation: aggregated.needsManualConfirmation,
-      errorMessage: null,
-    };
-  }
-
+  const fields = readBeanBagFields(frameLinesList, options?.corrections);
   return {
-    state: 'unmatched',
+    state: Object.keys(fields).length ? 'parsed' : 'unmatched',
     engine: lastEngine,
     photoPath: lastPhotoPath,
     capturedPhotoPaths: capturedPaths,
-    rawLines: mergedUniqueLines,
-    matchOutput: aggregated,
-    frameCount: aggregated.frameCount,
+    rawLines: Array.from(new Set(frameLinesList.flat())),
+    fields,
+    frameCount: frameLinesList.length,
     needsManualConfirmation: true,
-    errorMessage:
-      '複数フレームから文字は抽出できましたが、一致する豆が特定できませんでした（RECORD画面で手動選択可能）。',
+    errorMessage: null,
   };
 }

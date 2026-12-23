@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BrewSession } from '../domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../domain/communityBrewSamples';
 import {
@@ -64,6 +64,10 @@ export function AppShell({
 }: AppShellProps = {}): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<GlobalNavTab>('camera');
   const [ownSessions, setOwnSessions] = useState<BrewSession[]>([]);
+  const beanBagCorrections = useMemo(
+    () => ownSessions.flatMap(session => session.beanSnapshot?.ocrCorrections ?? []),
+    [ownSessions],
+  );
   const [selectedLibrarySessionId, setSelectedLibrarySessionId] = useState<
     string | null
   >(null);
@@ -317,6 +321,7 @@ export function AppShell({
       onSessionSaved={handleSessionSaved}
       onDiagnosticsChange={handleDiagnosticsChange}
       externalScale={sharedScale}
+      beanBagCorrections={beanBagCorrections}
       appSettings={appSettings}
       settingsLoaded={settingsLoaded}
       onUpdateSettings={handleUpdateSettings}

@@ -183,6 +183,7 @@ export type TelemetryRecord =
   - `maxWeight` の流用を廃止する。
   - `eventType` が `bloom_pour` または `brew_pour`（かつ `deletedByUser !== true`）の確定イベントの `deltaWeightGrams` 合計から算出する。
   - `paper_rinse` の注湯量・`discard_rinse_water`・器具の着脱重量・Tare 前の重量は**絶対に総抽出湯量に含めない**。
+  - 通信欠損に接する投の注湯量は未確定とし、前後の重量差を跨いで加算しない。ACKはTareの証跡として保存し、重量サンプルは重量通知から記録する。
   - スケール未接続や Tare 欠損で確定不能な場合は `source: 'estimated'` または `source: 'unknown'`（`value: null`）とする。
 - **独立した 4 つの時間指標（`summary.json` / `timing`）:**
   - `recordingDurationMs`: 実 MP4 コンテナ長（`inspectVideoMetrics` / `<Video onLoad>` 優先）
@@ -204,7 +205,7 @@ export type TelemetryRecord =
 
 既存の [coffee-master/](./coffee-master/)（`roasters.json` 193件 / `roaster_locations.json` 227拠点 / `origins.json` 83件 / `coffees.json` 8件 / `countries.json` 30件 / `id_redirects.json`）を正規化マスターとして維持する。
 
-セッション側には**マスターID参照**と**撮影当時の購入豆スナップショット**を両方保持し、将来のマスター更新で過去セッションが意図せず書き換わらないようにする。
+新しい撮影では [豆袋OCR](./RECOGNITION.md) で読めた項目を撮影時のスナップショットに保存する。読み取った項目は `estimated`、未取得は `null` とする。旧セッションのマスターID、MAP用地理情報、購入豆スナップショットは互換性のため保持する。
 
 ```ts
 export interface SessionBeanSnapshot {
@@ -232,6 +233,8 @@ export interface SessionBeanSnapshot {
   // 証跡（非破壊保存）
   readonly bagImageRelativePath: string | null;   // 例: "bag_snapshot.jpg"
   readonly rawOcrLines: readonly string[];
+  readonly ocrFields?: BeanBagFields;            // 項目ごとのOCR原文と補正値
+  readonly ocrCorrections?: readonly BeanBagCorrection[]; // RECORDで確定した訂正ペア
   readonly ocrCandidates: readonly BrewSessionBeanCandidate[];
   readonly bagRecognitionStage:
     | 'none'

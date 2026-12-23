@@ -172,6 +172,7 @@ function reconstructScaleStateFromTelemetry(
   readonly purposeWeighings: readonly PurposeWeighingRecord[];
   readonly unclassifiedWeightChanges: readonly UnclassifiedWeightChangeRecord[];
   readonly tareTimestampsMs: readonly number[];
+  readonly dataGaps: NonNullable<BrewSession['telemetryMeta']>['dataGaps'];
 } {
   if (telemetryRecords.length === 0) {
     // telemetry.jsonl が無い場合は既存の session.processEvents からのみ再構成（不明重量を勝手に抽出化しない）
@@ -186,7 +187,7 @@ function reconstructScaleStateFromTelemetry(
         endMs: ev.endMs,
         startWeightGrams: ev.metrics.startWeightGrams ?? 0,
         endWeightGrams: ev.metrics.endWeightGrams ?? null,
-        pouredGrams: ev.metrics.deltaWeightGrams ?? 0,
+        pouredGrams: ev.metrics.deltaWeightGrams ?? null,
         isBloom: ev.eventType === 'bloom_pour',
       }));
     const rinsePours: RinseIntervalRecord[] = existingEvents
@@ -232,6 +233,7 @@ function reconstructScaleStateFromTelemetry(
       purposeWeighings: [],
       unclassifiedWeightChanges,
       tareTimestampsMs,
+      dataGaps: session.telemetryMeta?.dataGaps ?? [],
     };
   }
 
@@ -266,21 +268,14 @@ function reconstructScaleStateFromTelemetry(
         weighingPurpose: rec.weighingPurpose,
       });
       maxOffsetMs = Math.max(maxOffsetMs, rec.videoOffsetMs);
-    } else if (
-      (rec.kind === 'tare_ack' || rec.kind === 'tare_request') &&
-      rec.videoOffsetMs !== null
-    ) {
-      // 近接した request + ack の二重計上を防止（1秒以内は同一Tareとみなす）
-      const prevTare = tareTimestampsMs[tareTimestampsMs.length - 1];
-      if (prevTare === undefined || rec.videoOffsetMs - prevTare > 1000) {
-        tareTimestampsMs.push(rec.videoOffsetMs);
-        machine = stepPourStateMachine(machine, {
-          timestampMs: rec.videoOffsetMs,
-          weightGrams: 0,
-          flowRateGramsPerSec: 0,
-          isTare: true,
-        });
-      }
+    } else if (rec.kind === 'tare_ack' && rec.videoOffsetMs !== null) {
+      tareTimestampsMs.push(rec.videoOffsetMs);
+      machine = stepPourStateMachine(machine, {
+        timestampMs: rec.videoOffsetMs,
+        weightGrams: 0,
+        flowRateGramsPerSec: 0,
+        isTare: true,
+      });
       maxOffsetMs = Math.max(maxOffsetMs, rec.videoOffsetMs);
     }
   }
@@ -298,6 +293,13 @@ function reconstructScaleStateFromTelemetry(
     purposeWeighings: finalized.purposeWeighings,
     unclassifiedWeightChanges: finalized.unclassifiedWeightChanges,
     tareTimestampsMs,
+    dataGaps: [
+      ...(session.telemetryMeta?.dataGaps ?? []),
+      ...finalized.dataGaps,
+      ...telemetryRecords.flatMap(rec => rec.kind === 'data_gap'
+        ? [{startMs: rec.startVideoOffsetMs, endMs: rec.endVideoOffsetMs, reason: rec.reason}]
+        : []),
+    ],
   };
 }
 
@@ -927,7 +929,7 @@ async function executePostCaptureAnalysisInternal(
           purposeWeighings: reconstructed.purposeWeighings,
           unclassifiedWeightChanges: reconstructed.unclassifiedWeightChanges,
           tareTimestampsMs: reconstructed.tareTimestampsMs,
-          dataGaps: latest.telemetryMeta?.dataGaps ?? [],
+          dataGaps: reconstructed.dataGaps,
           recordingDurationMs: effectiveVideoDurationMs,
           scope: 'full',
           analysisMeta,
