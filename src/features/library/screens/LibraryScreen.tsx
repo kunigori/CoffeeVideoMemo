@@ -1,8 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
   GestureResponderEvent,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -14,6 +19,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Video, {
   OnLoadData,
   OnProgressData,
@@ -24,7 +30,6 @@ import {
   BrewSession,
   formatNullableMetric,
   resolvePlaybackTimelineState,
-  summarizeFlowStats,
   updateSessionPublication,
 } from '../../../domain/brewSession';
 import {
@@ -46,6 +51,11 @@ import {
 import { logDiagnostic } from '../../../shared/diagnostics/diagnosticLogger';
 import { APP_THEME } from '../../../shared/theme';
 import { BrewCurveChart } from '../components/BrewCurveChart';
+import { LibraryDisclosure } from '../components/LibraryDisclosure';
+import {
+  SessionCarousel,
+  SessionOverview,
+} from '../components/LibrarySessionOverview';
 import { RecordMetadataEditor } from '../components/RecordMetadataEditor';
 import { StaggerPlaybackOverlay } from '../components/StaggerPlaybackOverlay';
 import {
@@ -64,16 +74,6 @@ export interface LibraryScreenProps {
   onSubModeChange?: (subMode: LibrarySubMode) => void;
   onUpdateSession: (updated: BrewSession) => Promise<void>;
   onDeleteSession?: (sessionId: string) => Promise<void>;
-  onReanalyzeSession?: (session: BrewSession) => Promise<void>;
-}
-
-function formatDateShort(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) {
-    return iso;
-  }
-  const pad2 = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 function formatSec(ms: number): string {
@@ -83,7 +83,9 @@ function formatSec(ms: number): string {
   return `${mm}:${ss}`;
 }
 
-export function resolvePlayableVideoUri(rawPath: string | null | undefined): string | null {
+export function resolvePlayableVideoUri(
+  rawPath: string | null | undefined,
+): string | null {
   if (!rawPath) {
     return null;
   }
@@ -123,7 +125,6 @@ export function LibraryScreen({
   onSubModeChange,
   onUpdateSession,
   onDeleteSession,
-  onReanalyzeSession,
 }: LibraryScreenProps): React.JSX.Element {
   const { width, height } = useWindowDimensions();
   const isPortrait = height > width;
@@ -131,6 +132,9 @@ export function LibraryScreen({
   const [subMode, setSubModeState] = useState<LibrarySubMode>(initialSubMode);
   const setSubMode = useCallback(
     (next: LibrarySubMode) => {
+      if (next === 'record') {
+        setIsPlaying(false);
+      }
       setSubModeState(next);
       onSubModeChange?.(next);
     },
@@ -148,14 +152,14 @@ export function LibraryScreen({
   const [videoError, setVideoError] = useState<string | null>(null);
   const [exportState, setExportState] = useState<VideoExportState>('idle');
   const [exportMessage, setExportMessage] = useState<string | null>(null);
-  const initialSeekAppliedForSessionRef = useRef<string | null>(null);
+  const currentPlaybackMsRef = useRef(0);
+  currentPlaybackMsRef.current = playbackMs;
 
   // 非破壊メモ・レーティング編集用ローカルステート
   const [tastingDraft, setTastingDraft] = useState<string>('');
   const [brewNotesDraft, setBrewNotesDraft] = useState<string>('');
   const [ratingDraft, setRatingDraft] = useState<number | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
-  const [isReanalyzing, setIsReanalyzing] = useState<boolean>(false);
 
   const exportSupportedOnPlatform = isVideoExportSupportedOnPlatform(
     Platform.OS,
@@ -193,8 +197,8 @@ export function LibraryScreen({
     setExportState('idle');
     setExportMessage(null);
     setHighlightOnlyMode(false);
+    currentPlaybackMsRef.current = initialBrewOffsetRef.current;
     setPlaybackMs(initialBrewOffsetRef.current);
-    initialSeekAppliedForSessionRef.current = null;
     setSaveNotice(null);
   }, [selectedSession?.sessionId]);
 
@@ -260,26 +264,16 @@ export function LibraryScreen({
     highlightSegments,
   ]);
 
-  const handleVideoLoad = useCallback(
-    (data: OnLoadData) => {
-      if (Number.isFinite(data.duration) && data.duration > 0) {
-        setLoadedDurationMs(Math.round(data.duration * 1000));
-      }
-      setVideoError(null);
-      if (
-        selectedSession &&
-        initialSeekAppliedForSessionRef.current !== selectedSession.sessionId
-      ) {
-        initialSeekAppliedForSessionRef.current = selectedSession.sessionId;
-        const targetMs = selectedSession.timing.brewStartOffsetMs;
-        if (targetMs > 0 && videoRef.current) {
-          videoRef.current.seek(targetMs / 1000);
-          setPlaybackMs(targetMs);
-        }
-      }
-    },
-    [selectedSession],
-  );
+  const handleVideoLoad = useCallback((data: OnLoadData) => {
+    if (Number.isFinite(data.duration) && data.duration > 0) {
+      setLoadedDurationMs(Math.round(data.duration * 1000));
+    }
+    setVideoError(null);
+    const target = currentPlaybackMsRef.current;
+    if (target > 0) {
+      videoRef.current?.seek(target / 1000);
+    }
+  }, []);
 
   const handleVideoProgress = useCallback(
     (data: OnProgressData) => {
@@ -309,6 +303,12 @@ export function LibraryScreen({
       '動画ファイルのデコードまたはアクセスに失敗しました。';
     setIsPlaying(false);
     setVideoError(detail);
+    logDiagnostic({
+      category: 'session',
+      level: 'warn',
+      code: 'video/playback-failed',
+      message: detail,
+    });
   }, []);
 
   const effectiveDurationMs = Math.max(
@@ -322,6 +322,7 @@ export function LibraryScreen({
         0,
         Math.min(effectiveDurationMs, Math.round(targetMs)),
       );
+      currentPlaybackMsRef.current = safeMs;
       setPlaybackMs(safeMs);
       if (canRenderNativeVideo && videoRef.current) {
         videoRef.current.seek(safeMs / 1000);
@@ -352,13 +353,6 @@ export function LibraryScreen({
     return resolvePlaybackTimelineState(selectedSession, playbackMs);
   }, [selectedSession, playbackMs]);
 
-  const flowStats = useMemo(() => {
-    if (!selectedSession) {
-      return { avgFlowRate: 0, peakFlowRate: 0 };
-    }
-    return summarizeFlowStats(selectedSession);
-  }, [selectedSession]);
-
   const handleCommitEditorUpdate = useCallback(
     async (updated: BrewSession, notice: string) => {
       await onUpdateSession(updated);
@@ -366,24 +360,6 @@ export function LibraryScreen({
     },
     [onUpdateSession],
   );
-
-  const handleTriggerReanalysis = useCallback(async () => {
-    if (!selectedSession || !onReanalyzeSession || isReanalyzing) {
-      return;
-    }
-    setIsReanalyzing(true);
-    setSaveNotice('オンデバイス再解析を実行中...');
-    try {
-      await onReanalyzeSession(selectedSession);
-      setSaveNotice('再解析を完了し、ユーザー確定値を保護したまま更新しました');
-    } catch (err) {
-      setSaveNotice(
-        err instanceof Error ? `再解析失敗: ${err.message}` : '再解析に失敗しました',
-      );
-    } finally {
-      setIsReanalyzing(false);
-    }
-  }, [selectedSession, onReanalyzeSession, isReanalyzing]);
 
   const handleExportComposedVideo = useCallback(async () => {
     if (!selectedSession || exportState === 'rendering') {
@@ -436,7 +412,17 @@ export function LibraryScreen({
       await Share.share({
         title: selectedSession.beans.displaySummary,
         url: selectedSession.video.exportedPath,
-        message: `${selectedSession.beans.displaySummary} (${formatNullableMetric(selectedSession.recipe.doseGrams, 'g', 0)} / ${formatNullableMetric(selectedSession.recipe.totalWaterGrams, 'g', 0)}) — COFFEE VIDEO MEMO`,
+        message: `${
+          selectedSession.beans.displaySummary
+        } (${formatNullableMetric(
+          selectedSession.recipe.doseGrams,
+          'g',
+          0,
+        )} / ${formatNullableMetric(
+          selectedSession.recipe.totalWaterGrams,
+          'g',
+          0,
+        )}) — COFFEE VIDEO MEMO`,
       });
     } catch (err) {
       const msg =
@@ -530,15 +516,21 @@ export function LibraryScreen({
     );
   };
 
+  const sessionCarousel = selectedSession ? (
+    <SessionCarousel
+      sessions={sessions}
+      selectedId={selectedSession.sessionId}
+      onSelect={setSelectedId}
+    />
+  ) : null;
+
   return (
-    <View style={styles.root}>
+    <SafeAreaView
+      testID="library-safe-area"
+      edges={['top', 'bottom']}
+      style={styles.root}>
       {/* Top Header */}
       <View style={styles.topHeader}>
-        <View>
-          <Text style={styles.brandTitle}>COFFEE VIDEO MEMO</Text>
-          <Text style={styles.brandSub}>BREW ARCHIVE  •  MEDIA / RECORD</Text>
-        </View>
-
         {/* MEDIA ⇄ RECORD 切替セグメント */}
         <View style={styles.segmentTrack}>
           <TouchableOpacity
@@ -572,19 +564,9 @@ export function LibraryScreen({
             </Text>
           </TouchableOpacity>
         </View>
-
-        <View style={styles.countBadge}>
-          <Text style={styles.countBadgeText}>
-            {sessions.length} SESSIONS
-          </Text>
-        </View>
       </View>
 
-      <View
-        style={[
-          styles.workspace,
-          isPortrait && styles.workspacePortrait,
-        ]}>
+      <View style={[styles.workspace, isPortrait && styles.workspacePortrait]}>
         {!isPortrait ? (
           <GlobalNavRail
             activeTab={activeNavTab}
@@ -593,652 +575,527 @@ export function LibraryScreen({
           />
         ) : null}
 
-        {/* Left / Top Session List */}
-        <View
-          style={[
-            styles.listPane,
-            isPortrait && styles.listPanePortrait,
-          ]}>
-          <Text style={styles.paneLabel}>BREW SESSIONS (LOCAL JSON)</Text>
-          {sessions.length === 0 ? (
-            <View style={styles.emptyListBox}>
-              <Text style={styles.emptyListTitle}>記録がまだありません</Text>
-              <Text style={styles.emptyListBody}>
-                CAMERA画面で録画を停止すると、原本動画と同期した session.json がここへ蓄積されます。
-              </Text>
+        <View style={styles.detailPane}>
+          {!selectedSession || !timelineState ? (
+            <View style={styles.emptyDetail}>
+              <Text style={styles.emptyDetailText}>記録がまだありません</Text>
               <TouchableOpacity
                 style={styles.goCameraBtn}
                 onPress={() => onSelectNavTab('camera')}>
                 <Text style={styles.goCameraBtnText}>CAMERA で撮影する</Text>
               </TouchableOpacity>
             </View>
-          ) : (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.listScrollContent}>
-              {sessions.map(session => {
-                const isSelected =
-                  selectedSession?.sessionId === session.sessionId;
-                return (
-                  <TouchableOpacity
-                    key={session.sessionId}
-                    accessibilityRole="button"
-                    style={[
-                      styles.sessionCard,
-                      isSelected && styles.sessionCardSelected,
-                    ]}
-                    onPress={() => setSelectedId(session.sessionId)}>
-                    {session.video.thumbnailPath ? (
-                      <Image
-                        source={{ uri: session.video.thumbnailPath }}
-                        style={styles.sessionCardThumb}
-                        resizeMode="cover"
-                      />
-                    ) : null}
-                    <View style={styles.sessionCardHeader}>
-                      <Text style={styles.sessionDate}>
-                        {formatDateShort(session.recordedAtIso)}
-                      </Text>
-                      <View
-                        style={[
-                          styles.visPill,
-                          session.publication.visibility === 'public' &&
-                            styles.visPillPublic,
-                        ]}>
-                        <Text style={styles.visPillText}>
-                          {session.publication.visibility === 'public'
-                            ? 'PUBLIC'
-                            : 'LOCAL'}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.sessionBeanTitle} numberOfLines={1}>
-                      {session.beans.displaySummary}
-                    </Text>
-                    <Text style={styles.sessionMeta} numberOfLines={1}>
-                      {formatSec(session.timing.brewDurationMs)} /{' '}
-                      {formatNullableMetric(
-                        session.recipe.totalWaterGrams,
-                        'g',
-                        0,
-                      )}{' '}
-                      / {session.pourEvents.length}投
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
-
-        {/* Right Detail Pane */}
-        <View style={styles.detailPane}>
-          {!selectedSession || !timelineState ? (
-            <View style={styles.emptyDetail}>
-              <Text style={styles.emptyDetailText}>
-                左のリストから抽出セッションを選択してください
-              </Text>
-            </View>
           ) : subMode === 'media' ? (
             <View style={styles.mediaDetailRoot}>
-              {/* 16:9 Real MP4 Video Player + Non-destructive Stagger Overlay Stage */}
-              <View style={styles.playerStage}>
-                {canRenderNativeVideo && playableUri ? (
-                  <Video
-                    ref={videoRef}
-                    source={{ uri: playableUri }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="contain"
-                    paused={!isPlaying}
-                    repeat={false}
-                    progressUpdateInterval={120}
-                    onLoad={handleVideoLoad}
-                    onProgress={handleVideoProgress}
-                    onEnd={() => setIsPlaying(false)}
-                    onError={handleVideoError}
-                  />
-                ) : (
-                  <View style={styles.playerBackdrop}>
-                    <Text style={styles.playerBackdropTitle}>
-                      {videoError
-                        ? 'VIDEO PLAYBACK ERROR'
-                        : 'SIDE-VIEW TIMELINE PREVIEW (NO LOCAL MP4)'}
-                    </Text>
-                    <Text style={styles.playerBackdropPath} numberOfLines={1}>
-                      原本パス:{' '}
-                      {selectedSession.video.localPath || '未保存 / 参照なし'}
-                    </Text>
-                    {videoError ? (
-                      <Text style={styles.playerErrorText}>{videoError}</Text>
-                    ) : (
-                      <Text style={styles.playerBackdropNote}>
-                        ローカル動画パスがないためJSONタイムライン同期プレビューで表示しています
+              <View testID="media-video-half" style={styles.mediaHalf}>
+                {/* 16:9 Real MP4 Video Player + Non-destructive Stagger Overlay Stage */}
+                <View style={styles.playerStage}>
+                  {canRenderNativeVideo && playableUri ? (
+                    <Video
+                      key={selectedSession.sessionId}
+                      ref={videoRef}
+                      source={{ uri: playableUri }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="contain"
+                      paused={!isPlaying}
+                      repeat={false}
+                      progressUpdateInterval={120}
+                      onLoad={handleVideoLoad}
+                      onProgress={handleVideoProgress}
+                      onEnd={() => setIsPlaying(false)}
+                      onError={handleVideoError}
+                    />
+                  ) : (
+                    <View style={styles.playerBackdrop}>
+                      <Text style={styles.playerBackdropTitle}>
+                        {videoError
+                          ? '動画を再生できません'
+                          : '映像が見つかりません'}
                       </Text>
-                    )}
-                  </View>
-                )}
+                      <Text style={styles.playerBackdropNote}>
+                        {videoError
+                          ? '元の動画を写真アプリやファイルで確認してください。'
+                          : '記録した工程は以下の情報から確認できます。'}
+                      </Text>
+                    </View>
+                  )}
 
-                <StaggerPlaybackOverlay
-                  visible={showOverlay}
-                  session={selectedSession}
-                  timeline={timelineState}
-                />
-              </View>
-
-              {/* Playback Controls & Pour Seek Bar */}
-              <View style={styles.playerControlsBar}>
-                <View style={styles.controlsTopRow}>
+                  <StaggerPlaybackOverlay
+                    visible={showOverlay}
+                    session={selectedSession}
+                    timeline={timelineState}
+                  />
                   <TouchableOpacity
                     accessibilityRole="button"
                     style={styles.playBtn}
                     onPress={() => setIsPlaying(prev => !prev)}>
                     <Text style={styles.playBtnText}>
                       {isPlaying
-                        ? '■ PAUSE'
+                        ? '一時停止'
                         : canRenderNativeVideo
-                          ? '▶ PLAY MP4'
-                          : '▶ TIMELINE PREVIEW'}
+                        ? '▶ 再生'
+                        : '▶ 工程プレビュー'}
                     </Text>
                   </TouchableOpacity>
+                </View>
 
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={styles.seekStepBtn}
-                    onPress={() => handleSeekToMs(playbackMs - 5000)}>
-                    <Text style={styles.seekStepText}>−5s</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={styles.seekStepBtn}
-                    onPress={() => handleSeekToMs(playbackMs + 5000)}>
-                    <Text style={styles.seekStepText}>＋5s</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={[
-                      styles.toggleOverlayBtn,
-                      showOverlay && styles.toggleOverlayBtnOn,
-                    ]}
-                    onPress={() => setShowOverlay(prev => !prev)}>
-                    <Text
-                      style={[
-                        styles.toggleOverlayText,
-                        showOverlay && styles.toggleOverlayTextOn,
-                      ]}>
-                      OVERLAY {showOverlay ? 'ON' : 'OFF'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="ハイライト再生切替"
-                    style={[
-                      styles.toggleOverlayBtn,
-                      highlightOnlyMode && styles.toggleOverlayBtnOn,
-                    ]}
-                    onPress={() => setHighlightOnlyMode(prev => !prev)}>
-                    <Text
-                      style={[
-                        styles.toggleOverlayText,
-                        highlightOnlyMode && styles.toggleOverlayTextOn,
-                      ]}>
-                      ハイライト {highlightOnlyMode ? 'ON' : 'OFF'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {exportSupportedOnPlatform ? (
+                {sessionCarousel}
+              </View>
+              <View testID="media-divider" style={styles.mediaDivider} />
+              <ScrollView
+                testID="media-extraction-half"
+                style={styles.mediaHalf}
+                contentContainerStyle={styles.mediaExtractionContent}>
+                <Text style={styles.sectionTitle}>抽出情報</Text>
+                <SessionOverview session={selectedSession} />
+                <View style={styles.playerControlsBar}>
+                  <View style={styles.controlsTopRow}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel="オーバーレイ付き動画を書き出す"
-                      disabled={exportState === 'rendering'}
-                      style={[
-                        styles.exportBtn,
-                        exportState === 'rendering' && styles.exportBtnDisabled,
-                      ]}
-                      onPress={handleExportComposedVideo}>
-                      <Text style={styles.exportBtnText}>
-                        {exportState === 'rendering'
-                          ? '書き出し中...'
-                          : 'EXPORT MP4'}
-                      </Text>
+                      style={styles.seekStepBtn}
+                      onPress={() => handleSeekToMs(playbackMs - 5000)}>
+                      <Text style={styles.seekStepText}>−5s</Text>
                     </TouchableOpacity>
-                  ) : (
-                    <View style={styles.exportUnsupportedBadge}>
-                      <Text style={styles.exportUnsupportedText}>
-                        書き出し未対応 (Android)
-                      </Text>
-                    </View>
-                  )}
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.seekStepBtn}
+                      onPress={() => handleSeekToMs(playbackMs + 5000)}>
+                      <Text style={styles.seekStepText}>＋5s</Text>
+                    </TouchableOpacity>
 
-                  {selectedSession.video.exportedPath ? (
-                    <>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        style={styles.shareExportBtn}
-                        onPress={handleSaveExportedToPhotos}>
-                        <Text style={styles.shareExportBtnText}>写真へ保存</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        style={styles.shareExportBtn}
-                        onPress={handleShareExportedVideo}>
-                        <Text style={styles.shareExportBtnText}>共有</Text>
-                      </TouchableOpacity>
-                    </>
-                  ) : null}
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.switchToRecordBtn}
+                      onPress={() => setSubMode('record')}>
+                      <Text style={styles.switchToRecordText}>記録を編集</Text>
+                    </TouchableOpacity>
+                  </View>
 
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={styles.switchToRecordBtn}
-                    onPress={() => setSubMode('record')}>
-                    <Text style={styles.switchToRecordText}>
-                      RECORD データ編集 →
+                  {/* Interactive Timeline Scrubber Bar */}
+                  <View style={styles.scrubberRow}>
+                    <Text style={styles.scrubberTimeText}>
+                      {formatSec(playbackMs)}
                     </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Interactive Timeline Scrubber Bar */}
-                <View style={styles.scrubberRow}>
-                  <Text style={styles.scrubberTimeText}>
-                    {formatSec(playbackMs)}
-                  </Text>
-                  <Pressable
-                    accessibilityRole="adjustable"
-                    accessibilityLabel="再生位置シークバー"
-                    style={styles.scrubberTrack}
-                    onLayout={e =>
-                      setScrubberWidth(e.nativeEvent.layout.width)
-                    }
-                    onPress={handleScrubberPress}>
-                    <View
-                      style={[
-                        styles.scrubberFill,
-                        {
-                          width: `${Math.min(
-                            100,
-                            Math.max(
-                              0,
-                              (playbackMs / effectiveDurationMs) * 100,
-                            ),
-                          )}%`,
-                        },
-                      ]}
-                    />
-                  </Pressable>
-                  <Text style={styles.scrubberTimeText}>
-                    {formatSec(effectiveDurationMs)}
-                  </Text>
-                </View>
-
-                {exportMessage ? (
-                  <Text
-                    style={[
-                      styles.exportStatusLine,
-                      exportState === 'error' && styles.exportStatusError,
-                    ]}
-                    numberOfLines={2}>
-                    {exportMessage}
-                  </Text>
-                ) : selectedSession.video.exportedPath ? (
-                  <Text style={styles.exportStatusLine} numberOfLines={1}>
-                    書き出し済み: {selectedSession.video.exportedPath}
-                  </Text>
-                ) : null}
-
-                {/* 24種工程チャプタージャンプ（グラインド・リンス・蒸らし・N投・浸漬・落ち切り） */}
-                <View style={styles.pourSeekRow}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="動画先頭へ移動"
-                    style={styles.seekChip}
-                    onPress={() => handleSeekToMs(0)}>
-                    <Text style={styles.seekChipText}>t=0 開始</Text>
-                  </TouchableOpacity>
-                  {processChapters.map(ch => {
-                    const active =
-                      playbackMs >= ch.startMs &&
-                      playbackMs <= (ch.endMs ?? ch.startMs + 3000);
-                    return (
-                      <TouchableOpacity
-                        key={ch.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${ch.label} へジャンプ`}
+                    <Pressable
+                      accessibilityRole="adjustable"
+                      accessibilityLabel="再生位置シークバー"
+                      style={styles.scrubberTrack}
+                      onLayout={e =>
+                        setScrubberWidth(e.nativeEvent.layout.width)
+                      }
+                      onPress={handleScrubberPress}>
+                      <View
                         style={[
-                          styles.seekChip,
-                          active && styles.seekChipActive,
+                          styles.scrubberFill,
+                          {
+                            width: `${Math.min(
+                              100,
+                              Math.max(
+                                0,
+                                (playbackMs / effectiveDurationMs) * 100,
+                              ),
+                            )}%`,
+                          },
                         ]}
-                        onPress={() => handleSeekToMs(ch.startMs)}>
+                      />
+                    </Pressable>
+                    <Text style={styles.scrubberTimeText}>
+                      {formatSec(effectiveDurationMs)}
+                    </Text>
+                  </View>
+
+                  <LibraryDisclosure
+                    key={selectedSession.sessionId}
+                    title="再生オプション・書き出し">
+                    <View style={styles.controlsTopRow}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        style={[
+                          styles.toggleOverlayBtn,
+                          showOverlay && styles.toggleOverlayBtnOn,
+                        ]}
+                        onPress={() => setShowOverlay(prev => !prev)}>
                         <Text
                           style={[
-                            styles.seekChipText,
-                            active && styles.seekChipTextActive,
+                            styles.toggleOverlayText,
+                            showOverlay && styles.toggleOverlayTextOn,
                           ]}>
-                          {ch.label} ({formatSec(ch.startMs)})
+                          OVERLAY {showOverlay ? 'ON' : 'OFF'}
                         </Text>
                       </TouchableOpacity>
-                    );
-                  })}
-                </View>
 
-                <BrewCurveChart
-                  session={selectedSession}
-                  highlightTimeMs={playbackMs}
-                  durationMsOverride={loadedDurationMs}
-                />
-              </View>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="ハイライト再生切替"
+                        style={[
+                          styles.toggleOverlayBtn,
+                          highlightOnlyMode && styles.toggleOverlayBtnOn,
+                        ]}
+                        onPress={() => setHighlightOnlyMode(prev => !prev)}>
+                        <Text
+                          style={[
+                            styles.toggleOverlayText,
+                            highlightOnlyMode && styles.toggleOverlayTextOn,
+                          ]}>
+                          ハイライト {highlightOnlyMode ? 'ON' : 'OFF'}
+                        </Text>
+                      </TouchableOpacity>
+
+                      {exportSupportedOnPlatform ? (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel="オーバーレイ付き動画を書き出す"
+                          disabled={exportState === 'rendering'}
+                          style={[
+                            styles.exportBtn,
+                            exportState === 'rendering' &&
+                              styles.exportBtnDisabled,
+                          ]}
+                          onPress={handleExportComposedVideo}>
+                          <Text style={styles.exportBtnText}>
+                            {exportState === 'rendering'
+                              ? '書き出し中...'
+                              : 'EXPORT MP4'}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <View style={styles.exportUnsupportedBadge}>
+                          <Text style={styles.exportUnsupportedText}>
+                            書き出し未対応 (Android)
+                          </Text>
+                        </View>
+                      )}
+
+                      {selectedSession.video.exportedPath ? (
+                        <>
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            style={styles.shareExportBtn}
+                            onPress={handleSaveExportedToPhotos}>
+                            <Text style={styles.shareExportBtnText}>
+                              写真へ保存
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            style={styles.shareExportBtn}
+                            onPress={handleShareExportedVideo}>
+                            <Text style={styles.shareExportBtnText}>共有</Text>
+                          </TouchableOpacity>
+                        </>
+                      ) : null}
+                    </View>
+                    {exportMessage ? (
+                      <Text
+                        style={[
+                          styles.exportStatusLine,
+                          exportState === 'error' && styles.exportStatusError,
+                        ]}
+                        numberOfLines={2}>
+                        {exportMessage}
+                      </Text>
+                    ) : selectedSession.video.exportedPath ? (
+                      <Text style={styles.exportStatusLine} numberOfLines={1}>
+                        書き出し済み
+                      </Text>
+                    ) : null}
+                  </LibraryDisclosure>
+                  <LibraryDisclosure title="工程と重量グラフ">
+                    {/* 24種工程チャプタージャンプ（グラインド・リンス・蒸らし・N投・浸漬・落ち切り） */}
+                    <View style={styles.pourSeekRow}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="動画先頭へ移動"
+                        style={styles.seekChip}
+                        onPress={() => handleSeekToMs(0)}>
+                        <Text style={styles.seekChipText}>t=0 開始</Text>
+                      </TouchableOpacity>
+                      {processChapters.map(ch => {
+                        const active =
+                          playbackMs >= ch.startMs &&
+                          playbackMs <= (ch.endMs ?? ch.startMs + 3000);
+                        return (
+                          <TouchableOpacity
+                            key={ch.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${ch.label} へジャンプ`}
+                            style={[
+                              styles.seekChip,
+                              active && styles.seekChipActive,
+                            ]}
+                            onPress={() => handleSeekToMs(ch.startMs)}>
+                            <Text
+                              style={[
+                                styles.seekChipText,
+                                active && styles.seekChipTextActive,
+                              ]}>
+                              {ch.label} ({formatSec(ch.startMs)})
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <BrewCurveChart
+                      session={selectedSession}
+                      highlightTimeMs={playbackMs}
+                      durationMsOverride={loadedDurationMs}
+                    />
+                  </LibraryDisclosure>
+                </View>
+              </ScrollView>
             </View>
           ) : (
             <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.recordScrollContent}>
-              {/* Header Info Card (Beige) */}
-              <View style={styles.recordHeroCard}>
-                <View style={styles.recordHeroTop}>
-                  <Text style={styles.recordRoaster}>
-                    {selectedSession.roaster.name}
-                    {typeof selectedSession.video.measuredAvgFps === 'number'
-                      ? `  •  実測 ${selectedSession.video.measuredAvgFps.toFixed(1)}fps`
-                      : ''}
-                  </Text>
-                  <View style={styles.recordHeroActions}>
-                    <TouchableOpacity
-                      style={styles.switchMediaMiniBtn}
-                      onPress={() => setSubMode('media')}>
-                      <Text style={styles.switchMediaMiniText}>
-                        MEDIA 再生へ →
-                      </Text>
-                    </TouchableOpacity>
-                    {onDeleteSession ? (
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel="セッション削除"
-                        style={styles.deleteSessionBtn}
-                        onPress={handleConfirmDeleteSession}>
-                        <Text style={styles.deleteSessionBtnText}>削除</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                </View>
-                <Text style={styles.recordBeanName}>
-                  {selectedSession.beans.displaySummary}
-                </Text>
-                <Text style={styles.recordBeanMeta}>
-                  {selectedSession.beans.country}
-                  {selectedSession.beans.region
-                    ? ` / ${selectedSession.beans.region}`
-                    : ''}{' '}
-                  • {selectedSession.farm.name} •{' '}
-                  {selectedSession.beans.process ?? 'Process未設定'}
-                </Text>
-              </View>
-
-              {/* Recipe & Equipment Grid */}
-              <View style={styles.statsGrid}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statKey}>RECIPE</Text>
-                  <Text style={styles.statVal}>
-                    {formatNullableMetric(
-                      selectedSession.recipe.doseGrams,
-                      'g',
-                      0,
-                    )}{' '}
-                    /{' '}
-                    {formatNullableMetric(
-                      selectedSession.recipe.totalWaterGrams,
-                      'g',
-                      0,
-                    )}{' '}
-                    ({selectedSession.recipe.ratioLabel})
-                  </Text>
-                  <Text style={styles.statSub}>
-                    湯温{' '}
-                    {formatNullableMetric(
-                      selectedSession.recipe.waterTempC,
-                      '℃',
-                      0,
-                    )}{' '}
-                    • 抽出時間 {formatSec(selectedSession.timing.brewDurationMs)}
-                  </Text>
-                </View>
-
-                <View style={styles.statBox}>
-                  <Text style={styles.statKey}>FLOW SUMMARY</Text>
-                  <Text style={styles.statVal}>
-                    平均 {flowStats.avgFlowRate.toFixed(1)} g/s / 最大{' '}
-                    {flowStats.peakFlowRate.toFixed(1)} g/s
-                  </Text>
-                  <Text style={styles.statSub}>
-                    {selectedSession.equipment.dripper.name} /{' '}
-                    {selectedSession.equipment.mill.name}
-                  </Text>
-                </View>
-              </View>
-
-              {/* 動画再生位置連動バー + グラフ（RECORD工程編集と同期） */}
+              {sessionCarousel}
               <View style={styles.sectionBox}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.sectionTitle}>
-                    PLAYBACK SYNC（動画再生位置と工程編集を連動）
-                  </Text>
-                  <Text style={styles.scrubberTimeText}>
-                    {formatSec(playbackMs)} / {formatSec(effectiveDurationMs)}
-                  </Text>
-                </View>
+                <Text style={styles.sectionTitle}>取得した情報</Text>
+                <SessionOverview session={selectedSession} />
                 <View style={styles.controlsTopRow}>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel="再生位置を5秒戻す"
-                    style={styles.seekStepBtn}
-                    onPress={() => handleSeekToMs(playbackMs - 5000)}>
-                    <Text style={styles.seekStepText}>−5s</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="再生位置を1秒戻す"
-                    style={styles.seekStepBtn}
-                    onPress={() => handleSeekToMs(playbackMs - 1000)}>
-                    <Text style={styles.seekStepText}>−1s</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="再生位置を1秒進める"
-                    style={styles.seekStepBtn}
-                    onPress={() => handleSeekToMs(playbackMs + 1000)}>
-                    <Text style={styles.seekStepText}>＋1s</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="再生位置を5秒進める"
-                    style={styles.seekStepBtn}
-                    onPress={() => handleSeekToMs(playbackMs + 5000)}>
-                    <Text style={styles.seekStepText}>＋5s</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="現在位置でMEDIA映像を確認"
                     style={styles.switchMediaMiniBtn}
                     onPress={() => setSubMode('media')}>
-                    <Text style={styles.switchMediaMiniText}>
-                      この位置を映像で見る →
-                    </Text>
+                    <Text style={styles.switchMediaMiniText}>映像を見る</Text>
                   </TouchableOpacity>
-                </View>
-                <BrewCurveChart
-                  session={selectedSession}
-                  highlightTimeMs={playbackMs}
-                  durationMsOverride={loadedDurationMs}
-                />
-              </View>
-
-              {/* オンデバイス解析ステータス & 再試行 / 再解析 */}
-              <View style={styles.sectionBox}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.sectionTitle}>
-                    ON-DEVICE ANALYSIS & PERSISTENCE STATUS
-                  </Text>
-                  {onReanalyzeSession ? (
+                  {onDeleteSession ? (
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel="オンデバイス再解析を実行"
-                      disabled={isReanalyzing}
-                      style={styles.switchMediaMiniBtn}
-                      onPress={handleTriggerReanalysis}>
-                      <Text style={styles.switchMediaMiniText}>
-                        {isReanalyzing ? '再解析中...' : '再解析を実行'}
-                      </Text>
+                      accessibilityLabel="セッション削除"
+                      style={styles.deleteSessionBtn}
+                      onPress={handleConfirmDeleteSession}>
+                      <Text style={styles.deleteSessionBtnText}>削除</Text>
                     </TouchableOpacity>
                   ) : null}
                 </View>
-                <Text style={styles.mutedBody}>
-                  解析状態: {selectedSession.analysisMeta?.status ?? 'idle'}
-                  {selectedSession.analysisMeta?.analysisVersion
-                    ? ` (${selectedSession.analysisMeta.analysisVersion})`
-                    : ''}
-                  {' • '}保存状態: 動画={selectedSession.persistenceState?.video ?? 'unknown'} /
-                  JSON={selectedSession.persistenceState?.metadata ?? 'unknown'} /
-                  BLE={selectedSession.persistenceState?.telemetry ?? 'unknown'} /
-                  観測={selectedSession.persistenceState?.observations ?? 'pending'}
-                </Text>
-                {selectedSession.analysisMeta?.completeness.missingComponents
-                  .length ? (
-                  <Text style={styles.mutedBody}>
-                    未取得・未配置項目:{' '}
-                    {selectedSession.analysisMeta.completeness.missingComponents.join(
-                      ', ',
-                    )}
-                  </Text>
-                ) : null}
               </View>
+              {selectedSession.persistenceState?.video === 'failed' ||
+              selectedSession.persistenceState?.video === 'missing' ? (
+                <Text accessibilityRole="alert" style={styles.problemText}>
+                  元の動画を開けません。写真アプリやファイルで元の動画を確認してください。
+                </Text>
+              ) : null}
+              {selectedSession.persistenceState?.metadata === 'failed' ? (
+                <Text accessibilityRole="alert" style={styles.problemText}>
+                  抽出情報を保存できませんでした。空き容量を確認して保存し直してください。
+                </Text>
+              ) : null}
+              {selectedSession.persistenceState?.telemetry === 'failed' ? (
+                <Text accessibilityRole="alert" style={styles.problemText}>
+                  重量データを保存できませんでした。抽出の詳細で記録を確認してください。
+                </Text>
+              ) : null}
 
-              {/* 非破壊・事後修正エディタ（豆マスタ手動確定・レシピ・器具・投数・24種工程動画連動編集） */}
+              <Text style={styles.sectionTitle}>入力・修正</Text>
               <RecordMetadataEditor
+                key={selectedSession.sessionId}
+                section="inputs"
                 session={selectedSession}
-                currentPlaybackMs={playbackMs}
-                onSeekPlaybackMs={handleSeekToMs}
-                onJumpToVideoAtMs={ms => {
-                  handleSeekToMs(ms);
-                  setSubMode('media');
-                }}
                 onCommitUpdate={handleCommitEditorUpdate}
               />
-
-              {/* Pour Events Table */}
-              <View style={styles.sectionBox}>
-                <Text style={styles.sectionTitle}>
-                  POUR EVENTS（投数別データ）
-                </Text>
-                {selectedSession.pourEvents.length === 0 ? (
-                  <Text style={styles.mutedBody}>
-                    投数イベント記録なし（スケール接続時または手動タップで記録）
-                  </Text>
-                ) : (
-                  selectedSession.pourEvents.map(ev => (
-                    <View key={ev.pourIndex} style={styles.pourRow}>
-                      <Text style={styles.pourRowLabel}>{ev.label}</Text>
-                      <Text style={styles.pourRowTime}>
-                        {formatSec(ev.startMs)} —{' '}
-                        {ev.endMs !== null ? formatSec(ev.endMs) : '--:--'}
+              <LibraryDisclosure
+                key={`memo-${selectedSession.sessionId}`}
+                title="メモ"
+                summary={
+                  selectedSession.memo.brewNotes ||
+                  selectedSession.memo.tastingNotes ||
+                  '未入力'
+                }>
+                {/* Non-destructive Memo Editor, 1-5 Rating & Publication */}
+                <View style={styles.sectionBox}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionTitle}>味の感想・抽出メモ</Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.pubToggleBtn,
+                        selectedSession.publication.visibility === 'public' &&
+                          styles.pubToggleBtnPublic,
+                      ]}
+                      onPress={handleTogglePublication}>
+                      <Text style={styles.pubToggleText}>
+                        {selectedSession.publication.visibility === 'public'
+                          ? '公開設定: PUBLIC (Wi-Fiキュー)'
+                          : '公開設定: PRIVATE (ローカルのみ)'}
                       </Text>
-                      <Text style={styles.pourRowWeight}>
-                        {typeof ev.pouredGrams === 'number' &&
-                        Number.isFinite(ev.pouredGrams)
-                          ? `+${ev.pouredGrams.toFixed(1)} g`
-                          : '+-- g (不明)'}
-                      </Text>
-                    </View>
-                  ))
-                )}
-              </View>
+                    </TouchableOpacity>
+                  </View>
 
-              {/* 自動生成レシピ要約（実測・確定値のみ使用、未取得値は -- 表記） */}
-              <View style={styles.sectionBox}>
-                <Text style={styles.sectionTitle}>
-                  RECIPE SUMMARY（自動要約・非破壊）
-                </Text>
-                <Text style={styles.recipeSummaryText}>
-                  {autoRecipeSummary}
-                </Text>
-              </View>
-
-              {/* Non-destructive Memo Editor, 1-5 Rating & Publication */}
-              <View style={styles.sectionBox}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.sectionTitle}>
-                    TASTING & BREW MEMO（非破壊JSON編集）
-                  </Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.pubToggleBtn,
-                      selectedSession.publication.visibility === 'public' &&
-                        styles.pubToggleBtnPublic,
-                    ]}
-                    onPress={handleTogglePublication}>
-                    <Text style={styles.pubToggleText}>
-                      {selectedSession.publication.visibility === 'public'
-                        ? '公開設定: PUBLIC (Wi-Fiキュー)'
-                        : '公開設定: PRIVATE (ローカルのみ)'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.ratingRow}>
-                  <Text style={styles.ratingLabel}>評価:</Text>
-                  {[1, 2, 3, 4, 5].map(star => {
-                    const active = (ratingDraft ?? 0) >= star;
-                    return (
-                      <TouchableOpacity
-                        key={star}
-                        accessibilityRole="button"
-                        accessibilityLabel={`評価 ${star} 星`}
-                        style={[
-                          styles.starBtn,
-                          active && styles.starBtnActive,
-                        ]}
-                        onPress={() =>
-                          setRatingDraft(prev => (prev === star ? null : star))
-                        }>
-                        <Text
+                  <View style={styles.ratingRow}>
+                    <Text style={styles.ratingLabel}>評価:</Text>
+                    {[1, 2, 3, 4, 5].map(star => {
+                      const active = (ratingDraft ?? 0) >= star;
+                      return (
+                        <TouchableOpacity
+                          key={star}
+                          accessibilityRole="button"
+                          accessibilityLabel={`評価 ${star} 星`}
                           style={[
-                            styles.starText,
-                            active && styles.starTextActive,
-                          ]}>
-                          ★
+                            styles.starBtn,
+                            active && styles.starBtnActive,
+                          ]}
+                          onPress={() =>
+                            setRatingDraft(prev =>
+                              prev === star ? null : star,
+                            )
+                          }>
+                          <Text
+                            style={[
+                              styles.starText,
+                              active && styles.starTextActive,
+                            ]}>
+                            ★
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    <Text style={styles.ratingValue}>
+                      {ratingDraft !== null ? `${ratingDraft} / 5` : '未評価'}
+                    </Text>
+                  </View>
+
+                  <TextInput
+                    style={styles.memoInput}
+                    placeholder="味・香りの感想（例：ジャスミン、ピーチ、クリーンな甘み）"
+                    placeholderTextColor={APP_THEME.textMuted}
+                    value={tastingDraft}
+                    onChangeText={setTastingDraft}
+                  />
+                  <TextInput
+                    style={styles.memoInput}
+                    placeholder="抽出メモ（挽き目・改善ポイントなど）"
+                    placeholderTextColor={APP_THEME.textMuted}
+                    value={brewNotesDraft}
+                    onChangeText={setBrewNotesDraft}
+                  />
+
+                  <View style={styles.saveRow}>
+                    <TouchableOpacity
+                      style={styles.saveBtn}
+                      onPress={handleSaveMemo}>
+                      <Text style={styles.saveBtnText}>メモを保存</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </LibraryDisclosure>
+              {saveNotice ? (
+                <Text
+                  style={styles.saveNoticeText}
+                  accessibilityLiveRegion="polite">
+                  {saveNotice}
+                </Text>
+              ) : null}
+              <LibraryDisclosure
+                key={`details-${selectedSession.sessionId}`}
+                title="抽出の詳細">
+                {/* 動画再生位置連動バー + グラフ（RECORD工程編集と同期） */}
+                <View style={styles.sectionBox}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionTitle}>映像と重量グラフ</Text>
+                    <Text style={styles.scrubberTimeText}>
+                      {formatSec(playbackMs)} / {formatSec(effectiveDurationMs)}
+                    </Text>
+                  </View>
+                  <View style={styles.controlsTopRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="再生位置を5秒戻す"
+                      style={styles.seekStepBtn}
+                      onPress={() => handleSeekToMs(playbackMs - 5000)}>
+                      <Text style={styles.seekStepText}>−5s</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="再生位置を1秒戻す"
+                      style={styles.seekStepBtn}
+                      onPress={() => handleSeekToMs(playbackMs - 1000)}>
+                      <Text style={styles.seekStepText}>−1s</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="再生位置を1秒進める"
+                      style={styles.seekStepBtn}
+                      onPress={() => handleSeekToMs(playbackMs + 1000)}>
+                      <Text style={styles.seekStepText}>＋1s</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="再生位置を5秒進める"
+                      style={styles.seekStepBtn}
+                      onPress={() => handleSeekToMs(playbackMs + 5000)}>
+                      <Text style={styles.seekStepText}>＋5s</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="現在位置でMEDIA映像を確認"
+                      style={styles.switchMediaMiniBtn}
+                      onPress={() => setSubMode('media')}>
+                      <Text style={styles.switchMediaMiniText}>
+                        この位置を映像で見る →
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <BrewCurveChart
+                    session={selectedSession}
+                    highlightTimeMs={playbackMs}
+                    durationMsOverride={loadedDurationMs}
+                  />
+                </View>
+
+                {typeof selectedSession.video.measuredAvgFps === 'number' ? (
+                  <Text style={styles.mutedBody}>
+                    撮影フレームレート　実測{' '}
+                    {selectedSession.video.measuredAvgFps.toFixed(1)}fps
+                  </Text>
+                ) : null}
+                {/* 非破壊・事後修正エディタ（豆マスタ手動確定・レシピ・器具・投数・24種工程動画連動編集） */}
+                <RecordMetadataEditor
+                  section="details"
+                  session={selectedSession}
+                  currentPlaybackMs={playbackMs}
+                  onSeekPlaybackMs={handleSeekToMs}
+                  onJumpToVideoAtMs={ms => {
+                    handleSeekToMs(ms);
+                    setSubMode('media');
+                  }}
+                  onCommitUpdate={handleCommitEditorUpdate}
+                />
+
+                {/* Pour Events Table */}
+                <View style={styles.sectionBox}>
+                  <Text style={styles.sectionTitle}>投ごとの注湯量</Text>
+                  {selectedSession.pourEvents.length === 0 ? (
+                    <Text style={styles.mutedBody}>
+                      投数イベント記録なし（スケール接続時または手動タップで記録）
+                    </Text>
+                  ) : (
+                    selectedSession.pourEvents.map(ev => (
+                      <View key={ev.pourIndex} style={styles.pourRow}>
+                        <Text style={styles.pourRowLabel}>{ev.label}</Text>
+                        <Text style={styles.pourRowTime}>
+                          {formatSec(ev.startMs)} —{' '}
+                          {ev.endMs !== null ? formatSec(ev.endMs) : '--:--'}
                         </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  <Text style={styles.ratingValue}>
-                    {ratingDraft !== null ? `${ratingDraft} / 5` : '未評価'}
+                        <Text style={styles.pourRowWeight}>
+                          {typeof ev.pouredGrams === 'number' &&
+                          Number.isFinite(ev.pouredGrams)
+                            ? `+${ev.pouredGrams.toFixed(1)} g`
+                            : '+-- g (不明)'}
+                        </Text>
+                      </View>
+                    ))
+                  )}
+                </View>
+
+                {/* 自動生成レシピ要約（実測・確定値のみ使用、未取得値は -- 表記） */}
+                <View style={styles.sectionBox}>
+                  <Text style={styles.sectionTitle}>レシピ要約</Text>
+                  <Text style={styles.recipeSummaryText}>
+                    {autoRecipeSummary}
                   </Text>
                 </View>
-
-                <TextInput
-                  style={styles.memoInput}
-                  placeholder="味・香りの感想（例：ジャスミン、ピーチ、クリーンな甘み）"
-                  placeholderTextColor={APP_THEME.textMuted}
-                  value={tastingDraft}
-                  onChangeText={setTastingDraft}
-                />
-                <TextInput
-                  style={styles.memoInput}
-                  placeholder="抽出メモ（挽き目・改善ポイントなど）"
-                  placeholderTextColor={APP_THEME.textMuted}
-                  value={brewNotesDraft}
-                  onChangeText={setBrewNotesDraft}
-                />
-
-                <View style={styles.saveRow}>
-                  <TouchableOpacity
-                    style={styles.saveBtn}
-                    onPress={handleSaveMemo}>
-                    <Text style={styles.saveBtnText}>メモをJSONへ保存</Text>
-                  </TouchableOpacity>
-                  {saveNotice ? (
-                    <Text style={styles.saveNoticeText}>{saveNotice}</Text>
-                  ) : null}
-                </View>
-              </View>
+              </LibraryDisclosure>
             </ScrollView>
           )}
         </View>
@@ -1251,7 +1108,7 @@ export function LibraryScreen({
           />
         ) : null}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -1261,27 +1118,15 @@ const styles = StyleSheet.create({
     backgroundColor: APP_THEME.black,
   },
   topHeader: {
-    height: 50,
+    minHeight: 50,
+    paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     backgroundColor: APP_THEME.surface0,
     borderBottomWidth: 1,
     borderBottomColor: APP_THEME.edge,
     paddingHorizontal: 16,
-  },
-  brandTitle: {
-    color: APP_THEME.ivory,
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-  },
-  brandSub: {
-    color: APP_THEME.textMuted,
-    fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginTop: 2,
   },
   segmentTrack: {
     flexDirection: 'row',
@@ -1302,23 +1147,11 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     color: APP_THEME.textMuted,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
   },
   segmentTextActive: {
     color: '#FFFFFF',
-  },
-  countBadge: {
-    backgroundColor: APP_THEME.beige,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 3,
-  },
-  countBadgeText: {
-    color: APP_THEME.black,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
   },
   workspace: {
     flex: 1,
@@ -1328,45 +1161,6 @@ const styles = StyleSheet.create({
   workspacePortrait: {
     flexDirection: 'column',
   },
-  listPane: {
-    width: 224,
-    backgroundColor: APP_THEME.surface1,
-    borderRightWidth: 1,
-    borderRightColor: APP_THEME.edge,
-    padding: 10,
-  },
-  listPanePortrait: {
-    width: '100%',
-    maxHeight: 160,
-    borderRightWidth: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: APP_THEME.edge,
-  },
-  paneLabel: {
-    color: APP_THEME.textMuted,
-    fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-    marginBottom: 8,
-  },
-  emptyListBox: {
-    backgroundColor: APP_THEME.surface2,
-    borderWidth: 1,
-    borderColor: APP_THEME.edge,
-    borderRadius: 6,
-    padding: 12,
-    gap: 8,
-  },
-  emptyListTitle: {
-    color: APP_THEME.ivory,
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  emptyListBody: {
-    color: APP_THEME.textMuted,
-    fontSize: 10,
-    lineHeight: 15,
-  },
   goCameraBtn: {
     backgroundColor: APP_THEME.cobalt,
     paddingVertical: 7,
@@ -1375,31 +1169,8 @@ const styles = StyleSheet.create({
   },
   goCameraBtnText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
-  },
-  listScrollContent: {
-    gap: 7,
-    paddingBottom: 14,
-  },
-  sessionCard: {
-    backgroundColor: APP_THEME.surface2,
-    borderWidth: 1,
-    borderColor: APP_THEME.edge,
-    borderRadius: 5,
-    padding: 9,
-    gap: 3,
-  },
-  sessionCardSelected: {
-    borderColor: APP_THEME.cobalt,
-    backgroundColor: 'rgba(40, 85, 217, 0.18)',
-  },
-  sessionCardThumb: {
-    width: '100%',
-    height: 58,
-    borderRadius: 4,
-    marginBottom: 4,
-    backgroundColor: APP_THEME.black,
   },
   exportBtn: {
     backgroundColor: APP_THEME.brownDark,
@@ -1414,7 +1185,7 @@ const styles = StyleSheet.create({
   },
   exportBtnText: {
     color: APP_THEME.acidLime,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   exportStatusLine: {
@@ -1424,40 +1195,6 @@ const styles = StyleSheet.create({
   },
   exportStatusError: {
     color: APP_THEME.vermilion,
-  },
-  sessionCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sessionDate: {
-    color: APP_THEME.textMuted,
-    fontSize: 8.5,
-    fontFamily: 'Courier',
-  },
-  visPill: {
-    backgroundColor: APP_THEME.charcoal,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 2,
-  },
-  visPillPublic: {
-    backgroundColor: APP_THEME.cobalt,
-  },
-  visPillText: {
-    color: APP_THEME.ivory,
-    fontSize: 7.5,
-    fontWeight: '800',
-  },
-  sessionBeanTitle: {
-    color: APP_THEME.ivory,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  sessionMeta: {
-    color: APP_THEME.beige,
-    fontSize: 9.5,
-    fontFamily: 'Courier',
   },
   detailPane: {
     flex: 1,
@@ -1471,15 +1208,20 @@ const styles = StyleSheet.create({
   },
   emptyDetailText: {
     color: APP_THEME.textMuted,
-    fontSize: 12,
+    fontSize: 16,
   },
-  mediaDetailRoot: {
-    flex: 1,
-    gap: 8,
+  mediaDetailRoot: { flex: 1, minHeight: 0 },
+  mediaHalf: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, gap: 6 },
+  mediaDivider: {
+    height: 2,
+    backgroundColor: APP_THEME.acidLime,
+    marginVertical: 8,
   },
+  mediaExtractionContent: { gap: 12, paddingBottom: 12 },
+  problemText: { fontSize: 16, color: APP_THEME.vermilion },
   playerStage: {
     flex: 1,
-    minHeight: 150,
+    minHeight: 0,
     backgroundColor: '#12100E',
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1496,24 +1238,13 @@ const styles = StyleSheet.create({
   },
   playerBackdropTitle: {
     color: APP_THEME.brown,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
     letterSpacing: 1.4,
   },
-  playerBackdropPath: {
-    color: APP_THEME.textMuted,
-    fontSize: 9.5,
-    fontFamily: 'Courier',
-  },
   playerBackdropNote: {
     color: APP_THEME.textMuted,
-    fontSize: 8.5,
-    textAlign: 'center',
-  },
-  playerErrorText: {
-    color: APP_THEME.vermilion,
-    fontSize: 9.5,
-    fontWeight: '700',
+    fontSize: 14,
     textAlign: 'center',
   },
   playerControlsBar: {
@@ -1521,10 +1252,16 @@ const styles = StyleSheet.create({
   },
   controlsTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
   playBtn: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: APP_THEME.cobalt,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -1532,7 +1269,7 @@ const styles = StyleSheet.create({
   },
   playBtnText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
@@ -1550,7 +1287,7 @@ const styles = StyleSheet.create({
   },
   toggleOverlayText: {
     color: APP_THEME.ivory,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   toggleOverlayTextOn: {
@@ -1567,7 +1304,7 @@ const styles = StyleSheet.create({
   },
   switchToRecordText: {
     color: APP_THEME.beige,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   pourSeekRow: {
@@ -1589,7 +1326,7 @@ const styles = StyleSheet.create({
   },
   seekChipText: {
     color: APP_THEME.beige,
-    fontSize: 9,
+    fontSize: 14,
     fontWeight: '700',
   },
   seekChipTextActive: {
@@ -1600,74 +1337,18 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingBottom: 20,
   },
-  recordHeroCard: {
-    backgroundColor: APP_THEME.beige,
-    borderWidth: 1,
-    borderColor: APP_THEME.beigeEdge,
-    borderRadius: 6,
-    padding: 12,
-    gap: 3,
-  },
-  recordHeroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  recordRoaster: {
-    color: APP_THEME.brown,
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
   switchMediaMiniBtn: {
     backgroundColor: APP_THEME.cobalt,
     paddingHorizontal: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 3,
     borderRadius: 3,
   },
   switchMediaMiniText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 16,
     fontWeight: '800',
-  },
-  recordBeanName: {
-    color: APP_THEME.black,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  recordBeanMeta: {
-    color: APP_THEME.charcoal,
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: APP_THEME.surface2,
-    borderWidth: 1,
-    borderColor: APP_THEME.edge,
-    borderRadius: 6,
-    padding: 10,
-    gap: 3,
-  },
-  statKey: {
-    color: APP_THEME.textMuted,
-    fontSize: 8,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  statVal: {
-    color: APP_THEME.ivory,
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: 'Courier',
-  },
-  statSub: {
-    color: APP_THEME.textMuted,
-    fontSize: 9.5,
   },
   sectionBox: {
     backgroundColor: APP_THEME.surface2,
@@ -1679,19 +1360,20 @@ const styles = StyleSheet.create({
   },
   sectionHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   sectionTitle: {
     color: APP_THEME.textMuted,
-    fontSize: 8.5,
+    fontSize: 18,
     fontWeight: '800',
     letterSpacing: 1,
   },
   mutedBody: {
     color: APP_THEME.textMuted,
-    fontSize: 10,
+    fontSize: 16,
   },
   pourRow: {
     flexDirection: 'row',
@@ -1703,17 +1385,17 @@ const styles = StyleSheet.create({
   },
   pourRowLabel: {
     color: APP_THEME.ivory,
-    fontSize: 10.5,
+    fontSize: 16,
     fontWeight: '700',
   },
   pourRowTime: {
     color: APP_THEME.textMuted,
-    fontSize: 10,
+    fontSize: 14,
     fontFamily: 'Courier',
   },
   pourRowWeight: {
     color: APP_THEME.acidLime,
-    fontSize: 10.5,
+    fontSize: 16,
     fontWeight: '800',
     fontFamily: 'Courier',
   },
@@ -1731,7 +1413,7 @@ const styles = StyleSheet.create({
   },
   pubToggleText: {
     color: APP_THEME.ivory,
-    fontSize: 9,
+    fontSize: 14,
     fontWeight: '800',
   },
   memoInput: {
@@ -1742,7 +1424,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     color: APP_THEME.ivory,
-    fontSize: 11,
+    fontSize: 16,
   },
   saveRow: {
     flexDirection: 'row',
@@ -1757,12 +1439,12 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     color: APP_THEME.black,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
   },
   saveNoticeText: {
     color: APP_THEME.acidLime,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '700',
     flex: 1,
   },
@@ -1776,7 +1458,7 @@ const styles = StyleSheet.create({
   },
   seekStepText: {
     color: APP_THEME.ivory,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
     fontFamily: 'Courier',
   },
@@ -1788,7 +1470,7 @@ const styles = StyleSheet.create({
   },
   shareExportBtnText: {
     color: '#FFFFFF',
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   scrubberRow: {
@@ -1798,7 +1480,7 @@ const styles = StyleSheet.create({
   },
   scrubberTimeText: {
     color: APP_THEME.textMuted,
-    fontSize: 9,
+    fontSize: 14,
     fontFamily: 'Courier',
     fontWeight: '700',
     minWidth: 34,
@@ -1818,11 +1500,6 @@ const styles = StyleSheet.create({
     backgroundColor: APP_THEME.acidLime,
     borderRadius: 999,
   },
-  recordHeroActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   deleteSessionBtn: {
     backgroundColor: APP_THEME.vermilion,
     paddingHorizontal: 8,
@@ -1831,7 +1508,7 @@ const styles = StyleSheet.create({
   },
   deleteSessionBtnText: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   exportUnsupportedBadge: {
@@ -1844,12 +1521,12 @@ const styles = StyleSheet.create({
   },
   exportUnsupportedText: {
     color: APP_THEME.textMuted,
-    fontSize: 9,
+    fontSize: 14,
     fontWeight: '700',
   },
   recipeSummaryText: {
     color: APP_THEME.ivory,
-    fontSize: 10.5,
+    fontSize: 16,
     lineHeight: 16,
     fontFamily: 'Courier',
     backgroundColor: APP_THEME.surface0,
@@ -1865,7 +1542,7 @@ const styles = StyleSheet.create({
   },
   ratingLabel: {
     color: APP_THEME.textMuted,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '700',
   },
   starBtn: {
@@ -1891,7 +1568,7 @@ const styles = StyleSheet.create({
   },
   ratingValue: {
     color: APP_THEME.beige,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '700',
     marginLeft: 4,
   },

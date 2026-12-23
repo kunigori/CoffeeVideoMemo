@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { DeveloperSessionDiagnostics } from '../components/DeveloperSessionDiagnostics';
 import type { BrewSession } from '../../../domain/brewSession';
 import {
   exportConfirmedSessionsForTraining,
@@ -73,6 +74,7 @@ export interface SettingsScreenProps {
   onPressScaleAction?: () => void;
   onDisconnectScale?: () => void;
   onOpenSessionDetail: (sessionId: string) => void;
+  onReanalyzeSession?: (session: BrewSession) => Promise<void>;
 }
 
 /**
@@ -95,6 +97,7 @@ export function SettingsScreen({
   onPressScaleAction,
   onDisconnectScale,
   onOpenSessionDetail,
+  onReanalyzeSession,
 }: SettingsScreenProps): React.JSX.Element {
   const { width, height } = useWindowDimensions();
   const isPortrait = height > width;
@@ -559,6 +562,7 @@ export function SettingsScreen({
 
             {developerModeOpen ? (
               <View style={styles.devContent}>
+                <DeveloperSessionDiagnostics sessions={ownSessions} onReanalyze={onReanalyzeSession} />
                 {/* 第5回レビュー §15: 実機検証プリフライト12項目一括確認 */}
                 {(() => {
                   const preflight = buildDeviceVerificationPreflightSummary({

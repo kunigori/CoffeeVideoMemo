@@ -1,4 +1,4 @@
-import {BEAN_BAG_FIELDS} from '../../../domain/beanBagOcr';
+import { BEAN_BAG_FIELDS } from '../../../domain/beanBagOcr';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   StyleSheet,
@@ -40,9 +40,11 @@ import {
   searchRoasters,
 } from '../../../domain/coffeeMaster';
 import { APP_THEME } from '../../../shared/theme';
+import { LibraryDisclosure } from './LibraryDisclosure';
 
 export interface RecordMetadataEditorProps {
   session: BrewSession;
+  section: 'inputs' | 'details';
   currentPlaybackMs?: number;
   onSeekPlaybackMs?: (ms: number) => void;
   onJumpToVideoAtMs?: (ms: number) => void;
@@ -80,6 +82,7 @@ function toEditablePours(
  */
 export function RecordMetadataEditor({
   session,
+  section,
   currentPlaybackMs = 0,
   onSeekPlaybackMs,
   onJumpToVideoAtMs,
@@ -128,9 +131,15 @@ export function RecordMetadataEditor({
   const [customFarmText, setCustomFarmText] = useState<string>(
     session.farm.name === '未登録農園' ? '' : session.farm.name,
   );
-  const [customRegionText, setCustomRegionText] = useState(session.beans.region ?? '');
-  const [customVarietyText, setCustomVarietyText] = useState(session.beans.variety ?? '');
-  const [customRoastLevelText, setCustomRoastLevelText] = useState(session.beans.roastLevel ?? '');
+  const [customRegionText, setCustomRegionText] = useState(
+    session.beans.region ?? '',
+  );
+  const [customVarietyText, setCustomVarietyText] = useState(
+    session.beans.variety ?? '',
+  );
+  const [customRoastLevelText, setCustomRoastLevelText] = useState(
+    session.beans.roastLevel ?? '',
+  );
   const [customProcessText, setCustomProcessText] = useState<string>(
     session.beans.process ?? '',
   );
@@ -139,9 +148,6 @@ export function RecordMetadataEditor({
   );
   const [purchaseDateText, setPurchaseDateText] = useState<string>(
     session.beanSnapshot?.purchaseDate.value ?? '',
-  );
-  const [lotNumberText, setLotNumberText] = useState<string>(
-    session.beanSnapshot?.lotNumber.value ?? '',
   );
   const [doseText, setDoseText] = useState<string>(
     session.recipe.doseGrams !== null ? String(session.recipe.doseGrams) : '',
@@ -248,7 +254,6 @@ export function RecordMetadataEditor({
     setCustomRoastLevelText(session.beans.roastLevel ?? '');
     setRoastDateText(session.beanSnapshot?.roastDate.value ?? '');
     setPurchaseDateText(session.beanSnapshot?.purchaseDate.value ?? '');
-    setLotNumberText(session.beanSnapshot?.lotNumber.value ?? '');
     setPickedRoasterId(session.roaster.id);
     setPickedOriginId(session.farm.id);
     setBeanWeightText(
@@ -294,7 +299,6 @@ export function RecordMetadataEditor({
     session.beans.roastLevel,
     session.beanSnapshot?.roastDate.value,
     session.beanSnapshot?.purchaseDate.value,
-    session.beanSnapshot?.lotNumber.value,
     session.farm.id,
     session.farm.name,
     session.actualSummary?.beanWeightGrams?.value,
@@ -308,10 +312,11 @@ export function RecordMetadataEditor({
   ]);
 
   const scannedBean = session.beanSnapshot?.ocrFields;
-  const needsBeanConfirm = session.beanSnapshot?.bagRecognitionStage !== 'user_confirmed' &&
+  const needsBeanConfirm =
+    session.beanSnapshot?.bagRecognitionStage !== 'user_confirmed' &&
     (session.beans.status !== 'detected' ||
-    (session.beans.ocrConfidence !== null &&
-      session.beans.ocrConfidence < 0.72));
+      (session.beans.ocrConfidence !== null &&
+        session.beans.ocrConfidence < 0.72));
 
   const ocrCandidates = session.beans.ocrCandidates ?? [];
 
@@ -382,20 +387,20 @@ export function RecordMetadataEditor({
         trimmedDose === ''
           ? null
           : Number.isFinite(dose)
-            ? dose
-            : session.recipe.doseGrams,
+          ? dose
+          : session.recipe.doseGrams,
       totalWaterGrams:
         trimmedWater === ''
           ? null
           : Number.isFinite(water)
-            ? water
-            : session.recipe.totalWaterGrams,
+          ? water
+          : session.recipe.totalWaterGrams,
       waterTempC:
         trimmedTemp === ''
           ? null
           : Number.isFinite(temp)
-            ? temp
-            : session.recipe.waterTempC,
+          ? temp
+          : session.recipe.waterTempC,
     });
     updated = updateSessionEquipment(updated, {
       millName: millText,
@@ -497,7 +502,9 @@ export function RecordMetadataEditor({
     const startSec = Number.parseFloat(newEventStartSec);
     const endSec = Number.parseFloat(newEventEndSec);
     const grams = Number.parseFloat(newEventGrams);
-    const startMs = Number.isFinite(startSec) ? Math.max(0, Math.round(startSec * 1000)) : 0;
+    const startMs = Number.isFinite(startSec)
+      ? Math.max(0, Math.round(startSec * 1000))
+      : 0;
     const endMs =
       newEventEndSec.trim() !== '' && Number.isFinite(endSec)
         ? Math.max(startMs, Math.round(endSec * 1000))
@@ -516,7 +523,9 @@ export function RecordMetadataEditor({
     const label = getProcessEventJapaneseLabel(newEventType);
     await onCommitUpdate(
       updated,
-      `工程「${label}」(${formatMsToSecText(startMs)}s) を追加し集計を再計算しました`,
+      `工程「${label}」(${formatMsToSecText(
+        startMs,
+      )}s) を追加し集計を再計算しました`,
     );
     onSeekPlaybackMs?.(startMs);
     setShowAddEventForm(false);
@@ -566,7 +575,9 @@ export function RecordMetadataEditor({
     const label = getProcessEventJapaneseLabel(editEventType);
     await onCommitUpdate(
       updated,
-      `工程を「${label}」(${formatMsToSecText(startMs)}s) へ更新し集計を再計算しました`,
+      `工程を「${label}」(${formatMsToSecText(
+        startMs,
+      )}s) へ更新し集計を再計算しました`,
     );
     onSeekPlaybackMs?.(startMs);
     setEditingEventId(null);
@@ -576,11 +587,10 @@ export function RecordMetadataEditor({
     const updated = updateSessionBeanSnapshotDetails(session, {
       roastDate: roastDateText,
       purchaseDate: purchaseDateText,
-      lotNumber: lotNumberText,
     });
     await onCommitUpdate(
       updated,
-      '焙煎日・購入日・ロット情報を session.json へ保存しました',
+      '焙煎日・購入日情報を session.json へ保存しました',
     );
   };
 
@@ -598,17 +608,518 @@ export function RecordMetadataEditor({
   );
   const editHistoryCount = session.editHistory?.length ?? 0;
 
-  return (
-    <View style={styles.root}>
+  if (section === 'details') {
+    return (
+      <View style={styles.root}>
+        {/* 3. 投数タイムスタンプ・注湯量の事後修正 */}
+        <View style={styles.sectionBox}>
+          <View style={styles.headerRow}>
+            <Text style={styles.sectionTitle}>投ごとの開始・終了と注湯量</Text>
+            <TouchableOpacity
+              style={styles.addPourBtn}
+              onPress={handleAddPourRow}>
+              <Text style={styles.addPourBtnText}>＋ 投数を追加</Text>
+            </TouchableOpacity>
+          </View>
+
+          {pourRows.length === 0 ? (
+            <Text style={styles.emptyHint}>
+              「＋
+              投数を追加」で1投目・2投目・3投目のタイムスタンプを手動登録できます
+            </Text>
+          ) : (
+            pourRows.map((row, idx) => (
+              <View key={idx} style={styles.pourEditRow}>
+                <Text style={styles.pourIdxLabel}>#{idx + 1}</Text>
+                <View style={styles.pourField}>
+                  <Text style={styles.pourFieldLabel}>開始(秒)</Text>
+                  <TextInput
+                    style={styles.pourInput}
+                    keyboardType="numeric"
+                    value={row.startSecText}
+                    onChangeText={v =>
+                      handleChangePourField(idx, 'startSecText', v)
+                    }
+                  />
+                </View>
+                <View style={styles.pourField}>
+                  <Text style={styles.pourFieldLabel}>終了(秒)</Text>
+                  <TextInput
+                    style={styles.pourInput}
+                    keyboardType="numeric"
+                    value={row.endSecText}
+                    onChangeText={v =>
+                      handleChangePourField(idx, 'endSecText', v)
+                    }
+                  />
+                </View>
+                <View style={styles.pourField}>
+                  <Text style={styles.pourFieldLabel}>注湯(g)</Text>
+                  <TextInput
+                    style={styles.pourInput}
+                    keyboardType="numeric"
+                    value={row.gramsText}
+                    onChangeText={v =>
+                      handleChangePourField(idx, 'gramsText', v)
+                    }
+                  />
+                </View>
+                <TouchableOpacity
+                  style={styles.delPourBtn}
+                  onPress={() => handleRemovePourRow(idx)}>
+                  <Text style={styles.delPourBtnText}>×</Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+
+          <TouchableOpacity
+            style={styles.saveMiniBtn}
+            onPress={handleSavePourEvents}>
+            <Text style={styles.saveMiniBtnText}>投数タイムスタンプを保存</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 4b. 拡張抽出詳細（豆重量・粉重量・グラインドロス・挽き目・抽出方式・フィルター・水質・抽出液重量・TDS・抽出率） */}
+        <View style={styles.sectionBox}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="拡張抽出詳細を展開または折りたたむ"
+            style={styles.headerRow}
+            onPress={() => setShowExtendedDetails(prev => !prev)}>
+            <Text style={styles.sectionTitle}>豆・粉の重量、挽き目など</Text>
+            <Text style={styles.catalogToggleText}>
+              {showExtendedDetails ? '▲ 閉じる' : '▼ 編集'}
+            </Text>
+          </TouchableOpacity>
+          <Text style={styles.emptyHint}>
+            豆{' '}
+            {formatNullableMetric(
+              session.actualSummary?.beanWeightGrams?.value,
+              'g',
+              1,
+            )}
+            {' / '}粉{' '}
+            {formatNullableMetric(
+              session.actualSummary?.groundsWeightGrams?.value,
+              'g',
+              1,
+            )}
+            {' / '}ロス{' '}
+            {formatNullableMetric(
+              session.actualSummary?.grindLossGrams?.value,
+              'g',
+              1,
+            )}
+            {' / '}抽出液{' '}
+            {formatNullableMetric(
+              session.actualSummary?.beverageWeightGrams?.value,
+              'g',
+              1,
+            )}
+            {' / '}TDS{' '}
+            {formatNullableMetric(
+              session.actualSummary?.tdsPercent?.value,
+              '%',
+              2,
+            )}
+            {' / '}抽出率{' '}
+            {formatNullableMetric(
+              session.actualSummary?.extractionYieldPercent?.value,
+              '%',
+              1,
+            )}
+          </Text>
+          {showExtendedDetails ? (
+            <View style={styles.customBeanBox}>
+              <View style={styles.inlineInputsRow}>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>豆重量 (g)</Text>
+                  <TextInput
+                    style={styles.numInput}
+                    keyboardType="numeric"
+                    value={beanWeightText}
+                    onChangeText={setBeanWeightText}
+                    placeholder="例: 15.2"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>グラインド後粉 (g)</Text>
+                  <TextInput
+                    style={styles.numInput}
+                    keyboardType="numeric"
+                    value={groundsWeightText}
+                    onChangeText={setGroundsWeightText}
+                    placeholder="例: 15.0"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>挽き目</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={grindSettingText}
+                    onChangeText={setGrindSettingText}
+                    placeholder="例: 24クリック"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+              </View>
+              <View style={styles.inlineInputsRow}>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>抽出方式</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={brewMethodText}
+                    onChangeText={setBrewMethodText}
+                    placeholder="例: 透過式 / 浸漬"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>フィルター</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={filterTypeText}
+                    onChangeText={setFilterTypeText}
+                    placeholder="例: アバカ 01"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>水質</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={waterProfileText}
+                    onChangeText={setWaterProfileText}
+                    placeholder="例: 軟水 40ppm"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+              </View>
+              <View style={styles.inlineInputsRow}>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>抽出液重量 (g)</Text>
+                  <TextInput
+                    style={styles.numInput}
+                    keyboardType="numeric"
+                    value={beverageWeightText}
+                    onChangeText={setBeverageWeightText}
+                    placeholder="例: 215"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>TDS (%)</Text>
+                  <TextInput
+                    style={styles.numInput}
+                    keyboardType="numeric"
+                    value={tdsText}
+                    onChangeText={setTdsText}
+                    placeholder="例: 1.38"
+                    placeholderTextColor={APP_THEME.textMuted}
+                  />
+                </View>
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="拡張抽出詳細を保存"
+                style={styles.saveMiniBtn}
+                onPress={handleSaveExtendedDetails}>
+                <Text style={styles.saveMiniBtnText}>拡張抽出詳細を保存</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </View>
+
+        {/* 5. 24種工程タイムライン（追加・種別変更・開始終了時刻修正・論理削除・動画再生位置連動） */}
+        <View style={styles.sectionBox}>
+          <View style={styles.headerRow}>
+            <Text style={styles.sectionTitle}>工程の編集</Text>
+            <View style={styles.headerRow}>
+              <Text style={styles.subLabel}>
+                再生位置 {formatMsToSecText(currentPlaybackMs)}s • 履歴{' '}
+                {editHistoryCount}件
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="工程イベントを追加"
+                style={styles.addPourBtn}
+                onPress={handleOpenAddEventForm}>
+                <Text style={styles.addPourBtnText}>
+                  {showAddEventForm ? '閉じる' : '＋ 工程を追加'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {showAddEventForm ? (
+            <View style={styles.customBeanBox}>
+              <Text style={styles.inputLabel}>工程種別（24種から選択）</Text>
+              <View style={styles.chipWrap}>
+                {BREW_PROCESS_EVENT_TYPES.map(evType => {
+                  const selected = newEventType === evType;
+                  return (
+                    <TouchableOpacity
+                      key={evType}
+                      accessibilityRole="button"
+                      style={[
+                        styles.candidateChip,
+                        selected && styles.candidateChipSelected,
+                      ]}
+                      onPress={() => setNewEventType(evType)}>
+                      <Text
+                        style={[
+                          styles.candidateChipText,
+                          selected && styles.candidateChipTextSelected,
+                        ]}>
+                        {getProcessEventJapaneseLabel(evType)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <View style={styles.inlineInputsRow}>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>開始(秒)</Text>
+                  <TextInput
+                    style={styles.pourInput}
+                    keyboardType="numeric"
+                    value={newEventStartSec}
+                    onChangeText={setNewEventStartSec}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>終了(秒・任意)</Text>
+                  <TextInput
+                    style={styles.pourInput}
+                    keyboardType="numeric"
+                    value={newEventEndSec}
+                    onChangeText={setNewEventEndSec}
+                  />
+                </View>
+                <View style={styles.inputCol}>
+                  <Text style={styles.inputLabel}>重量差分(g・任意)</Text>
+                  <TextInput
+                    style={styles.pourInput}
+                    keyboardType="numeric"
+                    value={newEventGrams}
+                    onChangeText={setNewEventGrams}
+                  />
+                </View>
+              </View>
+              <View style={styles.beanToggleRow}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="現在再生位置を開始時刻に反映"
+                  style={styles.candidateChip}
+                  onPress={() =>
+                    setNewEventStartSec(formatMsToSecText(currentPlaybackMs))
+                  }>
+                  <Text style={styles.candidateChipText}>
+                    開始←現在位置 ({formatMsToSecText(currentPlaybackMs)}s)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="現在再生位置を終了時刻に反映"
+                  style={styles.candidateChip}
+                  onPress={() =>
+                    setNewEventEndSec(formatMsToSecText(currentPlaybackMs))
+                  }>
+                  <Text style={styles.candidateChipText}>
+                    終了←現在位置 ({formatMsToSecText(currentPlaybackMs)}s)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="新しい工程イベントを保存"
+                  style={styles.saveMiniBtn}
+                  onPress={handleAddProcessEvent}>
+                  <Text style={styles.saveMiniBtnText}>工程を追加保存</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+
+          {activeProcessEvents.length === 0 ? (
+            <Text style={styles.emptyHint}>
+              記録された工程イベントはありません
+            </Text>
+          ) : (
+            activeProcessEvents.map(ev => {
+              const label = getProcessEventJapaneseLabel(
+                ev.eventType,
+                ev.pourIndex,
+              );
+              const isEditing = editingEventId === ev.eventId;
+              return (
+                <View key={ev.eventId} style={styles.processEventBlock}>
+                  <View style={styles.pourEditRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${label} の開始位置へシーク`}
+                      onPress={() => onSeekPlaybackMs?.(ev.startMs)}>
+                      <Text style={styles.pourIdxLabelWide}>
+                        {formatMsToSecText(ev.startMs)}s
+                        {ev.endMs !== null
+                          ? `-${formatMsToSecText(ev.endMs)}s`
+                          : ''}
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={styles.subLabel}>{label}</Text>
+                    {typeof ev.metrics.deltaWeightGrams === 'number' ? (
+                      <Text style={styles.emptyHint}>
+                        ({ev.metrics.deltaWeightGrams.toFixed(1)}g)
+                      </Text>
+                    ) : null}
+                    <Text style={styles.emptyHint}>[{ev.source}]</Text>
+                    {onJumpToVideoAtMs ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`${label} を映像で確認`}
+                        style={styles.miniActionBtn}
+                        onPress={() => onJumpToVideoAtMs(ev.startMs)}>
+                        <Text style={styles.miniActionText}>映像</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${label} を編集`}
+                      style={styles.miniActionBtn}
+                      onPress={() =>
+                        isEditing
+                          ? setEditingEventId(null)
+                          : handleStartEditProcessEvent(ev)
+                      }>
+                      <Text style={styles.miniActionText}>
+                        {isEditing ? '閉じる' : '編集'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${label} を削除`}
+                      style={styles.delPourBtn}
+                      onPress={() =>
+                        handleDeleteProcessEvent(ev.eventId, label)
+                      }>
+                      <Text style={styles.delPourBtnText}>×</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {isEditing ? (
+                    <View style={styles.customBeanBox}>
+                      <Text style={styles.inputLabel}>工程種別を変更</Text>
+                      <View style={styles.chipWrap}>
+                        {BREW_PROCESS_EVENT_TYPES.map(evType => {
+                          const selected = editEventType === evType;
+                          return (
+                            <TouchableOpacity
+                              key={evType}
+                              accessibilityRole="button"
+                              style={[
+                                styles.candidateChip,
+                                selected && styles.candidateChipSelected,
+                              ]}
+                              onPress={() => setEditEventType(evType)}>
+                              <Text
+                                style={[
+                                  styles.candidateChipText,
+                                  selected && styles.candidateChipTextSelected,
+                                ]}>
+                                {getProcessEventJapaneseLabel(evType)}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      <View style={styles.inlineInputsRow}>
+                        <View style={styles.inputCol}>
+                          <Text style={styles.inputLabel}>開始(秒)</Text>
+                          <TextInput
+                            style={styles.pourInput}
+                            keyboardType="numeric"
+                            value={editEventStartSec}
+                            onChangeText={setEditEventStartSec}
+                          />
+                        </View>
+                        <View style={styles.inputCol}>
+                          <Text style={styles.inputLabel}>終了(秒)</Text>
+                          <TextInput
+                            style={styles.pourInput}
+                            keyboardType="numeric"
+                            value={editEventEndSec}
+                            onChangeText={setEditEventEndSec}
+                          />
+                        </View>
+                        <View style={styles.inputCol}>
+                          <Text style={styles.inputLabel}>重量差分(g)</Text>
+                          <TextInput
+                            style={styles.pourInput}
+                            keyboardType="numeric"
+                            value={editEventGrams}
+                            onChangeText={setEditEventGrams}
+                          />
+                        </View>
+                      </View>
+                      <View style={styles.beanToggleRow}>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          style={styles.candidateChip}
+                          onPress={() =>
+                            setEditEventStartSec(
+                              formatMsToSecText(currentPlaybackMs),
+                            )
+                          }>
+                          <Text style={styles.candidateChipText}>
+                            開始←現在位置
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          style={styles.candidateChip}
+                          onPress={() =>
+                            setEditEventEndSec(
+                              formatMsToSecText(currentPlaybackMs),
+                            )
+                          }>
+                          <Text style={styles.candidateChipText}>
+                            終了←現在位置
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel="編集した工程イベントを保存"
+                          style={styles.saveMiniBtn}
+                          onPress={() =>
+                            handleSaveEditProcessEvent(ev.eventId)
+                          }>
+                          <Text style={styles.saveMiniBtnText}>
+                            工程を更新保存
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  const beanEditor = (
+    <>
       {/* 1. 豆マスタ選択・OCR低信頼度手動確定 */}
       <View style={styles.sectionBox}>
         <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>
-            豆袋の読み取り・編集
-          </Text>
+          <Text style={styles.sectionTitle}>読み取り結果</Text>
           {needsBeanConfirm ? (
             <View style={styles.warnBadge}>
-              <Text style={styles.warnBadgeText}>未確認</Text>
+              <Text style={styles.warnBadgeText}>要確認</Text>
             </View>
           ) : (
             <View style={styles.okBadge}>
@@ -620,15 +1131,21 @@ export function RecordMetadataEditor({
         {session.beanSnapshot?.rawOcrLines.length ? (
           <View style={styles.candidateGroup}>
             <Text style={styles.subLabel}>OCR原文</Text>
-            <Text style={styles.subLabel}>{session.beanSnapshot.rawOcrLines.join(' / ')}</Text>
-            {BEAN_BAG_FIELDS.map(field => {
-              const reading = scannedBean?.[field];
-              return reading ? (
-                <Text key={field} style={styles.subLabel}>
-                  {reading.rawText === reading.value ? reading.value : `${reading.rawText} → ${reading.value}`}
-                </Text>
-              ) : null;
-            })}
+            <Text style={styles.subLabel}>
+              {session.beanSnapshot.rawOcrLines.join(' / ')}
+            </Text>
+            {BEAN_BAG_FIELDS.filter(field => field !== 'lotNumber').map(
+              field => {
+                const reading = scannedBean?.[field];
+                return reading ? (
+                  <Text key={field} style={styles.subLabel}>
+                    {reading.rawText === reading.value
+                      ? reading.value
+                      : `${reading.rawText} → ${reading.value}`}
+                  </Text>
+                ) : null;
+              },
+            )}
           </View>
         ) : null}
 
@@ -739,7 +1256,9 @@ export function RecordMetadataEditor({
             <Text style={styles.customBeanToggleText}>
               {showCustomBeanForm
                 ? '▲ 自由入力フォームを閉じる'
-                : scannedBean ? '＋ 豆袋の情報を編集・保存' : '＋ カタログ外の豆を自由入力'}
+                : scannedBean
+                ? '＋ 豆袋の情報を編集・保存'
+                : '＋ カタログ外の豆を自由入力'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -805,7 +1324,8 @@ export function RecordMetadataEditor({
                         styles.candidateChipText,
                         selected && styles.candidateChipTextSelected,
                       ]}>
-                      {o.nameJa ? `${o.name} (${o.nameJa})` : o.name} [{o.countryCode}]
+                      {o.nameJa ? `${o.name} (${o.nameJa})` : o.name} [
+                      {o.countryCode}]
                     </Text>
                   </TouchableOpacity>
                 );
@@ -904,33 +1424,72 @@ export function RecordMetadataEditor({
               </View>
             </View>
             <View style={styles.inlineInputsRow}>
-              {([
-                ['生産地域', customRegionText, setCustomRegionText],
-                ['品種', customVarietyText, setCustomVarietyText],
-                ['焙煎度', customRoastLevelText, setCustomRoastLevelText],
-              ] as const).map(([label, value, setValue]) => (
+              {(
+                [
+                  ['生産地域', customRegionText, setCustomRegionText],
+                  ['品種', customVarietyText, setCustomVarietyText],
+                  ['焙煎度', customRoastLevelText, setCustomRoastLevelText],
+                ] as const
+              ).map(([label, value, setValue]) => (
                 <View key={label} style={styles.inputColWide}>
                   <Text style={styles.inputLabel}>{label}</Text>
-                  <TextInput style={styles.textInput} value={value} onChangeText={setValue} />
+                  <TextInput
+                    style={styles.textInput}
+                    value={value}
+                    onChangeText={setValue}
+                  />
                 </View>
               ))}
             </View>
             <TouchableOpacity
               style={styles.saveMiniBtn}
               onPress={handleSaveCustomBean}>
-              <Text style={styles.saveMiniBtnText}>
-                カスタム豆情報を保存
-              </Text>
+              <Text style={styles.saveMiniBtnText}>カスタム豆情報を保存</Text>
             </TouchableOpacity>
           </View>
         ) : null}
       </View>
 
+      {/* 4. 購入豆スナップショット詳細（焙煎日・購入日） */}
+      <View style={styles.sectionBox}>
+        <Text style={styles.sectionTitle}>焙煎日・購入日</Text>
+        <View style={styles.inlineInputsRow}>
+          <View style={styles.inputCol}>
+            <Text style={styles.inputLabel}>焙煎日</Text>
+            <TextInput
+              style={styles.textInput}
+              value={roastDateText}
+              onChangeText={setRoastDateText}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={APP_THEME.textMuted}
+            />
+          </View>
+          <View style={styles.inputCol}>
+            <Text style={styles.inputLabel}>購入日</Text>
+            <TextInput
+              style={styles.textInput}
+              value={purchaseDateText}
+              onChangeText={setPurchaseDateText}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={APP_THEME.textMuted}
+            />
+          </View>
+        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="焙煎日・購入日を保存"
+          style={styles.saveMiniBtn}
+          onPress={handleSaveBeanSnapshotDetails}>
+          <Text style={styles.saveMiniBtnText}>焙煎日・購入日を保存</Text>
+        </TouchableOpacity>
+      </View>
+    </>
+  );
+  const recipeEditor = (
+    <>
       {/* 2. レシピ & 器具の事後修正 */}
       <View style={styles.sectionBox}>
-        <Text style={styles.sectionTitle}>
-          RECIPE & EQUIPMENT EDITOR（非破壊修正）
-        </Text>
+        <Text style={styles.sectionTitle}>粉量・湯量・器具</Text>
         <View style={styles.inlineInputsRow}>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>粉量 (g)</Text>
@@ -990,516 +1549,22 @@ export function RecordMetadataEditor({
           <Text style={styles.saveMiniBtnText}>レシピ・器具を保存</Text>
         </TouchableOpacity>
       </View>
-
-      {/* 3. 投数タイムスタンプ・注湯量の事後修正 */}
-      <View style={styles.sectionBox}>
-        <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>
-            POUR TIMESTAMPS EDITOR（投数の事後修正）
-          </Text>
-          <TouchableOpacity
-            style={styles.addPourBtn}
-            onPress={handleAddPourRow}>
-            <Text style={styles.addPourBtnText}>＋ 投数を追加</Text>
-          </TouchableOpacity>
-        </View>
-
-        {pourRows.length === 0 ? (
-          <Text style={styles.emptyHint}>
-            「＋ 投数を追加」で1投目・2投目・3投目のタイムスタンプを手動登録できます
-          </Text>
-        ) : (
-          pourRows.map((row, idx) => (
-            <View key={idx} style={styles.pourEditRow}>
-              <Text style={styles.pourIdxLabel}>#{idx + 1}</Text>
-              <View style={styles.pourField}>
-                <Text style={styles.pourFieldLabel}>開始(秒)</Text>
-                <TextInput
-                  style={styles.pourInput}
-                  keyboardType="numeric"
-                  value={row.startSecText}
-                  onChangeText={v =>
-                    handleChangePourField(idx, 'startSecText', v)
-                  }
-                />
-              </View>
-              <View style={styles.pourField}>
-                <Text style={styles.pourFieldLabel}>終了(秒)</Text>
-                <TextInput
-                  style={styles.pourInput}
-                  keyboardType="numeric"
-                  value={row.endSecText}
-                  onChangeText={v =>
-                    handleChangePourField(idx, 'endSecText', v)
-                  }
-                />
-              </View>
-              <View style={styles.pourField}>
-                <Text style={styles.pourFieldLabel}>注湯(g)</Text>
-                <TextInput
-                  style={styles.pourInput}
-                  keyboardType="numeric"
-                  value={row.gramsText}
-                  onChangeText={v => handleChangePourField(idx, 'gramsText', v)}
-                />
-              </View>
-              <TouchableOpacity
-                style={styles.delPourBtn}
-                onPress={() => handleRemovePourRow(idx)}>
-                <Text style={styles.delPourBtnText}>×</Text>
-              </TouchableOpacity>
-            </View>
-          ))
-        )}
-
-        <TouchableOpacity
-          style={styles.saveMiniBtn}
-          onPress={handleSavePourEvents}>
-          <Text style={styles.saveMiniBtnText}>投数タイムスタンプを保存</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* 4. 購入豆スナップショット詳細（焙煎日・購入日・ロット） */}
-      <View style={styles.sectionBox}>
-        <Text style={styles.sectionTitle}>
-          BEAN SNAPSHOT DETAILS（焙煎日・購入日・ロット）
-        </Text>
-        <View style={styles.inlineInputsRow}>
-          <View style={styles.inputCol}>
-            <Text style={styles.inputLabel}>焙煎日</Text>
-            <TextInput
-              style={styles.textInput}
-              value={roastDateText}
-              onChangeText={setRoastDateText}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={APP_THEME.textMuted}
-            />
-          </View>
-          <View style={styles.inputCol}>
-            <Text style={styles.inputLabel}>購入日</Text>
-            <TextInput
-              style={styles.textInput}
-              value={purchaseDateText}
-              onChangeText={setPurchaseDateText}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={APP_THEME.textMuted}
-            />
-          </View>
-          <View style={styles.inputCol}>
-            <Text style={styles.inputLabel}>ロット</Text>
-            <TextInput
-              style={styles.textInput}
-              value={lotNumberText}
-              onChangeText={setLotNumberText}
-              placeholder="例: LOT-04"
-              placeholderTextColor={APP_THEME.textMuted}
-            />
-          </View>
-        </View>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="焙煎日・購入日・ロットを保存"
-          style={styles.saveMiniBtn}
-          onPress={handleSaveBeanSnapshotDetails}>
-          <Text style={styles.saveMiniBtnText}>焙煎日・購入日・ロットを保存</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* 4b. 拡張抽出詳細（豆重量・粉重量・グラインドロス・挽き目・抽出方式・フィルター・水質・抽出液重量・TDS・抽出率） */}
-      <View style={styles.sectionBox}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="拡張抽出詳細を展開または折りたたむ"
-          style={styles.headerRow}
-          onPress={() => setShowExtendedDetails(prev => !prev)}>
-          <Text style={styles.sectionTitle}>
-            BREW METRICS（豆/粉重量・挽き目・抽出方式・TDS）
-          </Text>
-          <Text style={styles.catalogToggleText}>
-            {showExtendedDetails ? '▲ 閉じる' : '▼ 編集'}
-          </Text>
-        </TouchableOpacity>
-        <Text style={styles.emptyHint}>
-          豆 {formatNullableMetric(session.actualSummary?.beanWeightGrams?.value, 'g', 1)}
-          {' / '}粉 {formatNullableMetric(session.actualSummary?.groundsWeightGrams?.value, 'g', 1)}
-          {' / '}ロス {formatNullableMetric(session.actualSummary?.grindLossGrams?.value, 'g', 1)}
-          {' / '}抽出液 {formatNullableMetric(session.actualSummary?.beverageWeightGrams?.value, 'g', 1)}
-          {' / '}TDS {formatNullableMetric(session.actualSummary?.tdsPercent?.value, '%', 2)}
-          {' / '}抽出率 {formatNullableMetric(session.actualSummary?.extractionYieldPercent?.value, '%', 1)}
-        </Text>
-        {showExtendedDetails ? (
-          <View style={styles.customBeanBox}>
-            <View style={styles.inlineInputsRow}>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>豆重量 (g)</Text>
-                <TextInput
-                  style={styles.numInput}
-                  keyboardType="numeric"
-                  value={beanWeightText}
-                  onChangeText={setBeanWeightText}
-                  placeholder="例: 15.2"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>グラインド後粉 (g)</Text>
-                <TextInput
-                  style={styles.numInput}
-                  keyboardType="numeric"
-                  value={groundsWeightText}
-                  onChangeText={setGroundsWeightText}
-                  placeholder="例: 15.0"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>挽き目</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={grindSettingText}
-                  onChangeText={setGrindSettingText}
-                  placeholder="例: 24クリック"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-            </View>
-            <View style={styles.inlineInputsRow}>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>抽出方式</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={brewMethodText}
-                  onChangeText={setBrewMethodText}
-                  placeholder="例: 透過式 / 浸漬"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>フィルター</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={filterTypeText}
-                  onChangeText={setFilterTypeText}
-                  placeholder="例: アバカ 01"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>水質</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={waterProfileText}
-                  onChangeText={setWaterProfileText}
-                  placeholder="例: 軟水 40ppm"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-            </View>
-            <View style={styles.inlineInputsRow}>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>抽出液重量 (g)</Text>
-                <TextInput
-                  style={styles.numInput}
-                  keyboardType="numeric"
-                  value={beverageWeightText}
-                  onChangeText={setBeverageWeightText}
-                  placeholder="例: 215"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>TDS (%)</Text>
-                <TextInput
-                  style={styles.numInput}
-                  keyboardType="numeric"
-                  value={tdsText}
-                  onChangeText={setTdsText}
-                  placeholder="例: 1.38"
-                  placeholderTextColor={APP_THEME.textMuted}
-                />
-              </View>
-            </View>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="拡張抽出詳細を保存"
-              style={styles.saveMiniBtn}
-              onPress={handleSaveExtendedDetails}>
-              <Text style={styles.saveMiniBtnText}>拡張抽出詳細を保存</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-      </View>
-
-      {/* 5. 24種工程タイムライン（追加・種別変更・開始終了時刻修正・論理削除・動画再生位置連動） */}
-      <View style={styles.sectionBox}>
-        <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>
-            PROCESS TIMELINE（24種工程・動画連動編集）
-          </Text>
-          <View style={styles.headerRow}>
-            <Text style={styles.subLabel}>
-              再生位置 {formatMsToSecText(currentPlaybackMs)}s • 履歴{' '}
-              {editHistoryCount}件
-            </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="工程イベントを追加"
-              style={styles.addPourBtn}
-              onPress={handleOpenAddEventForm}>
-              <Text style={styles.addPourBtnText}>
-                {showAddEventForm ? '閉じる' : '＋ 工程を追加'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {showAddEventForm ? (
-          <View style={styles.customBeanBox}>
-            <Text style={styles.inputLabel}>工程種別（24種から選択）</Text>
-            <View style={styles.chipWrap}>
-              {BREW_PROCESS_EVENT_TYPES.map(evType => {
-                const selected = newEventType === evType;
-                return (
-                  <TouchableOpacity
-                    key={evType}
-                    accessibilityRole="button"
-                    style={[
-                      styles.candidateChip,
-                      selected && styles.candidateChipSelected,
-                    ]}
-                    onPress={() => setNewEventType(evType)}>
-                    <Text
-                      style={[
-                        styles.candidateChipText,
-                        selected && styles.candidateChipTextSelected,
-                      ]}>
-                      {getProcessEventJapaneseLabel(evType)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <View style={styles.inlineInputsRow}>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>開始(秒)</Text>
-                <TextInput
-                  style={styles.pourInput}
-                  keyboardType="numeric"
-                  value={newEventStartSec}
-                  onChangeText={setNewEventStartSec}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>終了(秒・任意)</Text>
-                <TextInput
-                  style={styles.pourInput}
-                  keyboardType="numeric"
-                  value={newEventEndSec}
-                  onChangeText={setNewEventEndSec}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>重量差分(g・任意)</Text>
-                <TextInput
-                  style={styles.pourInput}
-                  keyboardType="numeric"
-                  value={newEventGrams}
-                  onChangeText={setNewEventGrams}
-                />
-              </View>
-            </View>
-            <View style={styles.beanToggleRow}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="現在再生位置を開始時刻に反映"
-                style={styles.candidateChip}
-                onPress={() =>
-                  setNewEventStartSec(formatMsToSecText(currentPlaybackMs))
-                }>
-                <Text style={styles.candidateChipText}>
-                  開始←現在位置 ({formatMsToSecText(currentPlaybackMs)}s)
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="現在再生位置を終了時刻に反映"
-                style={styles.candidateChip}
-                onPress={() =>
-                  setNewEventEndSec(formatMsToSecText(currentPlaybackMs))
-                }>
-                <Text style={styles.candidateChipText}>
-                  終了←現在位置 ({formatMsToSecText(currentPlaybackMs)}s)
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="新しい工程イベントを保存"
-                style={styles.saveMiniBtn}
-                onPress={handleAddProcessEvent}>
-                <Text style={styles.saveMiniBtnText}>工程を追加保存</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : null}
-
-        {activeProcessEvents.length === 0 ? (
-          <Text style={styles.emptyHint}>
-            記録された工程イベントはありません
-          </Text>
-        ) : (
-          activeProcessEvents.map(ev => {
-            const label = getProcessEventJapaneseLabel(
-              ev.eventType,
-              ev.pourIndex,
-            );
-            const isEditing = editingEventId === ev.eventId;
-            return (
-              <View key={ev.eventId} style={styles.processEventBlock}>
-                <View style={styles.pourEditRow}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`${label} の開始位置へシーク`}
-                    onPress={() => onSeekPlaybackMs?.(ev.startMs)}>
-                    <Text style={styles.pourIdxLabelWide}>
-                      {formatMsToSecText(ev.startMs)}s
-                      {ev.endMs !== null
-                        ? `-${formatMsToSecText(ev.endMs)}s`
-                        : ''}
-                    </Text>
-                  </TouchableOpacity>
-                  <Text style={styles.subLabel}>{label}</Text>
-                  {typeof ev.metrics.deltaWeightGrams === 'number' ? (
-                    <Text style={styles.emptyHint}>
-                      ({ev.metrics.deltaWeightGrams.toFixed(1)}g)
-                    </Text>
-                  ) : null}
-                  <Text style={styles.emptyHint}>[{ev.source}]</Text>
-                  {onJumpToVideoAtMs ? (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`${label} を映像で確認`}
-                      style={styles.miniActionBtn}
-                      onPress={() => onJumpToVideoAtMs(ev.startMs)}>
-                      <Text style={styles.miniActionText}>映像</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`${label} を編集`}
-                    style={styles.miniActionBtn}
-                    onPress={() =>
-                      isEditing
-                        ? setEditingEventId(null)
-                        : handleStartEditProcessEvent(ev)
-                    }>
-                    <Text style={styles.miniActionText}>
-                      {isEditing ? '閉じる' : '編集'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`${label} を削除`}
-                    style={styles.delPourBtn}
-                    onPress={() => handleDeleteProcessEvent(ev.eventId, label)}>
-                    <Text style={styles.delPourBtnText}>×</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {isEditing ? (
-                  <View style={styles.customBeanBox}>
-                    <Text style={styles.inputLabel}>工程種別を変更</Text>
-                    <View style={styles.chipWrap}>
-                      {BREW_PROCESS_EVENT_TYPES.map(evType => {
-                        const selected = editEventType === evType;
-                        return (
-                          <TouchableOpacity
-                            key={evType}
-                            accessibilityRole="button"
-                            style={[
-                              styles.candidateChip,
-                              selected && styles.candidateChipSelected,
-                            ]}
-                            onPress={() => setEditEventType(evType)}>
-                            <Text
-                              style={[
-                                styles.candidateChipText,
-                                selected && styles.candidateChipTextSelected,
-                              ]}>
-                              {getProcessEventJapaneseLabel(evType)}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                    <View style={styles.inlineInputsRow}>
-                      <View style={styles.inputCol}>
-                        <Text style={styles.inputLabel}>開始(秒)</Text>
-                        <TextInput
-                          style={styles.pourInput}
-                          keyboardType="numeric"
-                          value={editEventStartSec}
-                          onChangeText={setEditEventStartSec}
-                        />
-                      </View>
-                      <View style={styles.inputCol}>
-                        <Text style={styles.inputLabel}>終了(秒)</Text>
-                        <TextInput
-                          style={styles.pourInput}
-                          keyboardType="numeric"
-                          value={editEventEndSec}
-                          onChangeText={setEditEventEndSec}
-                        />
-                      </View>
-                      <View style={styles.inputCol}>
-                        <Text style={styles.inputLabel}>重量差分(g)</Text>
-                        <TextInput
-                          style={styles.pourInput}
-                          keyboardType="numeric"
-                          value={editEventGrams}
-                          onChangeText={setEditEventGrams}
-                        />
-                      </View>
-                    </View>
-                    <View style={styles.beanToggleRow}>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        style={styles.candidateChip}
-                        onPress={() =>
-                          setEditEventStartSec(
-                            formatMsToSecText(currentPlaybackMs),
-                          )
-                        }>
-                        <Text style={styles.candidateChipText}>
-                          開始←現在位置
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        style={styles.candidateChip}
-                        onPress={() =>
-                          setEditEventEndSec(
-                            formatMsToSecText(currentPlaybackMs),
-                          )
-                        }>
-                        <Text style={styles.candidateChipText}>
-                          終了←現在位置
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel="編集した工程イベントを保存"
-                        style={styles.saveMiniBtn}
-                        onPress={() => handleSaveEditProcessEvent(ev.eventId)}>
-                        <Text style={styles.saveMiniBtnText}>工程を更新保存</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
+    </>
+  );
+  return (
+    <View style={styles.root}>
+      <LibraryDisclosure title="豆情報" summary={session.beans.displaySummary}>
+        {beanEditor}
+      </LibraryDisclosure>
+      <LibraryDisclosure
+        title="レシピ・器具"
+        summary={
+          session.recipe.waterTempC == null
+            ? '湯温 —'
+            : `湯温 ${session.recipe.waterTempC}℃`
+        }>
+        {recipeEditor}
+      </LibraryDisclosure>
     </View>
   );
 }
@@ -1518,13 +1583,14 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   sectionTitle: {
     color: APP_THEME.textMuted,
-    fontSize: 8.5,
+    fontSize: 16,
     fontWeight: '800',
     letterSpacing: 1,
   },
@@ -1538,7 +1604,7 @@ const styles = StyleSheet.create({
   },
   warnBadgeText: {
     color: APP_THEME.vermilion,
-    fontSize: 8,
+    fontSize: 16,
     fontWeight: '800',
   },
   okBadge: {
@@ -1551,7 +1617,7 @@ const styles = StyleSheet.create({
   },
   okBadgeText: {
     color: APP_THEME.acidLime,
-    fontSize: 8,
+    fontSize: 16,
     fontWeight: '800',
   },
   candidateGroup: {
@@ -1559,7 +1625,7 @@ const styles = StyleSheet.create({
   },
   subLabel: {
     color: APP_THEME.beige,
-    fontSize: 9,
+    fontSize: 16,
     fontWeight: '700',
   },
   chipWrap: {
@@ -1581,7 +1647,7 @@ const styles = StyleSheet.create({
   },
   candidateChipText: {
     color: APP_THEME.beige,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '700',
   },
   candidateChipTextSelected: {
@@ -1595,17 +1661,19 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   catalogToggleBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
     paddingVertical: 3,
   },
   catalogToggleText: {
     color: APP_THEME.cobaltLight,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   customBeanToggleText: {
     color: APP_THEME.acidLime,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   customBeanBox: {
@@ -1618,22 +1686,27 @@ const styles = StyleSheet.create({
   },
   inlineInputsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   inputCol: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 114,
     gap: 2,
   },
   inputColWide: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 145,
     gap: 2,
   },
   inputLabel: {
     color: APP_THEME.textMuted,
-    fontSize: 8.5,
+    fontSize: 16,
     fontWeight: '700',
   },
   numInput: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: APP_THEME.surface0,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1641,10 +1714,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     color: APP_THEME.ivory,
-    fontSize: 11,
+    fontSize: 16,
     fontFamily: 'Courier',
   },
   textInput: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: APP_THEME.surface0,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1652,9 +1727,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     color: APP_THEME.ivory,
-    fontSize: 10.5,
+    fontSize: 16,
   },
   saveMiniBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
     backgroundColor: APP_THEME.beige,
     paddingHorizontal: 11,
@@ -1663,10 +1740,12 @@ const styles = StyleSheet.create({
   },
   saveMiniBtnText: {
     color: APP_THEME.black,
-    fontSize: 9.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   addPourBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: APP_THEME.cobalt,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1674,21 +1753,22 @@ const styles = StyleSheet.create({
   },
   addPourBtnText: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 16,
     fontWeight: '800',
   },
   emptyHint: {
     color: APP_THEME.textMuted,
-    fontSize: 9.5,
+    fontSize: 16,
   },
   pourEditRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
     gap: 6,
   },
   pourIdxLabel: {
     color: APP_THEME.acidLime,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
     fontFamily: 'Courier',
     width: 24,
@@ -1696,7 +1776,7 @@ const styles = StyleSheet.create({
   },
   pourIdxLabelWide: {
     color: APP_THEME.acidLime,
-    fontSize: 10,
+    fontSize: 16,
     fontWeight: '800',
     fontFamily: 'Courier',
     paddingBottom: 5,
@@ -1708,6 +1788,8 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   miniActionBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: APP_THEME.surface0,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1717,18 +1799,21 @@ const styles = StyleSheet.create({
   },
   miniActionText: {
     color: APP_THEME.cobaltLight,
-    fontSize: 9,
+    fontSize: 16,
     fontWeight: '800',
   },
   pourField: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 75,
     gap: 2,
   },
   pourFieldLabel: {
     color: APP_THEME.textMuted,
-    fontSize: 8,
+    fontSize: 16,
   },
   pourInput: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: APP_THEME.surface0,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1736,7 +1821,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 4,
     color: APP_THEME.ivory,
-    fontSize: 10.5,
+    fontSize: 16,
     fontFamily: 'Courier',
   },
   delPourBtn: {
@@ -1751,7 +1836,7 @@ const styles = StyleSheet.create({
   },
   delPourBtnText: {
     color: APP_THEME.vermilion,
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: '800',
   },
 });

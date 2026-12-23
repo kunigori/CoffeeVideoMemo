@@ -1,6 +1,8 @@
 import React from 'react';
 import { Alert, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import Video from 'react-native-video';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {
   getDefaultBeanCatalog,
   type CoffeeBeanCatalogEntry,
@@ -8,6 +10,7 @@ import {
 import {
   BrewSession,
   createBrewSessionFromCapture,
+  updateSessionBeanSnapshotDetails,
 } from '../src/domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../src/domain/communityBrewSamples';
 import { AppShell } from '../src/app/AppShell';
@@ -104,7 +107,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
   });
 
   it('LibraryScreen: MEDIA再生コントロール(−5s/＋5s/共有)とRECORD削除確認ダイアログが動作する', async () => {
-    const base = buildSampleSession();
+    const base = updateSessionBeanSnapshotDetails(buildSampleSession(), {lotNumber: 'existing-lot'});
     const sessionWithExport: BrewSession = {
       ...base,
       video: {
@@ -112,6 +115,11 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
         exportedPath: 'file:///Documents/BrewSessions/brew_integration_001/export.mp4',
       },
     };
+    const second = buildSampleSession({
+      sessionId: 'brew_integration_002',
+      beans: {...base.beans, displaySummary: '別の抽出セッション'},
+      video: {...base.video, localPath: '/tmp/second.mp4'},
+    });
     const onUpdate = jest.fn().mockResolvedValue(undefined);
     const onDelete = jest.fn().mockResolvedValue(undefined);
     const alertSpy = jest
@@ -127,7 +135,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
         <LibraryScreen
           activeNavTab="library"
           onSelectNavTab={jest.fn()}
-          sessions={[sessionWithExport]}
+          sessions={[sessionWithExport, second]}
           initialSubMode="media"
           onUpdateSession={onUpdate}
           onDeleteSession={onDelete}
@@ -138,8 +146,31 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     const mediaText = collectText(renderer);
     expect(mediaText).toContain('−5s');
     expect(mediaText).toContain('＋5s');
-    expect(mediaText).toContain('写真へ保存');
-    expect(mediaText).toContain('共有');
+    expect(renderer.root.findByType(SafeAreaView).props.edges).toEqual(['top', 'bottom']);
+    const upper = renderer.root.findByProps({testID: 'media-video-half'});
+    const lower = renderer.root.findAllByProps({testID: 'media-extraction-half'})[0];
+    expect(upper.props.style.flexBasis).toBe(0);
+    expect(lower.props.style).toEqual(upper.props.style);
+    expect(upper.findByType(Video)).toBeDefined();
+    expect(upper.findAllByProps({testID: 'session-carousel'}).length).toBeGreaterThan(0);
+    const carouselChoice = (summary: string) => upper.findAll(node =>
+      node.props.accessibilityRole === 'button' &&
+      typeof node.props.accessibilityLabel === 'string' &&
+      node.props.accessibilityLabel.endsWith(summary),
+    )[0];
+    await ReactTestRenderer.act(async () => {
+      carouselChoice(second.beans.displaySummary).props.onPress();
+    });
+    expect(renderer.root.findByType(Video).props.source.uri).toBe('file:///tmp/second.mp4');
+    expect(lower.findAllByType(Text).some(node => node.props.children === second.beans.displaySummary)).toBe(true);
+    await ReactTestRenderer.act(async () => {
+      carouselChoice(base.beans.displaySummary).props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByProps({accessibilityLabel: '再生オプション・書き出し'}).props.onPress();
+    });
+    expect(collectText(renderer)).toContain('写真へ保存');
+    expect(collectText(renderer)).toContain('共有');
 
     // RECORD モードへ切替
     const recordBtn = renderer.root
@@ -158,8 +189,28 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     });
 
     const recordText = collectText(renderer);
-    expect(recordText).toContain('実測 29.9fps');
-    expect(recordText).toContain('カタログ外の豆を自由入力');
+    expect(recordText).toContain('取得した情報');
+    expect(recordText).toContain('入力・修正');
+    expect(recordText).not.toContain('ON-DEVICE ANALYSIS');
+    expect(recordText).not.toContain('実測 29.9fps');
+    expect(recordText).not.toContain('レシピ・器具を保存');
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByProps({accessibilityLabel: '豆情報'}).props.onPress();
+      renderer.root.findByProps({accessibilityLabel: '抽出の詳細'}).props.onPress();
+    });
+    expect(collectText(renderer)).toContain('実測 29.9fps');
+    expect(collectText(renderer)).toContain('カタログ外の豆を自由入力');
+    expect(collectText(renderer)).toContain('焙煎日・購入日を保存');
+    expect(collectText(renderer)).not.toContain('ロット');
+    await ReactTestRenderer.act(async () => {
+      await renderer.root.findByProps({accessibilityLabel: '焙煎日・購入日を保存'}).props.onPress();
+    });
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      beanSnapshot: expect.objectContaining({
+        lotNumber: expect.objectContaining({value: 'existing-lot'}),
+      }),
+    }));
+
 
     // 削除ボタン押下 → Alert 確認 → onDeleteSession 呼び出し
     const deleteBtn = renderer.root.findByProps({
@@ -230,6 +281,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
       message: 'BluetoothがOFFです。',
     });
     const onToggleWifi = jest.fn();
+    const onReanalyzeSession = jest.fn().mockResolvedValue(undefined);
     let renderer!: ReactTestRenderer.ReactTestRenderer;
 
     await ReactTestRenderer.act(async () => {
@@ -249,6 +301,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
           wifiOnlyAutoUpload={true}
           onToggleWifiOnlyAutoUpload={onToggleWifi}
           onOpenSessionDetail={jest.fn()}
+          onReanalyzeSession={onReanalyzeSession}
         />,
       );
     });
@@ -257,6 +310,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     const collapsedText = collectText(renderer);
     expect(collapsedText).toContain('開発者モード（診断・詳細）');
     expect(collapsedText).not.toContain('ble/powered-off');
+    expect(collapsedText).not.toContain('セッションの解析・保存診断');
 
     // 開発者モードを展開
     const devToggle = renderer.root.findByProps({
@@ -269,6 +323,11 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     const text = collectText(renderer);
     expect(text).toContain('ble/powered-off');
     expect(text).toContain('空きストレージ');
+    expect(text).toContain('セッションの解析・保存診断');
+    await ReactTestRenderer.act(async () => {
+      await renderer.root.findByProps({accessibilityLabel: 'オンデバイス再解析を実行'}).props.onPress();
+    });
+    expect(onReanalyzeSession).toHaveBeenCalledWith(expect.objectContaining({sessionId: 'brew_integration_001'}));
 
     // ログクリア押下
     const clearBtn = renderer.root.findByProps({

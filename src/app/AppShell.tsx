@@ -220,7 +220,7 @@ export function AppShell({
 
   const handleReanalyzeSession = useCallback(
     async (session: BrewSession): Promise<void> => {
-      await runPostCaptureAnalysisPipeline(session, {
+      const result = await runPostCaptureAnalysisPipeline(session, {
         onDuplicate: 'restart',
         onSessionUpdated: updated => {
           setOwnSessions(prev =>
@@ -228,6 +228,9 @@ export function AppShell({
           );
         },
       });
+      if (result.status === 'failed' || result.status === 'interrupted') {
+        throw new Error(result.errorMessage ?? '再解析に失敗しました。');
+      }
     },
     [],
   );
@@ -269,7 +272,6 @@ export function AppShell({
         onSubModeChange={setLibrarySubMode}
         onUpdateSession={handleUpdateSession}
         onDeleteSession={handleDeleteSession}
-        onReanalyzeSession={handleReanalyzeSession}
       />
     );
   }
@@ -310,6 +312,7 @@ export function AppShell({
           sharedScale.disconnect().catch(() => {});
         }}
         onOpenSessionDetail={handleOpenSessionDetail}
+        onReanalyzeSession={handleReanalyzeSession}
       />
     );
   }
