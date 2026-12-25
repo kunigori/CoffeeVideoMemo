@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { BrewSession } from '../../../domain/brewSession';
-import { APP_THEME } from '../../../shared/theme';
+import { createThemedStyles, Palette } from '../../../shared/theme';
 
 export function DeveloperSessionDiagnostics({
   sessions,
@@ -10,6 +10,7 @@ export function DeveloperSessionDiagnostics({
   sessions: readonly BrewSession[];
   onReanalyze?: (session: BrewSession) => Promise<void>;
 }): React.JSX.Element | null {
+  const styles = useStyles();
   const [selectedId, select] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [failure, setFailure] = useState<{
@@ -56,6 +57,9 @@ export function DeveloperSessionDiagnostics({
         {session.beans.displaySummary}　{index + 1}/{sessions.length}
       </Text>
       <Text style={styles.body}>{session.sessionId}</Text>
+      {session.beanSnapshot?.rawOcrLines.length ? (
+        <Text style={styles.body}>OCR原文　{session.beanSnapshot.rawOcrLines.join(' / ')}</Text>
+      ) : null}
       {sessions.length > 1 ? (
         <View style={styles.row}>
           <TouchableOpacity
@@ -116,7 +120,7 @@ export function DeveloperSessionDiagnostics({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (APP_THEME: Palette) => StyleSheet.create({
   root: {
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -130,3 +134,5 @@ const styles = StyleSheet.create({
   link: { color: APP_THEME.acidLime, fontSize: 16, paddingVertical: 8 },
   disabled: { color: APP_THEME.textMuted },
 });
+
+const useStyles = createThemedStyles(makeStyles);

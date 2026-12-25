@@ -1,4 +1,4 @@
-import { APP_THEME } from '../../shared/theme';
+import { APP_THEME, type Palette } from '../../shared/theme';
 
 /**
  * カメラおよびフレーム解析に関する共通定数
@@ -21,27 +21,28 @@ export const RECORDING_TIMER_INTERVAL_MS = 33 as const;
 /**
  * Earth-Tone Palette + Functional Primary Colors (UIUX.md §2 準拠)
  */
-export const BREW_THEME = {
-  ink: APP_THEME.black,
-  topBarBg: APP_THEME.surface0,
-  railBg: APP_THEME.surface0,
-  centerBg: APP_THEME.surface1,
-  panel: APP_THEME.surface2,
-  panel2: APP_THEME.charcoal,
-  inspHeadBg: APP_THEME.surface2,
-  inspBottomBg: APP_THEME.surface0,
-  taupe: APP_THEME.charcoal,
-  edge: APP_THEME.edge,
-  soft: APP_THEME.textMuted,
-  oatmeal: APP_THEME.beige,
-  oatmealEdge: APP_THEME.beigeEdge,
-  oatmealInk: APP_THEME.black,
-  ivory: APP_THEME.ivory,
-  cobalt: APP_THEME.cobalt,
-  cobalt2: APP_THEME.cobaltLight,
-  verm: APP_THEME.vermilion,
-  acid: APP_THEME.acidLime,
-} as const;
+export const makeBrewTheme = (palette: Palette) => ({
+  ink: palette.black,
+  topBarBg: palette.surface0,
+  railBg: palette.surface0,
+  centerBg: palette.surface1,
+  panel: palette.surface2,
+  panel2: palette.charcoal,
+  inspHeadBg: palette.surface2,
+  inspBottomBg: palette.surface0,
+  taupe: palette.charcoal,
+  edge: palette.edge,
+  soft: palette.textMuted,
+  oatmeal: palette.beige,
+  oatmealEdge: palette.beigeEdge,
+  oatmealInk: palette.black,
+  ivory: palette.ivory,
+  cobalt: palette.cobalt,
+  cobalt2: palette.cobaltLight,
+  verm: palette.vermilion,
+  acid: palette.acidLime,
+} as const);
+export const BREW_THEME = makeBrewTheme(APP_THEME);
 
 /** 露出補正（EV）の実動作選択候補（-2.0 〜 +2.0、VisionCamera exposure へ直結） */
 export const EXPOSURE_COMPENSATION_OPTIONS = [
@@ -89,7 +90,7 @@ export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
     id: 'left-mill',
     zoneNumber: '01 /',
     title: 'MILL',
-    shortLabel: 'MILL',
+    shortLabel: 'ミル',
     badgeLabel: 'MILL',
     description: 'ミル配置領域',
     accentColor: '#A89E91',
@@ -104,7 +105,7 @@ export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
     id: 'center-dripper',
     zoneNumber: '02 /',
     title: 'DRIPPER',
-    shortLabel: 'DRIPPER',
+    shortLabel: 'ドリッパー',
     badgeLabel: 'DRIPPER',
     description: 'ドリッパー・サーバー・スケール配置領域',
     accentColor: '#6F92FF',
@@ -119,7 +120,7 @@ export const PLACEMENT_GUIDE_ZONES: readonly PlacementZoneSpec[] = [
     id: 'right-beans',
     zoneNumber: '03 /',
     title: 'BEANS',
-    shortLabel: 'BEANS',
+    shortLabel: '豆袋',
     badgeLabel: 'BEANS',
     description: '豆袋配置領域',
     accentColor: '#A89E91',

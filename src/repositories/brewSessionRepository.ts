@@ -316,7 +316,15 @@ async function writeSessionAndAuxInternal(
   session: BrewSession,
 ): Promise<{ session: BrewSession; sidecarPath: string }> {
   const persistedSession = buildPersistedSessionObject(session);
-  const jsonText = JSON.stringify(persistedSession, null, 2);
+  // Keep session-owned video portable across iOS container changes.
+  const local = persistedSession.video.localPath;
+  const relative = local?.startsWith('file:///') && local.includes('/BrewSessions/')
+    ? toRelativeSessionPath(local, session.sessionId)
+    : null;
+  const jsonText = JSON.stringify(relative ? {
+    ...persistedSession,
+    video: {...persistedSession.video, localPath: relative},
+  } : persistedSession, null, 2);
   const sidecarPath = await activeStorageAdapter.saveSessionJson(
     session.sessionId,
     jsonText,
@@ -733,6 +741,9 @@ export async function loadAllLocalBrewSessionsWithReport(): Promise<LoadSessions
       }
 
       // 相対パスが存在する場合は現在コンテナの絶対パスへ再解決（アプリアップデート耐性）
+      const source = session.video.localPath;
+      const owned = source?.startsWith(`BrewSessions/${session.sessionId}/`);
+      const resolvedVideo = owned ? resolveRelativeSessionPath(source, rootDir) : source;
       const resolvedThumb = session.video.thumbnailRelativePath
         ? resolveRelativeSessionPath(
             session.video.thumbnailRelativePath,
@@ -750,6 +761,7 @@ export async function loadAllLocalBrewSessionsWithReport(): Promise<LoadSessions
         ...session,
         video: {
           ...session.video,
+          localPath: resolvedVideo ?? source,
           thumbnailPath: resolvedThumb ?? session.video.thumbnailPath,
           exportedPath: resolvedExport ?? session.video.exportedPath,
         },

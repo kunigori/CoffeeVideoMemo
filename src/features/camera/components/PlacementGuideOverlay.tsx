@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../shared/feedback';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import {
@@ -23,7 +24,7 @@ export interface PlacementGuideOverlayProps {
   beansStatus?: ZoneRecognitionBadgeStatus;
 }
 
-const RECOGNIZED_SETTLE_MS = 2500;
+const RECOGNIZED_SETTLE_MS = 900;
 
 interface ZoneCornerFrameProps {
   zone: PlacementZoneSpec;
@@ -36,12 +37,13 @@ function ZoneCornerFrame({
   status,
   dimmed,
 }: ZoneCornerFrameProps): React.JSX.Element {
+  const reduce = useReducedMotion();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const [settled, setSettled] = useState<boolean>(false);
 
   // 認識中は控えめなネオンパルス（UIUX.md §8.2）
   useEffect(() => {
-    if (status !== 'detecting') {
+    if (reduce || status !== 'detecting') {
       pulseAnim.setValue(1);
       return;
     }
@@ -63,9 +65,9 @@ function ZoneCornerFrame({
     return () => {
       loop.stop();
     };
-  }, [status, pulseAnim]);
+  }, [reduce, status, pulseAnim]);
 
-  // 認識成功後 2.5 秒で目立たない状態へ自動移行（UIUX.md §8.2）
+  // 認識成功後 0.9 秒で目立たない状態へ自動移行（UIUX.md §8.2）
   useEffect(() => {
     if (status !== 'recognized') {
       setSettled(false);
@@ -84,20 +86,20 @@ function ZoneCornerFrame({
     status === 'recognized' || status === 'detecting'
       ? BREW_THEME.acid
       : status === 'present_unidentified'
-        ? BREW_THEME.cobalt2
-        : zone.id === 'center-dripper'
-          ? 'rgba(111, 146, 255, 0.55)'
-          : 'rgba(168, 158, 145, 0.45)';
+      ? BREW_THEME.cobalt2
+      : zone.id === 'center-dripper'
+      ? 'rgba(111, 146, 255, 0.55)'
+      : 'rgba(168, 158, 145, 0.45)';
 
   const containerOpacity = dimmed
     ? 0.2
     : status === 'recognized' && settled
-      ? 0.22
-      : status === 'present_unidentified'
-        ? 0.78
-        : status === 'uncertain'
-          ? 0.48
-          : 1;
+    ? 0
+    : status === 'present_unidentified'
+    ? 0.78
+    : status === 'uncertain'
+    ? 0.48
+    : 1;
 
   const { x, y, width, height } = zone.normalizedRect;
 
@@ -112,35 +114,20 @@ function ZoneCornerFrame({
           height: `${height * 100}%`,
           opacity: status === 'detecting' ? pulseAnim : containerOpacity,
         },
-      ]}>
+      ]}
+    >
       {/* 細いコーナーガイド（L字の四隅のみ。映像を遮る全面枠線は廃止） */}
       <View
-        style={[
-          styles.corner,
-          styles.cornerTL,
-          { borderColor: cornerColor },
-        ]}
+        style={[styles.corner, styles.cornerTL, { borderColor: cornerColor }]}
       />
       <View
-        style={[
-          styles.corner,
-          styles.cornerTR,
-          { borderColor: cornerColor },
-        ]}
+        style={[styles.corner, styles.cornerTR, { borderColor: cornerColor }]}
       />
       <View
-        style={[
-          styles.corner,
-          styles.cornerBL,
-          { borderColor: cornerColor },
-        ]}
+        style={[styles.corner, styles.cornerBL, { borderColor: cornerColor }]}
       />
       <View
-        style={[
-          styles.corner,
-          styles.cornerBR,
-          { borderColor: cornerColor },
-        ]}
+        style={[styles.corner, styles.cornerBR, { borderColor: cornerColor }]}
       />
 
       {/* 中央エリアのみ控えめな水平・垂直ガイドライン */}
@@ -156,7 +143,8 @@ function ZoneCornerFrame({
             (status === 'recognized' || status === 'detecting') &&
               styles.zoneLabelActive,
             status === 'present_unidentified' && styles.zoneLabelPresent,
-          ]}>
+          ]}
+        >
           {zone.shortLabel}
         </Text>
         {status === 'recognized' ? (
@@ -193,12 +181,14 @@ export function PlacementGuideOverlay({
 
   const isDripOnly = captureMode === 'drip-only';
 
-  const statusByZoneId: Record<PlacementZoneSpec['id'], ZoneRecognitionBadgeStatus> =
-    {
-      'left-mill': millStatus,
-      'center-dripper': dripperStatus,
-      'right-beans': beansStatus,
-    };
+  const statusByZoneId: Record<
+    PlacementZoneSpec['id'],
+    ZoneRecognitionBadgeStatus
+  > = {
+    'left-mill': millStatus,
+    'center-dripper': dripperStatus,
+    'right-beans': beansStatus,
+  };
 
   return (
     <View style={styles.overlayRoot} pointerEvents="none">
@@ -287,7 +277,7 @@ const styles = StyleSheet.create({
   },
   zoneLabelText: {
     color: BREW_THEME.oatmeal,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
@@ -299,17 +289,17 @@ const styles = StyleSheet.create({
   },
   checkMark: {
     color: BREW_THEME.acid,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
   },
   presentMark: {
     color: BREW_THEME.cobalt2,
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   uncertainDot: {
     color: BREW_THEME.soft,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
   },
 });

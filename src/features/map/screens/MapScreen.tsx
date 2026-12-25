@@ -1,5 +1,8 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useReducedMotion } from '../../../shared/feedback';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  StatusBar,
   Image,
   Platform,
   ScrollView,
@@ -24,10 +27,9 @@ import {
   GlobalNavRail,
   GlobalNavTab,
 } from '../../../shared/components/GlobalNavRail';
-import { APP_THEME } from '../../../shared/theme';
+import { createThemedStyles, Palette, useAppTheme } from '../../../shared/theme';
 import {
   buildMapPins,
-  COMMUNITY_INDIVIDUAL_ZOOM_THRESHOLD,
   computeCoffeeJourneyStats,
   extractMapFilterOptions,
   filterMapSessions,
@@ -36,10 +38,20 @@ import {
   MapRegionSpec,
   MapTabMode,
   regionToZoomLevel,
-  scaleRegionByFactor,
 } from '../mapProjection';
 
+export interface MapMemory {
+  mapMode: MapTabMode;
+  currentRegion: MapRegionSpec;
+  selectedPinId: string | null;
+  sheetMode: SheetHeightMode;
+  sortOrder: SortOrder;
+  selectedCountry: string | null;
+  selectedProcess: string | null;
+  showCommunityLayer: boolean;
+}
 export interface MapScreenProps {
+  memory?: React.RefObject<MapMemory | null>;
   activeNavTab: GlobalNavTab;
   onSelectNavTab: (tab: GlobalNavTab) => void;
   ownSessions: readonly BrewSession[];
@@ -106,6 +118,7 @@ function formatDuration(ms: number): string {
  * - ピンタップで HALF ⇄ FULL 切替可能なボトムシートを展開（日付ソート・詳細遷移付き）
  */
 export function MapScreen({
+  memory,
   activeNavTab,
   onSelectNavTab,
   ownSessions,
@@ -113,32 +126,76 @@ export function MapScreen({
   onOpenSessionDetail,
   googleMapsApiKeyConfigured = false,
 }: MapScreenProps): React.JSX.Element {
-  const { width, height } = useWindowDimensions();
+  const styles = useStyles();
+  const APP_THEME = useAppTheme();
+  const { width, height, fontScale } = useWindowDimensions();
   const isPortrait = height > width;
   const useGoogleMapsProvider =
     Platform.OS === 'android' || googleMapsApiKeyConfigured === true;
+  const reduce = useReducedMotion();
+  const initial = useRef(memory?.current).current;
   const mapRef = useRef<MapView>(null);
-  const [mapMode, setMapMode] = useState<MapTabMode>('roaster');
-  const [showCommunityLayer, setShowCommunityLayer] = useState<boolean>(false);
-  const [currentRegion, setCurrentRegion] = useState<MapRegionSpec>(() =>
-    getInitialRegionForMode('roaster'),
+  const [mapMode, setMapMode] = useState<MapTabMode>(
+    initial?.mapMode ?? 'roaster',
   );
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
-  const [sheetMode, setSheetMode] = useState<SheetHeightMode>('closed');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
-  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
-  const [selectedProcess, setSelectedProcess] = useState<string | null>(null);
+  const [showCommunityLayer, setShowCommunityLayer] = useState<boolean>(
+    initial?.showCommunityLayer ?? false,
+  );
+  const [currentRegion, setCurrentRegion] = useState<MapRegionSpec>(
+    () => initial?.currentRegion ?? getInitialRegionForMode('roaster'),
+  );
+  const [zoomLevel, setZoomLevel] = useState<number>(() =>
+    regionToZoomLevel(currentRegion, mapMode),
+  );
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(
+    initial?.selectedPinId ?? null,
+  );
+  const [sheetMode, setSheetMode] = useState<SheetHeightMode>(
+    initial?.sheetMode ?? 'closed',
+  );
+  const [sortOrder, setSortOrder] = useState<SortOrder>(
+    initial?.sortOrder ?? 'newest',
+  );
+  const [selectedCountry, setSelectedCountry] = useState<string | null>(
+    initial?.selectedCountry ?? null,
+  );
+  const [selectedProcess, setSelectedProcess] = useState<string | null>(
+    initial?.selectedProcess ?? null,
+  );
 
+  React.useEffect(() => {
+    if (memory)
+      memory.current = {
+        mapMode,
+        currentRegion,
+        selectedPinId,
+        sheetMode,
+        sortOrder,
+        selectedCountry,
+        selectedProcess,
+        showCommunityLayer,
+      };
+  }, [
+    memory,
+    mapMode,
+    currentRegion,
+    selectedPinId,
+    sheetMode,
+    sortOrder,
+    selectedCountry,
+    selectedProcess,
+    showCommunityLayer,
+  ]);
   const journeyStats = useMemo(
-    () => computeCoffeeJourneyStats(ownSessions),
-    [ownSessions],
+    () =>
+      computeCoffeeJourneyStats(
+        showCommunityLayer ? communitySessions : ownSessions,
+      ),
+    [ownSessions, showCommunityLayer, communitySessions],
   );
 
   const filterOptions = useMemo(() => {
-    const pool = showCommunityLayer
-      ? [...ownSessions, ...communitySessions]
-      : ownSessions;
+    const pool = showCommunityLayer ? communitySessions : ownSessions;
     return extractMapFilterOptions(pool);
   }, [ownSessions, communitySessions, showCommunityLayer]);
 
@@ -163,7 +220,7 @@ export function MapScreen({
   const pins = useMemo(
     () =>
       buildMapPins({
-        ownSessions: filteredOwnSessions,
+        ownSessions: showCommunityLayer ? [] : filteredOwnSessions,
         communitySessions: filteredCommunitySessions,
         mode: mapMode,
         showCommunityLayer,
@@ -200,9 +257,9 @@ export function MapScreen({
     (nextRegion: MapRegionSpec, targetMode: MapTabMode = mapMode) => {
       setCurrentRegion(nextRegion);
       setZoomLevel(regionToZoomLevel(nextRegion, targetMode));
-      mapRef.current?.animateToRegion(nextRegion, 320);
+      mapRef.current?.animateToRegion(nextRegion, reduce ? 0 : 280);
     },
-    [mapMode],
+    [mapMode, reduce],
   );
 
   const handleRegionChangeComplete = useCallback(
@@ -229,48 +286,30 @@ export function MapScreen({
         return;
       }
       setSelectedPinId(pin.id);
-      setSheetMode('half');
+      setSheetMode(fontScale > 1.4 ? 'full' : 'half');
     },
-    [animateTo, mapMode],
+    [animateTo, mapMode, fontScale],
   );
 
   const handleSwitchMode = useCallback(
     (nextMode: MapTabMode) => {
-      const initial = getInitialRegionForMode(nextMode);
+      const targetRegion = getInitialRegionForMode(nextMode);
       setMapMode(nextMode);
       setSelectedPinId(null);
       setSheetMode('closed');
-      animateTo(initial, nextMode);
+      animateTo(targetRegion, nextMode);
     },
     [animateTo],
   );
-
-  const handleZoomIn = useCallback(() => {
-    animateTo(scaleRegionByFactor(currentRegion, 0.5), mapMode);
-  }, [animateTo, currentRegion, mapMode]);
-
-  const handleZoomOut = useCallback(() => {
-    animateTo(scaleRegionByFactor(currentRegion, 2.0), mapMode);
-  }, [animateTo, currentRegion, mapMode]);
 
   const handleResetRegion = useCallback(() => {
     animateTo(getInitialRegionForMode(mapMode), mapMode);
   }, [animateTo, mapMode]);
 
   return (
-    <View style={styles.root}>
-      {/* Top Header with Oval Segment Control (§09.2) */}
+    <SafeAreaView edges={['top', 'bottom']} style={styles.root}>
+      <StatusBar hidden={false} barStyle={APP_THEME.mode === 'light' ? 'dark-content' : 'light-content'} />
       <View style={styles.topHeader}>
-        <View>
-          <Text style={styles.brandTitle}>COFFEE VIDEO MEMO</Text>
-          <Text style={styles.brandSub}>
-            {useGoogleMapsProvider
-              ? 'GOOGLE MAPS'
-              : 'APPLE MAPS (GOOGLE API KEY未設定)'}{' '}
-            • {mapMode === 'roaster' ? 'JAPAN ROASTERS' : 'WORLD FARMS'}
-          </Text>
-        </View>
-
         <View style={styles.ovalSegmentTrack}>
           <TouchableOpacity
             accessibilityRole="button"
@@ -278,12 +317,16 @@ export function MapScreen({
               styles.ovalSegmentBtn,
               mapMode === 'roaster' && styles.ovalSegmentBtnActive,
             ]}
-            onPress={() => handleSwitchMode('roaster')}>
+            accessibilityState={{ selected: mapMode === 'roaster' }}
+            onPress={() => handleSwitchMode('roaster')}
+          >
             <Text
+              maxFontSizeMultiplier={1.55}
               style={[
                 styles.ovalSegmentText,
                 mapMode === 'roaster' && styles.ovalSegmentTextActive,
-              ]}>
+              ]}
+            >
               ロースター
             </Text>
           </TouchableOpacity>
@@ -293,39 +336,51 @@ export function MapScreen({
               styles.ovalSegmentBtn,
               mapMode === 'farm' && styles.ovalSegmentBtnActive,
             ]}
-            onPress={() => handleSwitchMode('farm')}>
+            accessibilityState={{ selected: mapMode === 'farm' }}
+            onPress={() => handleSwitchMode('farm')}
+          >
             <Text
+              maxFontSizeMultiplier={1.55}
               style={[
                 styles.ovalSegmentText,
                 mapMode === 'farm' && styles.ovalSegmentTextActive,
-              ]}>
+              ]}
+            >
               農園
             </Text>
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={[
-            styles.layerToggleBtn,
-            showCommunityLayer && styles.layerToggleBtnOn,
-          ]}
-          onPress={() => setShowCommunityLayer(prev => !prev)}>
-          <Text
+        {__DEV__ && communitySessions.length > 0 && (
+          <TouchableOpacity
+            accessibilityRole="switch"
+            accessibilityState={{ checked: showCommunityLayer }}
             style={[
-              styles.layerToggleText,
-              showCommunityLayer && styles.layerToggleTextOn,
-            ]}>
-            {showCommunityLayer ? '＋他人の公開記録 ON' : '自分の記録のみ'}
-          </Text>
-        </TouchableOpacity>
+              styles.layerToggleBtn,
+              showCommunityLayer && styles.layerToggleBtnOn,
+            ]}
+            onPress={() => {
+              setSelectedCountry(null);
+              setSelectedProcess(null);
+              setSelectedPinId(null);
+              setSheetMode('closed');
+              setShowCommunityLayer(prev => !prev);
+            }}
+          >
+            <Text
+              maxFontSizeMultiplier={1.55}
+              style={[
+                styles.layerToggleText,
+                showCommunityLayer && styles.layerToggleTextOn,
+              ]}
+            >
+              {showCommunityLayer ? 'デモ表示中' : 'デモを表示'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      <View
-        style={[
-          styles.workspace,
-          isPortrait && styles.workspacePortrait,
-        ]}>
+      <View style={[styles.workspace, isPortrait && styles.workspacePortrait]}>
         {!isPortrait ? (
           <GlobalNavRail
             activeTab={activeNavTab}
@@ -340,19 +395,25 @@ export function MapScreen({
             ref={mapRef}
             provider={useGoogleMapsProvider ? PROVIDER_GOOGLE : undefined}
             style={StyleSheet.absoluteFill}
-            initialRegion={getInitialRegionForMode('roaster')}
-            customMapStyle={
-              useGoogleMapsProvider ? COFFEE_DARK_MAP_STYLE : undefined
+            initialRegion={
+              initial?.currentRegion ?? getInitialRegionForMode('roaster')
             }
-            userInterfaceStyle="dark"
+            customMapStyle={
+              useGoogleMapsProvider && APP_THEME.mode === 'dark' ? COFFEE_DARK_MAP_STYLE : undefined
+            }
+            userInterfaceStyle={APP_THEME.mode}
             showsCompass={false}
             showsMyLocationButton={false}
             toolbarEnabled={false}
-            onRegionChangeComplete={handleRegionChangeComplete}>
+            onRegionChangeComplete={handleRegionChangeComplete}
+          >
             {pins.map(pin => {
               const isSelected = selectedPin?.id === pin.id;
               return (
                 <Marker
+                  accessibilityLabel={
+                    pin.title + '、' + pin.sessions.length + '件'
+                  }
                   key={pin.id}
                   coordinate={{
                     latitude: pin.displayLatitude,
@@ -361,22 +422,25 @@ export function MapScreen({
                   title={pin.title}
                   description={pin.subtitle}
                   tracksViewChanges={isSelected}
-                  onPress={() => handleSelectPin(pin)}>
+                  onPress={() => handleSelectPin(pin)}
+                >
                   <View style={styles.markerWrapper}>
                     <View
                       style={[
                         pin.kind === 'self'
                           ? styles.pinSelf
                           : pin.kind === 'cluster'
-                            ? styles.pinCluster
-                            : styles.pinCommunity,
+                          ? styles.pinCluster
+                          : styles.pinCommunity,
                         isSelected && styles.pinSelectedOutline,
-                      ]}>
+                      ]}
+                    >
                       <Text
                         style={[
                           styles.pinCountText,
                           pin.kind === 'cluster' && styles.pinClusterText,
-                        ]}>
+                        ]}
+                      >
                         {pin.kind === 'cluster'
                           ? `+${pin.sessions.length}`
                           : pin.sessions.length}
@@ -394,7 +458,10 @@ export function MapScreen({
           </MapView>
 
           {/* Top-Left Legend, Journey Stats (§09.9) & Country/Process Filters */}
-          <View style={styles.legendCard}>
+          <ScrollView
+            style={styles.legendCard}
+            contentContainerStyle={styles.legendContent}
+          >
             <View style={styles.journeyStatsRow}>
               <Text style={styles.journeyStatPill}>
                 抽出 {journeyStats.totalBrews}
@@ -406,36 +473,27 @@ export function MapScreen({
                 原産国 {journeyStats.uniqueCountries}
               </Text>
             </View>
-            <View style={styles.legendRow}>
-              <View style={styles.legendDotSelf} />
-              <Text style={styles.legendText}>
-                自分の記録 ({ownPinCount}地点)
-              </Text>
-            </View>
-            <View style={styles.legendRow}>
-              <View style={styles.legendDotCommunity} />
-              <Text style={styles.legendText}>
-                サンプル公開記録・デモ (Zoom {zoomLevel}x
-                {showCommunityLayer &&
-                zoomLevel < COMMUNITY_INDIVIDUAL_ZOOM_THRESHOLD
-                  ? '・クラスター集約中'
-                  : ''}
-                )
-              </Text>
-            </View>
+            <Text style={styles.legendText}>
+              {showCommunityLayer
+                ? 'サンプル記録のみ'
+                : '自分の記録　' + ownPinCount + '地点'}
+            </Text>
             {filterOptions.countries.length > 0 ||
             filterOptions.processes.length > 0 ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterChipsRow}>
+                contentContainerStyle={styles.filterChipsRow}
+              >
                 {selectedCountry || selectedProcess ? (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     style={styles.filterClearChip}
                     onPress={() => {
                       setSelectedCountry(null);
                       setSelectedProcess(null);
-                    }}>
+                    }}
+                  >
                     <Text style={styles.filterClearText}>× 解除</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -443,6 +501,7 @@ export function MapScreen({
                   const active = selectedCountry === c;
                   return (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={`c_${c}`}
                       style={[
                         styles.filterChip,
@@ -450,12 +509,14 @@ export function MapScreen({
                       ]}
                       onPress={() =>
                         setSelectedCountry(prev => (prev === c ? null : c))
-                      }>
+                      }
+                    >
                       <Text
                         style={[
                           styles.filterChipText,
                           active && styles.filterChipTextActive,
-                        ]}>
+                        ]}
+                      >
                         {c}
                       </Text>
                     </TouchableOpacity>
@@ -465,6 +526,7 @@ export function MapScreen({
                   const active = selectedProcess === p;
                   return (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={`p_${p}`}
                       style={[
                         styles.filterChip,
@@ -472,12 +534,14 @@ export function MapScreen({
                       ]}
                       onPress={() =>
                         setSelectedProcess(prev => (prev === p ? null : p))
-                      }>
+                      }
+                    >
                       <Text
                         style={[
                           styles.filterChipText,
                           active && styles.filterChipTextActive,
-                        ]}>
+                        ]}
+                      >
                         {p}
                       </Text>
                     </TouchableOpacity>
@@ -487,23 +551,21 @@ export function MapScreen({
             ) : null}
             {ownPinCount === 0 && !showCommunityLayer ? (
               <Text style={styles.emptyMapHint}>
-                CAMERAで豆袋OCR＋録画すると自分のピンが蓄積されます。右上の「自分の記録のみ」から公開レイヤーも試せます。
+                位置を確認できた記録だけを地図に表示します。絞り込みや豆情報を確認してください。
               </Text>
             ) : null}
-          </View>
+          </ScrollView>
 
           {/* Top-Right Zoom Controls */}
           <View style={styles.zoomControls}>
-            <TouchableOpacity style={styles.zoomBtn} onPress={handleZoomIn}>
-              <Text style={styles.zoomBtnText}>＋</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.zoomBtn} onPress={handleZoomOut}>
-              <Text style={styles.zoomBtnText}>−</Text>
-            </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               style={styles.zoomResetBtn}
-              onPress={handleResetRegion}>
-              <Text style={styles.zoomResetText}>復帰</Text>
+              onPress={handleResetRegion}
+            >
+              <Text maxFontSizeMultiplier={1.5} style={styles.zoomResetText}>
+                全体
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -515,70 +577,77 @@ export function MapScreen({
                 sheetMode === 'full'
                   ? styles.bottomSheetFull
                   : styles.bottomSheetHalf,
-              ]}>
-              <View style={styles.sheetHeader}>
-                <View style={styles.sheetTitleGroup}>
-                  <View style={styles.sheetOwnerRow}>
-                    <View
-                      style={[
-                        styles.ownerBadge,
-                        selectedPin.kind === 'self'
-                          ? styles.ownerBadgeSelf
-                          : styles.ownerBadgeCommunity,
-                      ]}>
-                      <Text style={styles.ownerBadgeText}>
-                        {selectedPin.kind === 'self'
-                          ? '自分の記録'
-                          : 'サンプル公開記録 (デモ)'}
-                      </Text>
+              ]}
+            >
+              <ScrollView contentContainerStyle={styles.sheetListContent}>
+                <View style={styles.sheetHeader}>
+                  <View style={styles.sheetTitleGroup}>
+                    <View style={styles.sheetOwnerRow}>
+                      <View
+                        style={[
+                          styles.ownerBadge,
+                          selectedPin.kind === 'self'
+                            ? styles.ownerBadgeSelf
+                            : styles.ownerBadgeCommunity,
+                        ]}
+                      >
+                        <Text style={styles.ownerBadgeText}>
+                          {selectedPin.kind === 'self'
+                            ? '自分の記録'
+                            : 'サンプル公開記録 (デモ)'}
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={styles.precisionBadge}>
-                      精度: {selectedPin.location.precision.toUpperCase()}
+                    <Text style={styles.sheetTitle} numberOfLines={1}>
+                      {selectedPin.title}
+                    </Text>
+                    <Text style={styles.sheetSubtitle}>
+                      {selectedPin.subtitle} • {sortedPinSessions.length}
+                      件の抽出記録
                     </Text>
                   </View>
-                  <Text style={styles.sheetTitle} numberOfLines={1}>
-                    {selectedPin.title}
-                  </Text>
-                  <Text style={styles.sheetSubtitle}>
-                    {selectedPin.subtitle} • {sortedPinSessions.length}件の抽出記録
-                  </Text>
+
+                  <View style={styles.sheetActions}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.sheetMiniBtn}
+                      onPress={() =>
+                        setSortOrder(prev =>
+                          prev === 'newest' ? 'oldest' : 'newest',
+                        )
+                      }
+                    >
+                      <Text style={styles.sheetMiniBtnText}>
+                        {sortOrder === 'newest' ? '新しい順 ↓' : '古い順 ↑'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.sheetMiniBtn}
+                      onPress={() =>
+                        setSheetMode(prev =>
+                          prev === 'half' ? 'full' : 'half',
+                        )
+                      }
+                    >
+                      <Text style={styles.sheetMiniBtnText}>
+                        {sheetMode === 'half' ? '広げる ▲' : '縮める ▼'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="詳細を閉じる"
+                      style={styles.sheetCloseBtn}
+                      onPress={() => {
+                        setSheetMode('closed');
+                        setSelectedPinId(null);
+                      }}
+                    >
+                      <Text style={styles.sheetCloseText}>×</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
-                <View style={styles.sheetActions}>
-                  <TouchableOpacity
-                    style={styles.sheetMiniBtn}
-                    onPress={() =>
-                      setSortOrder(prev =>
-                        prev === 'newest' ? 'oldest' : 'newest',
-                      )
-                    }>
-                    <Text style={styles.sheetMiniBtnText}>
-                      {sortOrder === 'newest' ? '新しい順 ↓' : '古い順 ↑'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.sheetMiniBtn}
-                    onPress={() =>
-                      setSheetMode(prev => (prev === 'half' ? 'full' : 'half'))
-                    }>
-                    <Text style={styles.sheetMiniBtnText}>
-                      {sheetMode === 'half' ? 'FULL 展開 ▲' : 'HALF 縮小 ▼'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.sheetCloseBtn}
-                    onPress={() => {
-                      setSheetMode('closed');
-                      setSelectedPinId(null);
-                    }}>
-                    <Text style={styles.sheetCloseText}>×</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.sheetListContent}>
                 {sortedPinSessions.map(session => {
                   const flow = summarizeFlowStats(session);
                   return (
@@ -609,12 +678,18 @@ export function MapScreen({
                           </Text>
                           <Text style={styles.sheetDate}>
                             {formatDate(session.recordedAtIso)}
-                            {session.authorName ? ` • ${session.authorName}` : ''}
+                            {session.authorName
+                              ? ` • ${session.authorName}`
+                              : ''}
                           </Text>
                         </View>
                         <Text style={styles.sheetStats}>
                           粉{' '}
-                          {formatNullableMetric(session.recipe.doseGrams, 'g', 0)}{' '}
+                          {formatNullableMetric(
+                            session.recipe.doseGrams,
+                            'g',
+                            0,
+                          )}{' '}
                           / 湯{' '}
                           {formatNullableMetric(
                             session.recipe.totalWaterGrams,
@@ -634,10 +709,10 @@ export function MapScreen({
 
                       {session.owner === 'self' ? (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           style={styles.openDetailBtn}
-                          onPress={() =>
-                            onOpenSessionDetail(session.sessionId)
-                          }>
+                          onPress={() => onOpenSessionDetail(session.sessionId)}
+                        >
                           <Text style={styles.openDetailText}>詳細 →</Text>
                         </TouchableOpacity>
                       ) : null}
@@ -657,17 +732,18 @@ export function MapScreen({
           />
         ) : null}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (APP_THEME: Palette) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: APP_THEME.black,
   },
   topHeader: {
-    height: 50,
+    minHeight: 56,
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -684,7 +760,7 @@ const styles = StyleSheet.create({
   },
   brandSub: {
     color: APP_THEME.textMuted,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 1.1,
     marginTop: 2,
@@ -699,6 +775,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   ovalSegmentBtn: {
+    justifyContent: 'center',
+    minHeight: 44,
     paddingHorizontal: 18,
     paddingVertical: 5,
     borderRadius: 999,
@@ -708,13 +786,15 @@ const styles = StyleSheet.create({
   },
   ovalSegmentText: {
     color: APP_THEME.textMuted,
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   ovalSegmentTextActive: {
     color: '#FFFFFF',
   },
   layerToggleBtn: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: APP_THEME.surface2,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -728,7 +808,7 @@ const styles = StyleSheet.create({
   },
   layerToggleText: {
     color: APP_THEME.beige,
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   layerToggleTextOn: {
@@ -745,12 +825,10 @@ const styles = StyleSheet.create({
   mapViewport: {
     flex: 1,
     position: 'relative',
-    backgroundColor: '#1B1916',
+    backgroundColor: APP_THEME.mode === 'light' ? APP_THEME.surface2 : '#1B1916',
     overflow: 'hidden',
   },
-  markerWrapper: {
-    alignItems: 'center',
-  },
+  markerWrapper: { minWidth: 44, minHeight: 44, alignItems: 'center' },
   pinSelf: {
     width: 28,
     height: 28,
@@ -787,7 +865,7 @@ const styles = StyleSheet.create({
   },
   pinCountText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '800',
     fontFamily: 'Courier',
   },
@@ -797,7 +875,7 @@ const styles = StyleSheet.create({
   pinLabelPill: {
     marginTop: 2,
     maxWidth: 118,
-    backgroundColor: 'rgba(25, 25, 23, 0.88)',
+    backgroundColor: APP_THEME.overlay,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
     paddingHorizontal: 5,
@@ -806,20 +884,20 @@ const styles = StyleSheet.create({
   },
   pinLabelText: {
     color: APP_THEME.ivory,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '700',
   },
+  legendContent: { padding: 10, gap: 6 },
   legendCard: {
+    maxHeight: '34%',
     position: 'absolute',
     top: 10,
     left: 12,
-    maxWidth: 260,
-    backgroundColor: 'rgba(25, 25, 23, 0.88)',
+    right: 72,
+    backgroundColor: APP_THEME.overlay,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
     borderRadius: 6,
-    padding: 8,
-    gap: 4,
   },
   legendRow: {
     flexDirection: 'row',
@@ -840,13 +918,12 @@ const styles = StyleSheet.create({
   },
   legendText: {
     color: APP_THEME.beige,
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '700',
   },
   emptyMapHint: {
     color: APP_THEME.textMuted,
-    fontSize: 8.5,
-    lineHeight: 13,
+    fontSize: 13,
     marginTop: 2,
   },
   zoomControls: {
@@ -856,9 +933,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   zoomBtn: {
-    width: 34,
-    height: 30,
-    backgroundColor: 'rgba(25, 25, 23, 0.9)',
+    width: 44,
+    height: 44,
+    backgroundColor: APP_THEME.mode === 'light' ? APP_THEME.overlay : 'rgba(25, 25, 23, 0.9)',
     borderWidth: 1,
     borderColor: APP_THEME.edge,
     borderRadius: 5,
@@ -871,7 +948,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   zoomResetBtn: {
-    width: 34,
+    minWidth: 48,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 5,
     backgroundColor: APP_THEME.beige,
     borderRadius: 5,
@@ -879,7 +958,7 @@ const styles = StyleSheet.create({
   },
   zoomResetText: {
     color: APP_THEME.black,
-    fontSize: 8.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   bottomSheet: {
@@ -887,7 +966,7 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     bottom: 0,
-    backgroundColor: 'rgba(31, 29, 26, 0.97)',
+    backgroundColor: APP_THEME.sheet,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     borderWidth: 1,
@@ -904,6 +983,7 @@ const styles = StyleSheet.create({
     height: '86%',
   },
   sheetHeader: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
@@ -913,10 +993,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 8,
   },
-  sheetTitleGroup: {
-    flex: 1,
-    gap: 2,
-  },
+  sheetTitleGroup: { width: '100%', gap: 2 },
   sheetOwnerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -935,29 +1012,32 @@ const styles = StyleSheet.create({
   },
   ownerBadgeText: {
     color: '#FFFFFF',
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '800',
   },
   precisionBadge: {
     color: APP_THEME.textMuted,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '700',
   },
   sheetTitle: {
     color: APP_THEME.ivory,
-    fontSize: 13.5,
+    fontSize: 17,
     fontWeight: '800',
   },
   sheetSubtitle: {
     color: APP_THEME.beige,
-    fontSize: 9.5,
+    fontSize: 13,
   },
   sheetActions: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   sheetMiniBtn: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: APP_THEME.surface2,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -967,12 +1047,12 @@ const styles = StyleSheet.create({
   },
   sheetMiniBtnText: {
     color: APP_THEME.ivory,
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '700',
   },
   sheetCloseBtn: {
-    width: 24,
-    height: 24,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: APP_THEME.charcoal,
     alignItems: 'center',
@@ -988,6 +1068,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   sheetRecordRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1014,12 +1095,12 @@ const styles = StyleSheet.create({
   },
   sheetThumbText: {
     color: APP_THEME.acidLime,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '800',
   },
   sheetThumbSub: {
     color: APP_THEME.ivory,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
     fontFamily: 'Courier',
   },
@@ -1036,24 +1117,26 @@ const styles = StyleSheet.create({
   sheetBeanName: {
     flex: 1,
     color: APP_THEME.ivory,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
   },
   sheetDate: {
     color: APP_THEME.textMuted,
-    fontSize: 8.5,
+    fontSize: 13,
     fontFamily: 'Courier',
   },
   sheetStats: {
     color: APP_THEME.beige,
-    fontSize: 9.5,
+    fontSize: 13,
     fontFamily: 'Courier',
   },
   sheetMemo: {
     color: APP_THEME.textMuted,
-    fontSize: 9.5,
+    fontSize: 13,
   },
   openDetailBtn: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: APP_THEME.cobalt,
     paddingHorizontal: 9,
     paddingVertical: 6,
@@ -1061,7 +1144,7 @@ const styles = StyleSheet.create({
   },
   openDetailText: {
     color: '#FFFFFF',
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   journeyStatsRow: {
@@ -1075,7 +1158,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: APP_THEME.edge,
     color: APP_THEME.acidLime,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '800',
     fontFamily: 'Courier',
     paddingHorizontal: 5,
@@ -1089,6 +1172,8 @@ const styles = StyleSheet.create({
     paddingTop: 3,
   },
   filterChip: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: APP_THEME.surface2,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1102,7 +1187,7 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     color: APP_THEME.beige,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '700',
   },
   filterChipTextActive: {
@@ -1110,6 +1195,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   filterClearChip: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: APP_THEME.vermilion,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -1117,7 +1204,9 @@ const styles = StyleSheet.create({
   },
   filterClearText: {
     color: '#FFFFFF',
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '800',
   },
 });
+
+const useStyles = createThemedStyles(makeStyles);

@@ -1,6 +1,14 @@
+import { navigationSymbols } from '../feedback';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { APP_THEME } from '../theme';
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { createThemedStyles, Palette, useAppTheme } from '../theme';
 
 /**
  * アプリケーションの4つの主要画面（設計書 §02.1 準拠）
@@ -21,10 +29,10 @@ export interface GlobalNavRailProps {
 }
 
 const GLOBAL_TABS: readonly { id: GlobalNavTab; label: string }[] = [
-  { id: 'camera', label: 'CAMERA' },
-  { id: 'library', label: 'MEDIA/REC' },
-  { id: 'map', label: 'MAP' },
-  { id: 'settings', label: 'SETTINGS' },
+  { id: 'camera', label: '撮影' },
+  { id: 'library', label: 'ライブラリ' },
+  { id: 'map', label: '地図' },
+  { id: 'settings', label: '設定' },
 ] as const;
 
 function NavTabIcon({
@@ -34,15 +42,34 @@ function NavTabIcon({
   id: GlobalNavTab;
   active: boolean;
 }): React.JSX.Element {
-  const strokeColor = active ? APP_THEME.ivory : APP_THEME.textMuted;
+  const styles = useStyles();
+  const APP_THEME = useAppTheme();
+  const [icons, setIcons] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    let mounted = true;
+    navigationSymbols()?.then(map => {
+      if (mounted) setIcons(map);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const strokeColor = active ? APP_THEME.onCobalt : APP_THEME.textMuted;
 
+  if (icons[id])
+    return (
+      <Image
+        accessible={false}
+        source={{ uri: icons[id] }}
+        resizeMode="contain"
+        style={[styles.symbol, { tintColor: strokeColor }]}
+      />
+    );
   switch (id) {
     case 'camera':
       return (
         <View style={styles.iconCanvas}>
-          <View
-            style={[styles.cameraTopBump, { borderColor: strokeColor }]}
-          />
+          <View style={[styles.cameraTopBump, { borderColor: strokeColor }]} />
           <View style={[styles.cameraBody, { borderColor: strokeColor }]}>
             <View style={[styles.cameraLens, { borderColor: strokeColor }]} />
           </View>
@@ -81,10 +108,7 @@ function NavTabIcon({
       return (
         <View style={styles.iconCanvas}>
           <View
-            style={[
-              styles.gearToothVertical,
-              { backgroundColor: strokeColor },
-            ]}
+            style={[styles.gearToothVertical, { backgroundColor: strokeColor }]}
           />
           <View
             style={[
@@ -111,6 +135,7 @@ export function GlobalNavRail({
   layout = 'rail',
   bottomSlot,
 }: GlobalNavRailProps): React.JSX.Element {
+  const styles = useStyles();
   if (layout === 'bottom-bar') {
     return (
       <View style={styles.bottomBar}>
@@ -119,21 +144,22 @@ export function GlobalNavRail({
           return (
             <TouchableOpacity
               key={tab.id}
-              accessibilityRole="button"
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
               accessibilityLabel={tab.label}
               activeOpacity={0.78}
-              style={[
-                styles.bottomBarTab,
-                isSelected && styles.railTabActive,
-              ]}
-              onPress={() => onSelectTab(tab.id)}>
+              style={[styles.bottomBarTab, isSelected && styles.railTabActive]}
+              onPress={() => onSelectTab(tab.id)}
+            >
               <NavTabIcon id={tab.id} active={isSelected} />
               <Text
                 style={[
                   styles.railTabLabel,
                   isSelected && styles.railTabLabelActive,
                 ]}
-                numberOfLines={1}>
+                maxFontSizeMultiplier={1.3}
+                numberOfLines={2}
+              >
                 {tab.label}
               </Text>
             </TouchableOpacity>
@@ -145,44 +171,55 @@ export function GlobalNavRail({
 
   return (
     <View style={styles.rail}>
-      <View style={styles.navTabsGroup}>
-        {GLOBAL_TABS.map(tab => {
-          const isSelected = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              accessibilityRole="button"
-              accessibilityLabel={tab.label}
-              activeOpacity={0.78}
-              style={[styles.railTab, isSelected && styles.railTabActive]}
-              onPress={() => onSelectTab(tab.id)}>
-              <NavTabIcon id={tab.id} active={isSelected} />
-              <Text
-                style={[
-                  styles.railTabLabel,
-                  isSelected && styles.railTabLabelActive,
-                ]}
-                numberOfLines={1}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.railBody}
+      >
+        <View style={styles.navTabsGroup}>
+          {GLOBAL_TABS.map(tab => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={tab.label}
+                activeOpacity={0.78}
+                style={[styles.railTab, isSelected && styles.railTabActive]}
+                onPress={() => onSelectTab(tab.id)}
+              >
+                <NavTabIcon id={tab.id} active={isSelected} />
+                <Text
+                  style={[
+                    styles.railTabLabel,
+                    isSelected && styles.railTabLabelActive,
+                  ]}
+                  maxFontSizeMultiplier={1.3}
+                  numberOfLines={2}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-      {bottomSlot ? (
-        <>
-          <View style={styles.railRule} />
-          <View style={styles.bottomSlotContainer}>{bottomSlot}</View>
-        </>
-      ) : (
-        <View style={styles.emptySpacer} />
-      )}
+        {bottomSlot ? (
+          <>
+            <View style={styles.railRule} />
+            <View style={styles.bottomSlotContainer}>{bottomSlot}</View>
+          </>
+        ) : (
+          <View style={styles.emptySpacer} />
+        )}
+      </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (APP_THEME: Palette) => StyleSheet.create({
+  symbol: { width: 22, height: 20 },
+  railBody: { alignItems: 'center', paddingBottom: 12 },
   rail: {
     width: 82,
     backgroundColor: APP_THEME.surface0,
@@ -196,8 +233,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   railTab: {
-    width: 68,
-    height: 36,
+    width: 76,
+    minHeight: 44,
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
@@ -209,6 +246,8 @@ const styles = StyleSheet.create({
   iconCanvas: {
     width: 16,
     height: 14,
+    transform: [{ scale: 1.25 }],
+    marginVertical: 3,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -308,12 +347,12 @@ const styles = StyleSheet.create({
   },
   railTabLabel: {
     color: APP_THEME.textMuted,
-    fontSize: 7.5,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   railTabLabelActive: {
-    color: APP_THEME.ivory,
+    color: APP_THEME.onCobalt,
   },
   railRule: {
     width: 40,
@@ -322,7 +361,6 @@ const styles = StyleSheet.create({
     marginVertical: 6,
   },
   bottomSlotContainer: {
-    flex: 1,
     width: '100%',
     alignItems: 'center',
   },
@@ -330,7 +368,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bottomBar: {
-    height: 58,
+    minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -341,7 +379,7 @@ const styles = StyleSheet.create({
   },
   bottomBarTab: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -349,3 +387,5 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
 });
+
+const useStyles = createThemedStyles(makeStyles);

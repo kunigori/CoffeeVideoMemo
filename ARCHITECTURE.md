@@ -61,7 +61,7 @@ CoffeeVideoMemo/
 ├── scripts/
 │   ├── apply-patches.js                        # postinstall パッチ適用（※失敗時非ゼロ終了化が Phase B 課題）
 │   └── validate-coffee-master.js               # coffee-master/ 自動検証
-├── coffee-master/                              # 正規化マスター（193ロースター・227拠点OSM座標付・83産地・8商品・30国）
+├── coffee-master/                              # 正規化マスター（件数は metadata.json 参照。拠点座標の出典は各 location.sourceUrl、調査記録は roaster-sources.md 参照）
 ├── ml/                                         # 器具分類 TFLite 学習・検証・配置ツール＋初版 .tflite 2本
 ├── patches/
 │   └── react-native-vision-camera+4.5.3.patch  # VisionCamera v4 拡張パッチ（※要同期修復）

@@ -1,8 +1,11 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Camera } from 'react-native-vision-camera';
+import { TopStatusHud } from '../src/features/camera/components/TopStatusHud';
+import { APP_THEME, LIGHT_THEME } from '../src/shared/theme';
+import { Alert, StyleSheet, Text, TextInput } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import Video from 'react-native-video';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   getDefaultBeanCatalog,
   type CoffeeBeanCatalogEntry,
@@ -10,6 +13,7 @@ import {
 import {
   BrewSession,
   createBrewSessionFromCapture,
+  addProcessEventByUser,
   updateSessionBeanSnapshotDetails,
 } from '../src/domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../src/domain/communityBrewSamples';
@@ -50,7 +54,9 @@ function collectText(renderer: ReactTestRenderer.ReactTestRenderer): string {
       const children = node.props.children;
       if (Array.isArray(children)) {
         return children
-          .map(c => (typeof c === 'string' || typeof c === 'number' ? String(c) : ''))
+          .map(c =>
+            typeof c === 'string' || typeof c === 'number' ? String(c) : '',
+          )
           .join('');
       }
       return typeof children === 'string' || typeof children === 'number'
@@ -106,19 +112,309 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     jest.restoreAllMocks();
   });
 
+  it('初回は操作後にカメラだけを許可し、マイクは要求しない', async () => {
+    const cam = jest
+      .spyOn(Camera, 'getCameraPermissionStatus')
+      .mockReturnValue('not-determined');
+    const mic = jest
+      .spyOn(Camera, 'getMicrophonePermissionStatus')
+      .mockReturnValue('not-determined');
+    const request = jest
+      .spyOn(Camera, 'requestCameraPermission')
+      .mockResolvedValue('granted');
+    const audio = jest
+      .spyOn(Camera, 'requestMicrophonePermission')
+      .mockResolvedValue('granted');
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    try {
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(<CameraScreen />);
+      });
+      expect(request).not.toHaveBeenCalled();
+      await ReactTestRenderer.act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: 'カメラを開く' })
+          .props.onPress();
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(audio).not.toHaveBeenCalled();
+    } finally {
+      await ReactTestRenderer.act(async () => renderer.unmount());
+      cam.mockRestore();
+      mic.mockRestore();
+      request.mockRestore();
+      audio.mockRestore();
+    }
+  });
+
+  it('重量は表示専用で、ゼロ操作と接続ボタンが独立する', async () => {
+    const tare = jest.fn();
+    const connect = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const hud = (live: boolean) => (
+      <TopStatusHud
+        isRecording={false}
+        elapsedMs={0}
+        aeLockState="unlocked"
+        scaleConnectionState="connected"
+        onTare={tare}
+        onPressScaleBadge={connect}
+        scaleSnapshot={
+          live
+            ? {
+                weightGrams: 123.4,
+                flowRateGramsPerSec: 2.1,
+                isStable: true,
+                batteryPercent: null,
+                autoPourPhase: 'idle',
+                autoPourIndex: 0,
+              }
+            : undefined
+        }
+      />
+    );
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(hud(true));
+    });
+    const metric = renderer.root
+      .findAllByType(Text)
+      .find(t => t.props.children.includes('123.4'));
+    expect(metric).toBeDefined();
+    expect(metric?.props.onPress).toBeUndefined();
+    const zero = renderer.root.findAll(
+      n =>
+        n.props.accessibilityRole === 'button' &&
+        n.findAllByType(Text).some(t => t.props.children === 'ゼロにする'),
+    )[0];
+    zero.props.onPress();
+    expect(tare).toHaveBeenCalledTimes(1);
+    expect(connect).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => renderer.update(hud(false)));
+    expect(collectText(renderer)).not.toContain('ゼロにする');
+    expect(collectText(renderer)).toContain('受信停止');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('未保存のメモは別の記録と混ざらずタブ復帰後も残る。公開操作は表示しない', async () => {
+    const memory = new Map();
+    const first = buildSampleSession();
+    const second = buildSampleSession({ sessionId: 'second' });
+    const save = jest.fn().mockResolvedValue(undefined);
+    const screen = (s: BrewSession) => (
+      <LibraryScreen
+        memory={memory}
+        activeNavTab="library"
+        sessions={[s]}
+        initialSubMode="record"
+        onUpdateSession={save}
+        onSelectNavTab={jest.fn()}
+      />
+    );
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const open = async (s: BrewSession) => {
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(screen(s));
+      });
+      await ReactTestRenderer.act(async () =>
+        renderer.root
+          .findByProps({ accessibilityLabel: 'メモを編集' })
+          .props.onPress(),
+      );
+      expect(collectText(renderer)).not.toContain('公開設定');
+      return renderer.root.findAllByType(TextInput)[0];
+    };
+    const field = await open(first);
+    await ReactTestRenderer.act(async () =>
+      field.props.onChangeText('カカオの余韻'),
+    );
+    await ReactTestRenderer.act(async () => renderer.unmount());
+    expect((await open(second)).props.value).not.toBe('カカオの余韻');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+    expect((await open(first)).props.value).toBe('カカオの余韻');
+    expect(save).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'メモを保存' })
+        .props.onPress(),
+    );
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: first.sessionId,
+        memo: expect.objectContaining({ tastingNotes: 'カカオの余韻' }),
+        publication: first.publication,
+      }),
+    );
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('注湯記録の閲覧と編集を分離し、未保存確認・投の削除確認・ミリ秒精度を維持する', async () => {
+    const session = buildSampleSession({
+      pourEvents: [
+        {
+          pourIndex: 1,
+          label: 'POUR 1',
+          startMs: 5123,
+          endMs: 20789,
+          pouredGrams: 45,
+        },
+      ],
+    });
+    const save = jest.fn().mockResolvedValue(undefined);
+    const alerts = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <LibraryScreen
+          activeNavTab="library"
+          sessions={[session]}
+          initialSubMode="record"
+          onUpdateSession={save}
+          onSelectNavTab={jest.fn()}
+        />,
+      );
+    });
+    const field = (accessibilityLabel: string) =>
+      renderer.root.findByProps({ accessibilityLabel });
+    const tap = (label: string) =>
+      ReactTestRenderer.act(async () => {
+        await field(label).props.onPress();
+      });
+    const confirm = () =>
+      ReactTestRenderer.act(async () => {
+        await alerts.mock.calls
+          .at(-1)?.[2]
+          ?.find(button => button.style === 'destructive')
+          ?.onPress?.();
+      });
+    expect(collectText(renderer)).toContain('00:05');
+    expect(collectText(renderer)).not.toContain('POUR 1');
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
+    await tap('注湯記録を編集');
+    expect(field('1投目の開始秒').props.value).toBe('5.123');
+    await tap('1投目を削除');
+    expect(alerts.mock.calls[0]?.[0]).toContain('削除');
+    expect(save).not.toHaveBeenCalled();
+    await confirm();
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
+    await tap('キャンセル');
+    expect(alerts.mock.calls[1]?.[0]).toContain('未保存');
+    await confirm();
+    expect(save).not.toHaveBeenCalled();
+    await tap('注湯記録を編集');
+    await ReactTestRenderer.act(async () =>
+      field('1投目の注湯量').props.onChangeText('46.5'),
+    );
+    await tap('注湯記録の変更を保存');
+    expect(save.mock.calls[0][0].pourEvents[0]).toMatchObject({
+      startMs: 5123,
+      endMs: 20789,
+      pouredGrams: 46.5,
+    });
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
+    await tap('再生位置を5秒進める');
+    await tap('現在位置から映像を見る');
+    expect(field('再生位置シークバー').props.accessibilityValue.now).toBe(
+      session.timing.brewStartOffsetMs + 5000,
+    );
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('工程の日本語表示、行からのシーク、編集時の保存失敗・再試行と削除確認', async () => {
+    const session = addProcessEventByUser(buildSampleSession(), {
+      eventType: 'tare',
+      startMs: 1234,
+      endMs: 2567,
+      deltaWeightGrams: null,
+    });
+    const save = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('full'))
+      .mockResolvedValue(undefined);
+    const alerts = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <LibraryScreen
+          activeNavTab="library"
+          sessions={[session]}
+          initialSubMode="record"
+          onUpdateSession={save}
+          onSelectNavTab={jest.fn()}
+        />,
+      );
+    });
+    const field = (accessibilityLabel: string) =>
+      renderer.root.findByProps({ accessibilityLabel });
+    const tap = (label: string) =>
+      ReactTestRenderer.act(async () => {
+        await field(label).props.onPress();
+      });
+    await tap('抽出工程');
+    expect(collectText(renderer)).toContain('ゼロ点設定');
+    expect(collectText(renderer)).not.toMatch(
+      /Tare|user_entered|measured|estimated/,
+    );
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'ゼロ点設定を削除' }),
+    ).toHaveLength(0);
+    await tap('抽出工程を編集');
+    await tap('ゼロ点設定を編集');
+    expect(field('工程の開始秒').props.value).toBe('1.234');
+    await ReactTestRenderer.act(async () =>
+      field('工程の開始秒').props.onChangeText('1.567'),
+    );
+    await tap('編集した工程イベントを保存');
+    expect(alerts.mock.calls[0]?.[0]).toBe('保存できません');
+    expect(field('工程の開始秒').props.value).toBe('1.567');
+    await tap('編集した工程イベントを保存');
+    expect(save.mock.calls[1][0].processEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'tare',
+          startMs: 1567,
+          endMs: 2567,
+        }),
+      ]),
+    );
+    await tap('抽出工程を編集');
+    await tap('ゼロ点設定を削除');
+    expect(save).toHaveBeenCalledTimes(2);
+    await ReactTestRenderer.act(async () => {
+      await alerts.mock.calls[1]?.[2]
+        ?.find(button => button.style === 'destructive')
+        ?.onPress?.();
+    });
+    expect(save.mock.calls[2][0].processEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ eventType: 'tare', deletedByUser: true }),
+      ]),
+    );
+    const jump = renderer.root
+      .findAllByProps({ accessibilityHint: 'この工程から映像を見る' })
+      .find(node =>
+        node.findAllByType(Text).some(t => t.props.children === 'ゼロ点設定'),
+      );
+    await ReactTestRenderer.act(async () => jump!.props.onPress());
+    expect(field('再生位置シークバー').props.accessibilityValue.now).toBe(1234);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
   it('LibraryScreen: MEDIA再生コントロール(−5s/＋5s/共有)とRECORD削除確認ダイアログが動作する', async () => {
-    const base = updateSessionBeanSnapshotDetails(buildSampleSession(), {lotNumber: 'existing-lot'});
+    const base = updateSessionBeanSnapshotDetails(buildSampleSession(), {
+      lotNumber: 'existing-lot',
+    });
     const sessionWithExport: BrewSession = {
       ...base,
       video: {
         ...base.video,
-        exportedPath: 'file:///Documents/BrewSessions/brew_integration_001/export.mp4',
+        exportedPath:
+          'file:///Documents/BrewSessions/brew_integration_001/export.mp4',
       },
     };
     const second = buildSampleSession({
       sessionId: 'brew_integration_002',
-      beans: {...base.beans, displaySummary: '別の抽出セッション'},
-      video: {...base.video, localPath: '/tmp/second.mp4'},
+      beans: { ...base.beans, displaySummary: '別の抽出セッション' },
+      video: { ...base.video, localPath: '/tmp/second.mp4' },
     });
     const onUpdate = jest.fn().mockResolvedValue(undefined);
     const onDelete = jest.fn().mockResolvedValue(undefined);
@@ -144,30 +440,72 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     });
 
     const mediaText = collectText(renderer);
+    const bar = () =>
+      renderer.root.findAllByProps({
+        accessibilityLabel: '再生位置シークバー',
+      })[0];
+    await ReactTestRenderer.act(async () =>
+      bar().props.onLayout({ nativeEvent: { layout: { width: 100 } } }),
+    );
+    await ReactTestRenderer.act(async () =>
+      bar().props.onResponderMove({ nativeEvent: { locationX: 50 } }),
+    );
+    const { now, max } = bar().props.accessibilityValue;
+    expect(now).toBe(Math.round(max / 2));
+    await ReactTestRenderer.act(async () =>
+      bar().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      }),
+    );
+    expect(bar().props.accessibilityValue.now).toBe(Math.min(max, now + 5000));
     expect(mediaText).toContain('−5s');
     expect(mediaText).toContain('＋5s');
-    expect(renderer.root.findByType(SafeAreaView).props.edges).toEqual(['top', 'bottom']);
-    const upper = renderer.root.findByProps({testID: 'media-video-half'});
-    const lower = renderer.root.findAllByProps({testID: 'media-extraction-half'})[0];
+    expect(renderer.root.findByType(SafeAreaView).props.edges).toEqual([
+      'top',
+      'bottom',
+    ]);
+    const upper = renderer.root.findByProps({ testID: 'media-video-half' });
+    const lower = renderer.root.findAllByProps({
+      testID: 'media-extraction-half',
+    })[0];
     expect(upper.props.style.flexBasis).toBe(0);
     expect(lower.props.style).toEqual(upper.props.style);
     expect(upper.findByType(Video)).toBeDefined();
-    expect(upper.findAllByProps({testID: 'session-carousel'}).length).toBeGreaterThan(0);
-    const carouselChoice = (summary: string) => upper.findAll(node =>
-      node.props.accessibilityRole === 'button' &&
-      typeof node.props.accessibilityLabel === 'string' &&
-      node.props.accessibilityLabel.endsWith(summary),
-    )[0];
+    expect(
+      upper.findAllByProps({ testID: 'session-carousel' }).length,
+    ).toBeGreaterThan(0);
+    const carouselChoice = (summary: string) =>
+      upper.findAll(
+        node =>
+          node.props.accessibilityRole === 'button' &&
+          typeof node.props.accessibilityLabel === 'string' &&
+          node.props.accessibilityLabel.endsWith(summary),
+      )[0];
     await ReactTestRenderer.act(async () => {
       carouselChoice(second.beans.displaySummary).props.onPress();
     });
-    expect(renderer.root.findByType(Video).props.source.uri).toBe('file:///tmp/second.mp4');
-    expect(lower.findAllByType(Text).some(node => node.props.children === second.beans.displaySummary)).toBe(true);
+    expect(renderer.root.findByType(Video).props.source.uri).toBe(
+      'file:///tmp/second.mp4',
+    );
+    expect(
+      carouselChoice(second.beans.displaySummary).props.accessibilityState
+        .selected,
+    ).toBe(true);
+    expect(
+      lower
+        .findAllByType(Text)
+        .some(node => node.props.children === second.beans.displaySummary),
+    ).toBe(false);
+    expect(
+      collectText(renderer).split(second.beans.displaySummary),
+    ).toHaveLength(2);
     await ReactTestRenderer.act(async () => {
       carouselChoice(base.beans.displaySummary).props.onPress();
     });
     await ReactTestRenderer.act(async () => {
-      renderer.root.findByProps({accessibilityLabel: '再生オプション・書き出し'}).props.onPress();
+      renderer.root
+        .findByProps({ accessibilityLabel: '再生オプション・書き出し' })
+        .props.onPress();
     });
     expect(collectText(renderer)).toContain('写真へ保存');
     expect(collectText(renderer)).toContain('共有');
@@ -177,7 +515,9 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
       .findAll(n => typeof n.props?.onPress === 'function')
       .find(n => {
         try {
-          return n.findAllByType(Text).some(t => t.props.children === 'RECORD（データ）');
+          return n
+            .findAllByType(Text)
+            .some(t => t.props.children === '抽出記録');
         } catch {
           return false;
         }
@@ -189,38 +529,54 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     });
 
     const recordText = collectText(renderer);
-    expect(recordText).toContain('取得した情報');
-    expect(recordText).toContain('入力・修正');
+    expect(recordText).toContain('抽出サマリー');
+    expect(recordText).toContain('注湯記録');
+    expect(recordText).toContain('抽出グラフ');
+    expect(recordText).not.toContain('入力・修正');
+    expect(recordText).not.toContain('記録を削除');
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
     expect(recordText).not.toContain('ON-DEVICE ANALYSIS');
     expect(recordText).not.toContain('実測 29.9fps');
     expect(recordText).not.toContain('レシピ・器具を保存');
     await ReactTestRenderer.act(async () => {
-      renderer.root.findByProps({accessibilityLabel: '豆情報'}).props.onPress();
-      renderer.root.findByProps({accessibilityLabel: '抽出の詳細'}).props.onPress();
+      renderer.root
+        .findByProps({ accessibilityLabel: '豆情報を編集' })
+        .props.onPress();
+      renderer.root
+        .findByProps({ accessibilityLabel: '撮影情報' })
+        .props.onPress();
     });
     expect(collectText(renderer)).toContain('実測 29.9fps');
-    expect(collectText(renderer)).toContain('カタログ外の豆を自由入力');
+    expect(collectText(renderer)).toContain('豆名・銘柄');
+    expect(collectText(renderer)).toContain('豆情報を保存');
+    expect(renderer.root.findAllByType(TextInput).length).toBeGreaterThan(2);
     expect(collectText(renderer)).toContain('焙煎日・購入日を保存');
     expect(collectText(renderer)).not.toContain('ロット');
     await ReactTestRenderer.act(async () => {
-      await renderer.root.findByProps({accessibilityLabel: '焙煎日・購入日を保存'}).props.onPress();
+      await renderer.root
+        .findByProps({ accessibilityLabel: '焙煎日・購入日を保存' })
+        .props.onPress();
     });
-    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({
-      beanSnapshot: expect.objectContaining({
-        lotNumber: expect.objectContaining({value: 'existing-lot'}),
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        beanSnapshot: expect.objectContaining({
+          lotNumber: expect.objectContaining({ value: 'existing-lot' }),
+        }),
       }),
-    }));
-
+    );
 
     // 削除ボタン押下 → Alert 確認 → onDeleteSession 呼び出し
     const deleteBtn = renderer.root.findByProps({
-      accessibilityLabel: 'セッション削除',
+      accessibilityLabel: '記録のその他の操作',
     });
     await ReactTestRenderer.act(async () => {
       deleteBtn.props.onPress();
     });
 
-    expect(alertSpy).toHaveBeenCalled();
+    expect(alertSpy.mock.calls.map(call => call[0])).toEqual([
+      '抽出記録',
+      '抽出記録を削除しますか？',
+    ]);
     expect(onDelete).toHaveBeenCalledWith('brew_integration_001');
 
     await ReactTestRenderer.act(async () => {
@@ -245,7 +601,8 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     });
 
     const initialText = collectText(renderer);
-    expect(initialText).toContain('APPLE MAPS (GOOGLE API KEY未設定)');
+    expect(initialText).not.toContain('GOOGLE API KEY');
+    expect(initialText).toContain('デモを表示');
     expect(initialText).toContain('抽出 1');
     expect(initialText).toContain('ロースター 1');
     expect(initialText).toContain('原産国 1');
@@ -256,7 +613,9 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
       .findAll(n => typeof n.props?.onPress === 'function')
       .find(n => {
         try {
-          return n.findAllByType(Text).some(t => t.props.children === '自分の記録のみ');
+          return n
+            .findAllByType(Text)
+            .some(t => t.props.children === 'デモを表示');
         } catch {
           return false;
         }
@@ -266,7 +625,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
       layerBtn!.props.onPress();
     });
 
-    expect(collectText(renderer)).toContain('＋他人の公開記録 ON');
+    expect(collectText(renderer)).toContain('デモ表示中');
 
     await ReactTestRenderer.act(async () => {
       renderer.unmount();
@@ -325,9 +684,13 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     expect(text).toContain('空きストレージ');
     expect(text).toContain('セッションの解析・保存診断');
     await ReactTestRenderer.act(async () => {
-      await renderer.root.findByProps({accessibilityLabel: 'オンデバイス再解析を実行'}).props.onPress();
+      await renderer.root
+        .findByProps({ accessibilityLabel: 'オンデバイス再解析を実行' })
+        .props.onPress();
     });
-    expect(onReanalyzeSession).toHaveBeenCalledWith(expect.objectContaining({sessionId: 'brew_integration_001'}));
+    expect(onReanalyzeSession).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: 'brew_integration_001' }),
+    );
 
     // ログクリア押下
     const clearBtn = renderer.root.findByProps({
@@ -336,7 +699,9 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     await ReactTestRenderer.act(async () => {
       clearBtn.props.onPress();
     });
-    expect(collectText(renderer)).toContain('診断イベントはまだ記録されていません');
+    expect(collectText(renderer)).toContain(
+      '診断イベントはまだ記録されていません',
+    );
 
     await ReactTestRenderer.act(async () => {
       renderer.unmount();
@@ -402,7 +767,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
         />,
       );
     });
-    expect(collectText(idleRenderer)).toContain('MILL');
+    expect(collectText(idleRenderer)).toContain('ミル');
     expect(collectText(idleRenderer)).toContain('✓');
     await ReactTestRenderer.act(async () => {
       idleRenderer.unmount();
@@ -454,10 +819,10 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     await ReactTestRenderer.act(async () => {
       shell1 = ReactTestRenderer.create(<AppShell />);
     });
-    expect(collectText(shell1)).toContain('撮影を始める');
+    expect(collectText(shell1)).toContain('カメラを開く');
 
     const startBtn = shell1.root.findByProps({
-      accessibilityLabel: 'ガイドを閉じて撮影を始める',
+      accessibilityLabel: 'カメラを開く',
     });
     await ReactTestRenderer.act(async () => {
       startBtn.props.onPress();
@@ -468,6 +833,7 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
 
     const saved = await loadAppSettings();
     expect(saved.onboardingCompleted).toBe(true);
+    expect(saved.colorMode).toBe('dark');
 
     // 再起動（再マウント）: オンボーディングは表示されず即カメラ画面へ（Camera First）
     await saveAppSettings({ showPlacementGuide: false }, saved);
@@ -475,7 +841,34 @@ describe('主要画面統合テスト (LibraryScreen / MapScreen / SettingsScree
     await ReactTestRenderer.act(async () => {
       shell2 = ReactTestRenderer.create(<AppShell />);
     });
-    expect(collectText(shell2)).not.toContain('撮影を始める');
+    expect(collectText(shell2)).not.toContain('カメラを開く');
+
+    const background = () =>
+      StyleSheet.flatten(
+        shell2.root.findByProps({ testID: 'app-shell' }).props.style,
+      ).backgroundColor;
+    const press = (accessibilityLabel: string) =>
+      ReactTestRenderer.act(async () => {
+        shell2.root.findByProps({ accessibilityLabel }).props.onPress();
+      });
+    expect(background()).toBe(APP_THEME.black);
+    await press('設定');
+    await press('ライト');
+    expect(background()).toBe(LIGHT_THEME.black);
+    expect((await loadAppSettings()).colorMode).toBe('light');
+    await ReactTestRenderer.act(async () => {
+      shell2.unmount();
+      shell2 = ReactTestRenderer.create(<AppShell />);
+    });
+    expect(background()).toBe(LIGHT_THEME.black);
+    await press('設定');
+    await press('ダーク');
+    expect(background()).toBe(APP_THEME.black);
+    expect(await loadAppSettings()).toMatchObject({
+      colorMode: 'dark',
+      showPlacementGuide: false,
+      onboardingCompleted: true,
+    });
     await ReactTestRenderer.act(async () => {
       shell2.unmount();
     });

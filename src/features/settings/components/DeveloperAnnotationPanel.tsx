@@ -36,7 +36,7 @@ import {
   upsertAudioAnnotation,
   upsertVisualAnnotation,
 } from '../../../repositories/trainingAnnotationRepository';
-import { APP_THEME } from '../../../shared/theme';
+import { createThemedStyles, Palette, useAppTheme } from '../../../shared/theme';
 import {
   buildSampleTimestampsForEvent,
   inferAudioEventLabelForProcess,
@@ -122,6 +122,8 @@ function toDisplayImageUri(rawPath: string | null | undefined): string | null {
 export function DeveloperAnnotationPanel({
   sessions,
 }: DeveloperAnnotationPanelProps): React.JSX.Element {
+  const styles = useStyles();
+  const APP_THEME = useAppTheme();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     sessions[0]?.sessionId ?? null,
   );
@@ -1632,7 +1634,7 @@ export function DeveloperAnnotationPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (APP_THEME: Palette) => StyleSheet.create({
   container: {
     marginTop: 8,
     padding: 10,
@@ -1644,16 +1646,16 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: APP_THEME.ivory,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
   },
   hint: {
     color: APP_THEME.textMuted,
-    fontSize: 10.5,
+    fontSize: 14,
   },
   warnText: {
     color: APP_THEME.vermilion,
-    fontSize: 10.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   summaryBox: {
@@ -1666,13 +1668,13 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     color: APP_THEME.acidLime,
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '800',
   },
   summaryLine: {
     color: APP_THEME.beige,
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 14,
+    lineHeight: 20,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -1697,6 +1699,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   numInput: {
+    minHeight: 44,
     minWidth: 46,
     paddingHorizontal: 6,
     paddingVertical: 3,
@@ -1705,10 +1708,11 @@ const styles = StyleSheet.create({
     borderColor: APP_THEME.edge,
     backgroundColor: APP_THEME.charcoal,
     color: APP_THEME.ivory,
-    fontSize: 11,
+    fontSize: 14,
     textAlign: 'center',
   },
   chip: {
+    minHeight: 44,
     backgroundColor: APP_THEME.charcoal,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1729,7 +1733,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: APP_THEME.beige,
-    fontSize: 10.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   chipTextActive: {
@@ -1737,6 +1741,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   miniChip: {
+    minHeight: 44,
     backgroundColor: APP_THEME.charcoal,
     borderWidth: 1,
     borderColor: APP_THEME.edge,
@@ -1746,7 +1751,7 @@ const styles = StyleSheet.create({
   },
   miniChipText: {
     color: APP_THEME.beige,
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '700',
   },
   bulkBox: {
@@ -1759,7 +1764,7 @@ const styles = StyleSheet.create({
   },
   bulkTitle: {
     color: APP_THEME.ivory,
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '800',
   },
   bulkThumb: {
@@ -1796,7 +1801,7 @@ const styles = StyleSheet.create({
     backgroundColor: APP_THEME.black,
   },
   statusBadge: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '800',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -1816,6 +1821,7 @@ const styles = StyleSheet.create({
     color: APP_THEME.vermilion,
   },
   excludeBtn: {
+    minHeight: 44,
     backgroundColor: 'rgba(229, 75, 53, 0.18)',
     borderWidth: 1,
     borderColor: APP_THEME.vermilion,
@@ -1825,12 +1831,12 @@ const styles = StyleSheet.create({
   },
   excludeBtnText: {
     color: APP_THEME.vermilion,
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '800',
   },
   feedbackText: {
     color: APP_THEME.acidLime,
-    fontSize: 10.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   hiddenPlayer: {
@@ -1838,3 +1844,5 @@ const styles = StyleSheet.create({
     height: 0,
   },
 });
+
+const useStyles = createThemedStyles(makeStyles);

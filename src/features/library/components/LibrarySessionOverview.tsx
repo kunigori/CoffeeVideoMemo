@@ -1,3 +1,4 @@
+import { beanTitle, clockText } from '../recordLabels';
 import React from 'react';
 import {
   FlatList,
@@ -8,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import type { BrewSession } from '../../../domain/brewSession';
-import { APP_THEME } from '../../../shared/theme';
+import { createThemedStyles, Palette } from '../../../shared/theme';
 
 export function formatLibraryDate(iso: string): string {
   const date = new Date(iso);
@@ -33,6 +34,8 @@ export function SessionCarousel({
   selectedId: string;
   onSelect: (sessionId: string) => void;
 }): React.JSX.Element {
+  const styles = useStyles();
+  const [width, setWidth] = React.useState(0);
   const listRef = React.useRef<FlatList<BrewSession>>(null);
   const selectedIndex = sessions.findIndex(
     session => session.sessionId === selectedId,
@@ -42,23 +45,36 @@ export function SessionCarousel({
     if (selectedIndex >= 0) {
       listRef.current?.scrollToIndex({
         index: selectedIndex,
-        viewPosition: 0.5,
+        viewPosition: 0,
         animated: false,
       });
     }
-  }, [selectedIndex]);
+  }, [selectedIndex, width]);
 
   return (
     <FlatList
       ref={listRef}
       testID="session-carousel"
       horizontal
+      onLayout={e => setWidth(e.nativeEvent.layout.width)}
+      snapToInterval={CARD_WIDTH + CARD_GAP}
+      decelerationRate="fast"
+      onMomentumScrollEnd={e => {
+        const index = Math.round(
+          e.nativeEvent.contentOffset.x / (CARD_WIDTH + CARD_GAP),
+        );
+        const next = sessions[index];
+        if (next && next.sessionId !== selectedId) onSelect(next.sessionId);
+      }}
       data={sessions}
       keyExtractor={session => session.sessionId}
       extraData={selectedId}
       showsHorizontalScrollIndicator={false}
       style={styles.carousel}
-      contentContainerStyle={styles.cards}
+      contentContainerStyle={[
+        styles.cards,
+        { paddingHorizontal: Math.max(0, (width - CARD_WIDTH) / 2) },
+      ]}
       getItemLayout={(_, index) => ({
         length: CARD_WIDTH,
         offset: (CARD_WIDTH + CARD_GAP) * index,
@@ -68,9 +84,9 @@ export function SessionCarousel({
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityState={{ selected: item.sessionId === selectedId }}
-          accessibilityLabel={`${formatLibraryDate(item.recordedAtIso)} ${
-            item.beans.displaySummary
-          }`}
+          accessibilityLabel={`${formatLibraryDate(
+            item.recordedAtIso,
+          )} ${beanTitle(item)}`}
           style={[
             styles.card,
             item.sessionId === selectedId && styles.cardSelected,
@@ -87,10 +103,16 @@ export function SessionCarousel({
             </View>
           )}
           <View style={styles.cardText}>
-            <Text style={styles.cardName} numberOfLines={1}>
-              {item.beans.displaySummary}
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={styles.cardName}
+              numberOfLines={2}>
+              {beanTitle(item)}
             </Text>
-            <Text style={styles.date} numberOfLines={1}>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={styles.date}
+              numberOfLines={1}>
               {formatLibraryDate(item.recordedAtIso)}
             </Text>
           </View>
@@ -101,19 +123,23 @@ export function SessionCarousel({
 }
 
 export function SessionOverview({
+  onReview,
+  summaryOnly = false,
   session,
 }: {
+  summaryOnly?: boolean;
+  onReview?: () => void;
   session: BrewSession;
 }): React.JSX.Element {
+  const styles = useStyles();
   const actual = session.actualSummary;
   const duration = actual
     ? actual.brewDurationMs.value
     : session.timing.brewDurationMs > 0
     ? session.timing.brewDurationMs
     : null;
-  const seconds = duration === null ? null : Math.floor(duration / 1000);
   const measure = (value: number | null) =>
-    value === null ? '—' : `${Math.round(value * 10) / 10} g`;
+    value === null ? '未記録' : `${Math.round(value * 10) / 10} g`;
 
   const metrics = [
     [
@@ -128,19 +154,15 @@ export function SessionOverview({
           : session.recipe.totalWaterGrams,
       ),
     ],
-    [
-      '抽出時間',
-      seconds === null
-        ? '—'
-        : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(
-            2,
-            '0',
-          )}`,
-    ],
+    ['抽出時間', duration === null ? '未記録' : clockText(duration)],
   ];
   const snapshot = session.beanSnapshot;
   const needsReview =
     Boolean(snapshot?.rawOcrLines.length) &&
+    snapshot?.bagRecognitionStage !== 'user_confirmed';
+  const missing =
+    !needsReview &&
+    session.beans.status === 'unrecognized' &&
     snapshot?.bagRecognitionStage !== 'user_confirmed';
   const equipment = [
     session.equipment.mill.name,
@@ -149,75 +171,96 @@ export function SessionOverview({
 
   return (
     <View style={styles.overview}>
-      <Text style={styles.heading}>{session.beans.displaySummary}</Text>
-      <Text style={styles.body}>
-        {formatLibraryDate(session.recordedAtIso)}
-      </Text>
-      {needsReview ? <Text style={styles.review}>豆情報を要確認</Text> : null}
+      {(needsReview || missing) && onReview ? (
+        <TouchableOpacity
+          style={styles.reviewBtn}
+          accessibilityRole="button"
+          onPress={onReview}>
+          <Text style={styles.review}>
+            {missing ? '豆情報を入力する ›' : '豆情報を確認する ›'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
       <View style={styles.metrics}>
         {metrics.map(([label, value]) => (
           <View key={label} style={styles.metric}>
-            <Text style={styles.body}>{label}</Text>
-            <Text style={styles.value}>{value}</Text>
+            <Text style={styles.date}>{label}</Text>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
+              numberOfLines={1}
+              style={styles.value}>
+              {value}
+            </Text>
           </View>
         ))}
       </View>
-      <Text style={styles.body}>
-        器具　{equipment.length ? equipment.join(' / ') : '—'}
-      </Text>
+      {!summaryOnly && (
+        <Text style={styles.body}>
+          器具　{equipment.length ? equipment.join(' / ') : '未記録'}
+        </Text>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  carousel: { flexGrow: 0, flexShrink: 0 },
-  cards: { gap: CARD_GAP, paddingVertical: 2 },
-  card: {
-    width: CARD_WIDTH,
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 6,
-    borderWidth: 1,
-    borderColor: APP_THEME.edge,
-    borderRadius: 6,
-    backgroundColor: APP_THEME.surface2,
-  },
-  cardSelected: {
-    borderColor: APP_THEME.acidLime,
-    backgroundColor: APP_THEME.surface1,
-  },
-  thumb: {
-    width: 62,
-    height: 38,
-    borderRadius: 3,
-    backgroundColor: APP_THEME.black,
-  },
-  thumbPlaceholder: {
-    width: 62,
-    height: 38,
-    borderRadius: 3,
-    backgroundColor: APP_THEME.black,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playGlyph: { color: APP_THEME.beige, fontSize: 15 },
-  cardText: { flex: 1, gap: 2 },
-  cardName: { color: APP_THEME.ivory, fontSize: 15, fontWeight: '700' },
-  date: { color: APP_THEME.textMuted, fontSize: 13 },
-  overview: { gap: 8 },
-  heading: { color: APP_THEME.ivory, fontSize: 22, fontWeight: '800' },
-  body: { color: APP_THEME.beige, fontSize: 16 },
-  review: { color: APP_THEME.acidLime, fontSize: 16, fontWeight: '700' },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  metric: {
-    flexGrow: 1,
-    flexBasis: 94,
-    padding: 10,
-    gap: 3,
-    backgroundColor: APP_THEME.surface2,
-    borderRadius: 6,
-  },
-  value: { color: APP_THEME.ivory, fontSize: 24, fontWeight: '700' },
-});
+const makeStyles = (APP_THEME: Palette) =>
+  StyleSheet.create({
+    carousel: { flexGrow: 0, flexShrink: 0 },
+    cards: { gap: CARD_GAP, paddingVertical: 2 },
+    card: {
+      width: CARD_WIDTH,
+      minHeight: 58,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      padding: 6,
+      borderWidth: 1,
+      borderColor: APP_THEME.edge,
+      borderRadius: 10,
+      backgroundColor: APP_THEME.surface2,
+    },
+    cardSelected: {
+      borderColor: APP_THEME.cobaltLight,
+      backgroundColor: APP_THEME.surface1,
+    },
+    thumb: {
+      width: 62,
+      height: 38,
+      borderRadius: 3,
+      backgroundColor: APP_THEME.black,
+    },
+    thumbPlaceholder: {
+      width: 62,
+      height: 38,
+      borderRadius: 3,
+      backgroundColor: APP_THEME.black,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    playGlyph: { color: APP_THEME.beige, fontSize: 15 },
+    cardText: { flex: 1, gap: 2 },
+    cardName: { color: APP_THEME.ivory, fontSize: 15, fontWeight: '700' },
+    date: { color: APP_THEME.textMuted, fontSize: 13 },
+    overview: { gap: 8 },
+    body: { color: APP_THEME.beige, fontSize: 17 },
+    reviewBtn: { minHeight: 44, justifyContent: 'center' },
+    review: { color: APP_THEME.cobaltLight, fontSize: 17, fontWeight: '700' },
+    metrics: { flexDirection: 'row', gap: 8 },
+    metric: {
+      flex: 1,
+      paddingHorizontal: 8,
+      paddingVertical: 12,
+      gap: 4,
+      backgroundColor: APP_THEME.surface2,
+      borderRadius: 10,
+    },
+    value: {
+      color: APP_THEME.ivory,
+      fontSize: 22,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+    },
+  });
+
+const useStyles = createThemedStyles(makeStyles);

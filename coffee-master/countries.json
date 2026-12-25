@@ -448,5 +448,425 @@
       "verifiedAt": "2026-12-09"
     },
     "externalIds": { "geonames": "2077456", "wikidata": "Q408" }
+  },
+  {
+    "code": "IE",
+    "name": "Ireland",
+    "nameJa": "アイルランド",
+    "aliases": [
+      "IRELAND",
+      "アイルランド"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 53.41291,
+      "longitude": -8.24389,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "IT",
+    "name": "Italy",
+    "nameJa": "イタリア",
+    "aliases": [
+      "ITALY",
+      "イタリア"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 41.87194,
+      "longitude": 12.56738,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "EE",
+    "name": "Estonia",
+    "nameJa": "エストニア",
+    "aliases": [
+      "ESTONIA",
+      "エストニア"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 58.595272,
+      "longitude": 25.013607,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "AT",
+    "name": "Austria",
+    "nameJa": "オーストリア",
+    "aliases": [
+      "AUSTRIA",
+      "オーストリア"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 47.516231,
+      "longitude": 14.550072,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "CA",
+    "name": "Canada",
+    "nameJa": "カナダ",
+    "aliases": [
+      "CANADA",
+      "カナダ"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 56.130366,
+      "longitude": -106.346771,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "GR",
+    "name": "Greece",
+    "nameJa": "ギリシャ",
+    "aliases": [
+      "GREECE",
+      "ギリシャ"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 39.074208,
+      "longitude": 21.824312,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "SG",
+    "name": "Singapore",
+    "nameJa": "シンガポール",
+    "aliases": [
+      "SINGAPORE",
+      "シンガポール"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 1.352083,
+      "longitude": 103.819836,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "SE",
+    "name": "Sweden",
+    "nameJa": "スウェーデン",
+    "aliases": [
+      "SWEDEN",
+      "スウェーデン"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 60.128161,
+      "longitude": 18.643501,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "ES",
+    "name": "Spain",
+    "nameJa": "スペイン",
+    "aliases": [
+      "SPAIN",
+      "スペイン"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 40.463667,
+      "longitude": -3.74922,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "CZ",
+    "name": "Czech Republic",
+    "nameJa": "チェコ",
+    "aliases": [
+      "CZECH REPUBLIC",
+      "チェコ"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 49.817492,
+      "longitude": 15.472962,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "DE",
+    "name": "Germany",
+    "nameJa": "ドイツ",
+    "aliases": [
+      "GERMANY",
+      "ドイツ"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 51.165691,
+      "longitude": 10.451526,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "NZ",
+    "name": "New Zealand",
+    "nameJa": "ニュージーランド",
+    "aliases": [
+      "NEW ZEALAND",
+      "ニュージーランド"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": -40.900557,
+      "longitude": 174.885971,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "FR",
+    "name": "France",
+    "nameJa": "フランス",
+    "aliases": [
+      "FRANCE",
+      "フランス"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 46.227638,
+      "longitude": 2.213749,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "BE",
+    "name": "Belgium",
+    "nameJa": "ベルギー",
+    "aliases": [
+      "BELGIUM",
+      "ベルギー"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 50.503887,
+      "longitude": 4.469936,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "PT",
+    "name": "Portugal",
+    "nameJa": "ポルトガル",
+    "aliases": [
+      "PORTUGAL",
+      "ポルトガル"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 39.399872,
+      "longitude": -8.224454,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "PL",
+    "name": "Poland",
+    "nameJa": "ポーランド",
+    "aliases": [
+      "POLAND",
+      "ポーランド"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 51.919438,
+      "longitude": 19.145136,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "LV",
+    "name": "Latvia",
+    "nameJa": "ラトビア",
+    "aliases": [
+      "LATVIA",
+      "ラトビア"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 56.879635,
+      "longitude": 24.603189,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "LT",
+    "name": "Lithuania",
+    "nameJa": "リトアニア",
+    "aliases": [
+      "LITHUANIA",
+      "リトアニア"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 55.169438,
+      "longitude": 23.881275,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "RO",
+    "name": "Romania",
+    "nameJa": "ルーマニア",
+    "aliases": [
+      "ROMANIA",
+      "ルーマニア"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 45.943161,
+      "longitude": 24.96676,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
+  },
+  {
+    "code": "KR",
+    "name": "South Korea",
+    "nameJa": "韓国",
+    "aliases": [
+      "SOUTH KOREA",
+      "韓国"
+    ],
+    "isCoffeeProducer": false,
+    "location": {
+      "latitude": 35.907757,
+      "longitude": 127.766922,
+      "precision": "country",
+      "sourceUrl": "https://developers.google.com/public-data/docs/canonical/countries_csv",
+      "verifiedAt": "2026-12-25"
+    },
+    "externalIds": {
+      "geonames": null,
+      "wikidata": null
+    }
   }
 ]

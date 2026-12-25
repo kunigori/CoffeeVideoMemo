@@ -1,3 +1,4 @@
+import { createThemedStyles, Palette } from '../../../shared/theme';
 import React from 'react';
 import {
   ScrollView,
@@ -7,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import {
-  BREW_THEME,
+  makeBrewTheme,
   CameraFlyoutType,
   CaptureWorkflowMode,
   EXPOSURE_COMPENSATION_OPTIONS,
@@ -73,13 +74,13 @@ export function OptionFlyoutOverlay({
   onRequestPermissions,
   onClose,
 }: OptionFlyoutOverlayProps): React.JSX.Element | null {
+  const styles = useStyles();
   if (!activeFlyout) {
     return null;
   }
 
   const isLocked = aeLockState === 'locked';
-  const panelTitle =
-    activeFlyout === 'exposure' ? '露出・AEロック・ズーム' : '撮影設定';
+  const panelTitle = activeFlyout === 'exposure' ? '露出・ズーム' : '撮影設定';
 
   return (
     <View style={styles.panelCard}>
@@ -89,14 +90,16 @@ export function OptionFlyoutOverlay({
           accessibilityRole="button"
           accessibilityLabel="設定パネルを閉じる"
           style={styles.closePill}
-          onPress={onClose}>
+          onPress={onClose}
+        >
           <Text style={styles.closeText}>×</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
+        contentContainerStyle={styles.scrollContent}
+      >
         {activeFlyout === 'exposure' ? (
           <View style={styles.contentSection}>
             {/* 1. AE ロック実制御 */}
@@ -112,13 +115,15 @@ export function OptionFlyoutOverlay({
                     !isLocked && styles.actionButtonSelected,
                     !canOperateAeLock && isLocked && styles.buttonDisabled,
                   ]}
-                  onPress={onSelectAutoBrightness}>
+                  onPress={onSelectAutoBrightness}
+                >
                   <Text
                     style={[
                       styles.actionButtonText,
                       !isLocked && styles.actionButtonTextSelected,
-                    ]}>
-                    AE AUTO
+                    ]}
+                  >
+                    自動
                   </Text>
                 </TouchableOpacity>
 
@@ -131,13 +136,15 @@ export function OptionFlyoutOverlay({
                     isLocked && styles.actionButtonSelected,
                     !canOperateAeLock && !isLocked && styles.buttonDisabled,
                   ]}
-                  onPress={onSelectLockBrightness}>
+                  onPress={onSelectLockBrightness}
+                >
                   <Text
                     style={[
                       styles.actionButtonText,
                       isLocked && styles.actionButtonTextSelected,
-                    ]}>
-                    AE LOCK
+                    ]}
+                  >
+                    固定
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -146,21 +153,24 @@ export function OptionFlyoutOverlay({
             {/* 2. 録画前自動AEロック設定（永続化） */}
             <TouchableOpacity
               accessibilityRole="switch"
-              accessibilityLabel="録画開始時に自動でAEロックする"
+              accessibilityLabel="録画前に露出を固定する"
               accessibilityState={{ checked: aeLockBeforeRecording }}
               style={styles.toggleRow}
-              onPress={onToggleAeLockBeforeRecording}>
-              <Text style={styles.toggleLabel}>録画開始時に自動でAEロック</Text>
+              onPress={onToggleAeLockBeforeRecording}
+            >
+              <Text style={styles.toggleLabel}>録画前に露出を固定</Text>
               <View
                 style={[
                   styles.statusChip,
                   aeLockBeforeRecording && styles.statusChipOn,
-                ]}>
+                ]}
+              >
                 <Text
                   style={[
                     styles.statusChipText,
                     aeLockBeforeRecording && styles.statusChipTextOn,
-                  ]}>
+                  ]}
+                >
                   {aeLockBeforeRecording ? 'ON' : 'OFF'}
                 </Text>
               </View>
@@ -179,17 +189,21 @@ export function OptionFlyoutOverlay({
                     <TouchableOpacity
                       key={ev}
                       accessibilityRole="button"
-                      accessibilityLabel={`露出補正 ${ev > 0 ? '+' : ''}${ev.toFixed(1)} EV`}
+                      accessibilityLabel={`露出補正 ${
+                        ev > 0 ? '+' : ''
+                      }${ev.toFixed(1)} EV`}
                       style={[
                         styles.stepChip,
                         selected && styles.stepChipSelected,
                       ]}
-                      onPress={() => onSelectExposureEv(ev)}>
+                      onPress={() => onSelectExposureEv(ev)}
+                    >
                       <Text
                         style={[
                           styles.stepChipText,
                           selected && styles.stepChipTextSelected,
-                        ]}>
+                        ]}
+                      >
                         {ev > 0 ? `+${ev.toFixed(1)}` : ev.toFixed(1)}
                       </Text>
                     </TouchableOpacity>
@@ -216,12 +230,14 @@ export function OptionFlyoutOverlay({
                         selected && styles.actionButtonSelected,
                         !supported && styles.buttonDisabled,
                       ]}
-                      onPress={() => onSelectZoom(preset)}>
+                      onPress={() => onSelectZoom(preset)}
+                    >
                       <Text
                         style={[
                           styles.actionButtonText,
                           selected && styles.actionButtonTextSelected,
-                        ]}>
+                        ]}
+                      >
                         {preset}x
                       </Text>
                     </TouchableOpacity>
@@ -244,13 +260,15 @@ export function OptionFlyoutOverlay({
                     captureMode === 'full-process' &&
                       styles.actionButtonSelected,
                   ]}
-                  onPress={() => onSelectCaptureMode('full-process')}>
+                  onPress={() => onSelectCaptureMode('full-process')}
+                >
                   <Text
                     style={[
                       styles.actionButtonText,
                       captureMode === 'full-process' &&
                         styles.actionButtonTextSelected,
-                    ]}>
+                    ]}
+                  >
                     フル工程
                   </Text>
                 </TouchableOpacity>
@@ -262,13 +280,15 @@ export function OptionFlyoutOverlay({
                     styles.actionButton,
                     captureMode === 'drip-only' && styles.actionButtonSelected,
                   ]}
-                  onPress={() => onSelectCaptureMode('drip-only')}>
+                  onPress={() => onSelectCaptureMode('drip-only')}
+                >
                   <Text
                     style={[
                       styles.actionButtonText,
                       captureMode === 'drip-only' &&
                         styles.actionButtonTextSelected,
-                    ]}>
+                    ]}
+                  >
                     抽出のみ
                   </Text>
                 </TouchableOpacity>
@@ -281,18 +301,23 @@ export function OptionFlyoutOverlay({
               accessibilityLabel="配置ガイド表示切替"
               accessibilityState={{ checked: showPlacementGuide }}
               style={styles.toggleRow}
-              onPress={onTogglePlacementGuide}>
-              <Text style={styles.toggleLabel}>配置ガイド（録画中は自動非表示）</Text>
+              onPress={onTogglePlacementGuide}
+            >
+              <Text style={styles.toggleLabel}>
+                配置ガイド（録画中は自動非表示）
+              </Text>
               <View
                 style={[
                   styles.statusChip,
                   showPlacementGuide && styles.statusChipOn,
-                ]}>
+                ]}
+              >
                 <Text
                   style={[
                     styles.statusChipText,
                     showPlacementGuide && styles.statusChipTextOn,
-                  ]}>
+                  ]}
+                >
                   {showPlacementGuide ? 'ON' : 'OFF'}
                 </Text>
               </View>
@@ -305,18 +330,23 @@ export function OptionFlyoutOverlay({
                 accessibilityLabel="準備中の自動器具・豆袋認識切替"
                 accessibilityState={{ checked: autoPrepScanEnabled }}
                 style={styles.toggleRow}
-                onPress={onToggleAutoPrepScan}>
-                <Text style={styles.toggleLabel}>準備中の自動器具・豆袋認識</Text>
+                onPress={onToggleAutoPrepScan}
+              >
+                <Text style={styles.toggleLabel}>
+                  準備中の自動器具・豆袋認識
+                </Text>
                 <View
                   style={[
                     styles.statusChip,
                     autoPrepScanEnabled && styles.statusChipOn,
-                  ]}>
+                  ]}
+                >
                   <Text
                     style={[
                       styles.statusChipText,
                       autoPrepScanEnabled && styles.statusChipTextOn,
-                    ]}>
+                    ]}
+                  >
                     {autoPrepScanEnabled ? 'ON' : 'OFF'}
                   </Text>
                 </View>
@@ -335,11 +365,10 @@ export function OptionFlyoutOverlay({
                 hasMicrophonePermission
                   ? onToggleAudioRecording
                   : onRequestPermissions
-              }>
+              }
+            >
               <Text style={styles.toggleLabel}>
-                {hasMicrophonePermission
-                  ? '音声録音'
-                  : '音声録音（マイク権限未許可・映像のみ録画）'}
+                {hasMicrophonePermission ? '音声録音' : '音声録音を有効にする'}
               </Text>
               <View
                 style={[
@@ -347,19 +376,21 @@ export function OptionFlyoutOverlay({
                   audioRecordingEnabled &&
                     hasMicrophonePermission &&
                     styles.statusChipOn,
-                ]}>
+                ]}
+              >
                 <Text
                   style={[
                     styles.statusChipText,
                     audioRecordingEnabled &&
                       hasMicrophonePermission &&
                       styles.statusChipTextOn,
-                  ]}>
+                  ]}
+                >
                   {!hasMicrophonePermission
                     ? '権限'
                     : audioRecordingEnabled
-                      ? 'ON'
-                      : 'OFF'}
+                    ? 'ON'
+                    : 'OFF'}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -370,160 +401,175 @@ export function OptionFlyoutOverlay({
   );
 }
 
-const styles = StyleSheet.create({
-  panelCard: {
-    position: 'absolute',
-    left: 10,
-    top: 10,
-    maxHeight: '92%',
-    width: 340,
-    maxWidth: '90%',
-    backgroundColor: 'rgba(25, 25, 23, 0.94)',
-    borderWidth: 1,
-    borderColor: BREW_THEME.edge,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    zIndex: 25,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: BREW_THEME.edge,
-  },
-  panelTitle: {
-    color: BREW_THEME.ivory,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  closePill: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: BREW_THEME.taupe,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeText: {
-    color: BREW_THEME.ivory,
-    fontSize: 15,
-    fontWeight: '800',
-    lineHeight: 17,
-  },
-  scrollContent: {
-    paddingBottom: 4,
-  },
-  contentSection: {
-    gap: 12,
-  },
-  block: {
-    gap: 6,
-  },
-  blockLabel: {
-    color: BREW_THEME.oatmeal,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  actionButton: {
-    flex: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: BREW_THEME.panel2,
-    borderWidth: 1,
-    borderColor: BREW_THEME.edge,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionButtonSelected: {
-    backgroundColor: BREW_THEME.cobalt,
-    borderColor: BREW_THEME.cobalt2,
-  },
-  actionButtonText: {
-    color: BREW_THEME.oatmeal,
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  actionButtonTextSelected: {
-    color: '#ffffff',
-    fontWeight: '800',
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: BREW_THEME.panel,
-    borderWidth: 1,
-    borderColor: BREW_THEME.edge,
-  },
-  toggleLabel: {
-    flex: 1,
-    color: BREW_THEME.ivory,
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  statusChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: BREW_THEME.panel2,
-    borderWidth: 1,
-    borderColor: BREW_THEME.edge,
-  },
-  statusChipOn: {
-    backgroundColor: 'rgba(198, 243, 74, 0.16)',
-    borderColor: BREW_THEME.acid,
-  },
-  statusChipText: {
-    color: BREW_THEME.soft,
-    fontSize: 10.5,
-    fontWeight: '800',
-  },
-  statusChipTextOn: {
-    color: BREW_THEME.acid,
-  },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  stepChip: {
-    minWidth: 48,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 5,
-    backgroundColor: BREW_THEME.panel2,
-    borderWidth: 1,
-    borderColor: BREW_THEME.edge,
-    alignItems: 'center',
-  },
-  stepChipSelected: {
-    backgroundColor: BREW_THEME.cobalt,
-    borderColor: BREW_THEME.cobalt2,
-  },
-  stepChipText: {
-    color: BREW_THEME.oatmeal,
-    fontSize: 11,
-    fontWeight: '700',
-    fontFamily: 'Courier',
-  },
-  stepChipTextSelected: {
-    color: '#ffffff',
-    fontWeight: '800',
-  },
-});
+const makeStyles = (APP_THEME: Palette) => {
+  const brew = makeBrewTheme(APP_THEME);
+  return StyleSheet.create({
+    panelCard: {
+      position: 'absolute',
+      left: 10,
+      top: 10,
+      maxHeight: '92%',
+      width: 360,
+      maxWidth: '90%',
+      backgroundColor:
+        APP_THEME.mode === 'light'
+          ? APP_THEME.overlay
+          : 'rgba(25, 25, 23, 0.94)',
+      borderWidth: 1,
+      borderColor: brew.edge,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      zIndex: 25,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+      paddingBottom: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: brew.edge,
+    },
+    panelTitle: {
+      flexShrink: 1,
+      color: brew.ivory,
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    closePill: {
+      width: 44,
+      height: 44,
+      borderRadius: 13,
+      backgroundColor: brew.taupe,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeText: {
+      color: brew.ivory,
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    scrollContent: {
+      paddingBottom: 4,
+    },
+    contentSection: {
+      gap: 12,
+    },
+    block: {
+      gap: 6,
+    },
+    blockLabel: {
+      color: brew.oatmeal,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    actionRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    actionButton: {
+      minHeight: 44,
+      flex: 1,
+      paddingVertical: 9,
+      paddingHorizontal: 10,
+      borderRadius: 6,
+      backgroundColor: brew.panel2,
+      borderWidth: 1,
+      borderColor: brew.edge,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionButtonSelected: {
+      backgroundColor: brew.cobalt,
+      borderColor: brew.cobalt2,
+    },
+    actionButtonText: {
+      color: brew.oatmeal,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    actionButtonTextSelected: {
+      color: '#ffffff',
+      fontWeight: '800',
+    },
+    buttonDisabled: {
+      opacity: 0.4,
+    },
+    toggleRow: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      borderRadius: 6,
+      backgroundColor: brew.panel,
+      borderWidth: 1,
+      borderColor: brew.edge,
+    },
+    toggleLabel: {
+      flexShrink: 1,
+      flex: 1,
+      color: brew.ivory,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    statusChip: {
+      justifyContent: 'center',
+      minHeight: 44,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: 999,
+      backgroundColor: brew.panel2,
+      borderWidth: 1,
+      borderColor: brew.edge,
+    },
+    statusChipOn: {
+      backgroundColor: 'rgba(198, 243, 74, 0.16)',
+      borderColor: brew.acid,
+    },
+    statusChipText: {
+      color: brew.soft,
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    statusChipTextOn: {
+      color: brew.acid,
+    },
+    chipWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    stepChip: {
+      justifyContent: 'center',
+      minHeight: 44,
+      minWidth: 48,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+      borderRadius: 5,
+      backgroundColor: brew.panel2,
+      borderWidth: 1,
+      borderColor: brew.edge,
+      alignItems: 'center',
+    },
+    stepChipSelected: {
+      backgroundColor: brew.cobalt,
+      borderColor: brew.cobalt2,
+    },
+    stepChipText: {
+      color: brew.oatmeal,
+      fontSize: 13,
+      fontWeight: '700',
+      fontFamily: 'Courier',
+    },
+    stepChipTextSelected: {
+      color: '#ffffff',
+      fontWeight: '800',
+    },
+  });
+};
+
+const useStyles = createThemedStyles(makeStyles);

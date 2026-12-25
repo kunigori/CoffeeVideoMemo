@@ -1,3 +1,9 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { APP_THEME, LIGHT_THEME, ThemeContext } from '../shared/theme';
+import { Alert, StatusBar, Linking, StyleSheet } from 'react-native';
+import { notifyResult } from '../shared/feedback';
+import type { LibraryMemory } from '../features/library/hooks/useSessionDraft';
+import type { MapMemory } from '../features/map/screens/MapScreen';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BrewSession } from '../domain/brewSession';
 import { COMMUNITY_PUBLIC_SESSIONS } from '../domain/communityBrewSamples';
@@ -62,17 +68,24 @@ export interface AppShellProps {
 export function AppShell({
   googleMapsApiKeyConfigured,
 }: AppShellProps = {}): React.JSX.Element {
+  const memory = React.useRef<LibraryMemory>(new Map());
+  const mapMemory = React.useRef<MapMemory | null>(null);
+  const queue = React.useRef(Promise.resolve());
+  const stored = React.useRef(DEFAULT_APP_SETTINGS);
+  const revision = React.useRef(0);
   const [activeTab, setActiveTab] = useState<GlobalNavTab>('camera');
   const [ownSessions, setOwnSessions] = useState<BrewSession[]>([]);
   const beanBagCorrections = useMemo(
-    () => ownSessions.flatMap(session => session.beanSnapshot?.ocrCorrections ?? []),
+    () =>
+      ownSessions.flatMap(
+        session => session.beanSnapshot?.ocrCorrections ?? [],
+      ),
     [ownSessions],
   );
   const [selectedLibrarySessionId, setSelectedLibrarySessionId] = useState<
     string | null
   >(null);
-  const [librarySubMode, setLibrarySubMode] =
-    useState<LibrarySubMode>('media');
+  const [librarySubMode, setLibrarySubMode] = useState<LibrarySubMode>('media');
   const [appSettings, setAppSettings] =
     useState<PersistedAppSettings>(DEFAULT_APP_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
@@ -82,12 +95,16 @@ export function AppShell({
   // タブ切替しても BLE スケール接続を維持する（UIUX.md §5.2）
   const sharedScale = useTimemoreScale();
   const storageBackend = getBrewSessionStorageBackend();
+  const [libraryState, setLibraryState] = useState<
+    'loading' | 'ready' | 'unavailable' | 'failed'
+  >(storageBackend === 'unavailable' ? 'unavailable' : 'loading');
 
   useEffect(() => {
     let isMounted = true;
     loadAppSettings()
       .then(loadedSettings => {
         if (isMounted) {
+          stored.current = loadedSettings;
           setAppSettings(loadedSettings);
           setSettingsLoaded(true);
         }
@@ -111,7 +128,17 @@ export function AppShell({
       loadAllLocalBrewSessionsWithReport()
         .then(report => {
           if (isMounted) {
-            setOwnSessions(report.sessions);
+            setLibraryState(
+              report.corruptedEntries.length && !report.sessions.length
+                ? 'failed'
+                : 'ready',
+            );
+            setOwnSessions(prev => [
+              ...prev,
+              ...report.sessions.filter(
+                s => !prev.some(p => p.sessionId === s.sessionId),
+              ),
+            ]);
             // 再起動後に中断・待機中の撮影後解析ジョブを安全に再開する（第2回レビュー §2）
             resumeIncompletePostCaptureAnalyses(report.sessions, {
               onSessionUpdated: updated => {
@@ -127,6 +154,7 @@ export function AppShell({
           }
         })
         .catch(err => {
+          if (isMounted) setLibraryState('failed');
           logDiagnostic({
             category: 'session',
             level: 'error',
@@ -146,7 +174,8 @@ export function AppShell({
   // 画面に応じた画面方向ポリシーを適用（CAMERA=横固定 / MEDIA=縦横 / RECORD・MAP・SETTINGS=縦基本）
   useEffect(() => {
     const policy = resolveOrientationPolicyForTab(activeTab, {
-      allowMediaLandscape: activeTab === 'library' && librarySubMode === 'media',
+      allowMediaLandscape:
+        activeTab === 'library' && librarySubMode === 'media',
     });
     applyScreenOrientationPolicy(policy).catch(() => {});
   }, [activeTab, librarySubMode]);
@@ -157,28 +186,22 @@ export function AppShell({
         Omit<PersistedAppSettings, 'schemaVersion' | 'updatedAtIso'>
       >,
     ) => {
-      setAppSettings(prev => {
-        const optimistic: PersistedAppSettings = {
-          ...prev,
-          ...patch,
-        };
-        saveAppSettings(patch, prev).catch(err => {
-          logDiagnostic({
-            category: 'storage',
-            level: 'warn',
-            code: 'settings/save-failed',
-            message:
-              err instanceof Error
-                ? err.message
-                : '設定の永続保存に失敗しました。',
-          });
-        });
-        return optimistic;
+      const change = ++revision.current;
+      setAppSettings(prev => ({ ...prev, ...patch }));
+      queue.current = queue.current.then(async () => {
+        try {
+          stored.current = await saveAppSettings(patch, stored.current);
+        } catch {
+          Alert.alert(
+            '設定を保存できません',
+            '空き容量を確認して、もう一度変更してください。',
+          );
+        }
+        if (change === revision.current) setAppSettings(stored.current);
       });
     },
     [],
   );
-
   const handleDiagnosticsChange = useCallback(
     (next: CameraDiagnosticsSummary) => {
       setCameraDiagnostics(prev => {
@@ -239,6 +262,7 @@ export function AppShell({
     // 実行中の撮影後解析を即座に中断し、削除済みセッションの復活書き込みを防止（第3回レビュー §5）
     notifySessionDeletedForAnalysis(sessionId);
     await deleteBrewSession(sessionId);
+    memory.current.delete(sessionId);
     setOwnSessions(prev => prev.filter(s => s.sessionId !== sessionId));
     setSelectedLibrarySessionId(prev => (prev === sessionId ? null : prev));
     logDiagnostic({
@@ -261,73 +285,121 @@ export function AppShell({
     scaleDiagnosticMessage: sharedScale.diagnosticMessage,
   };
 
-  if (activeTab === 'library') {
-    return (
-      <LibraryScreen
-        activeNavTab={activeTab}
-        onSelectNavTab={setActiveTab}
-        sessions={ownSessions}
-        initialSelectedSessionId={selectedLibrarySessionId}
-        initialSubMode={librarySubMode}
-        onSubModeChange={setLibrarySubMode}
-        onUpdateSession={handleUpdateSession}
-        onDeleteSession={handleDeleteSession}
-      />
-    );
-  }
-
-  if (activeTab === 'map') {
-    return (
-      <MapScreen
-        activeNavTab={activeTab}
-        onSelectNavTab={setActiveTab}
-        ownSessions={ownSessions}
-        communitySessions={COMMUNITY_PUBLIC_SESSIONS}
-        onOpenSessionDetail={handleOpenSessionDetail}
-        googleMapsApiKeyConfigured={googleMapsApiKeyConfigured}
-      />
-    );
-  }
-
-  if (activeTab === 'settings') {
-    return (
-      <SettingsScreen
-        activeNavTab={activeTab}
-        onSelectNavTab={setActiveTab}
-        cameraStatus={mergedCameraDiagnostics}
-        storageBackend={storageBackend}
-        ownSessions={ownSessions}
-        appSettings={appSettings}
-        onUpdateSettings={handleUpdateSettings}
-        wifiOnlyAutoUpload={appSettings.wifiOnlyAutoUpload}
-        onToggleWifiOnlyAutoUpload={() =>
-          handleUpdateSettings({
-            wifiOnlyAutoUpload: !appSettings.wifiOnlyAutoUpload,
-          })
-        }
-        onPressScaleAction={() => {
-          sharedScale.handleExtractionCardPress().catch(() => {});
-        }}
-        onDisconnectScale={() => {
-          sharedScale.disconnect().catch(() => {});
-        }}
-        onOpenSessionDetail={handleOpenSessionDetail}
-        onReanalyzeSession={handleReanalyzeSession}
-      />
-    );
-  }
-
+  const theme = appSettings.colorMode === 'light' ? LIGHT_THEME : APP_THEME;
   return (
-    <CameraScreen
-      activeNavTab={activeTab}
-      onNavigateTab={setActiveTab}
-      onSessionSaved={handleSessionSaved}
-      onDiagnosticsChange={handleDiagnosticsChange}
-      externalScale={sharedScale}
-      beanBagCorrections={beanBagCorrections}
-      appSettings={appSettings}
-      settingsLoaded={settingsLoaded}
-      onUpdateSettings={handleUpdateSettings}
-    />
+    <ThemeContext.Provider value={theme}>
+      <SafeAreaView
+        testID="app-shell"
+        edges={['left', 'right']}
+        style={[styles.root, { backgroundColor: theme.black }]}
+      >
+        {renderScreen()}
+      </SafeAreaView>
+    </ThemeContext.Provider>
   );
+
+  function renderScreen() {
+    if (activeTab === 'library') {
+      return (
+        <LibraryScreen
+          libraryState={libraryState}
+          memory={memory.current}
+          onSelection={setSelectedLibrarySessionId}
+          activeNavTab={activeTab}
+          onSelectNavTab={setActiveTab}
+          sessions={ownSessions}
+          initialSelectedSessionId={selectedLibrarySessionId}
+          initialSubMode={librarySubMode}
+          onSubModeChange={setLibrarySubMode}
+          onUpdateSession={handleUpdateSession}
+          onDeleteSession={handleDeleteSession}
+        />
+      );
+    }
+
+    if (activeTab === 'map') {
+      return (
+        <MapScreen
+          memory={mapMemory}
+          activeNavTab={activeTab}
+          onSelectNavTab={setActiveTab}
+          ownSessions={ownSessions}
+          communitySessions={__DEV__ ? COMMUNITY_PUBLIC_SESSIONS : []}
+          onOpenSessionDetail={handleOpenSessionDetail}
+          googleMapsApiKeyConfigured={googleMapsApiKeyConfigured}
+        />
+      );
+    }
+
+    if (activeTab === 'settings') {
+      return (
+        <SettingsScreen
+          activeNavTab={activeTab}
+          onSelectNavTab={setActiveTab}
+          cameraStatus={mergedCameraDiagnostics}
+          storageBackend={storageBackend}
+          ownSessions={ownSessions}
+          appSettings={appSettings}
+          onUpdateSettings={handleUpdateSettings}
+          weight={
+            sharedScale.receiving ? sharedScale.uiSnapshot.weightGrams : null
+          }
+          onPressScaleAction={async () => {
+            try {
+              if (sharedScale.connectionState === 'permission-denied') {
+                await Linking.openSettings();
+                return;
+              }
+              if (sharedScale.connectionState === 'connected') {
+                if (sharedScale.receiving) {
+                  const ok = await sharedScale.tare();
+                  notifyResult(ok);
+                  if (!ok)
+                    Alert.alert(
+                      '重量をゼロにできません',
+                      'スケールの表示を確認してください。',
+                    );
+                  return;
+                }
+                await sharedScale.disconnect();
+              }
+              await sharedScale.scanAndConnect();
+            } catch {
+              Alert.alert(
+                '接続できません',
+                'Bluetoothとスケールの電源を確認してください。',
+              );
+            }
+          }}
+          onDisconnectScale={() =>
+            sharedScale
+              .disconnect()
+              .catch(() => Alert.alert('切断できませんでした'))
+          }
+          onOpenSessionDetail={handleOpenSessionDetail}
+          onReanalyzeSession={handleReanalyzeSession}
+        />
+      );
+    }
+
+    return (
+      <>
+        <StatusBar hidden />
+        <CameraScreen
+          onOpenSaved={handleOpenSessionDetail}
+          activeNavTab={activeTab}
+          onNavigateTab={setActiveTab}
+          onSessionSaved={handleSessionSaved}
+          onDiagnosticsChange={handleDiagnosticsChange}
+          externalScale={sharedScale}
+          beanBagCorrections={beanBagCorrections}
+          appSettings={appSettings}
+          settingsLoaded={settingsLoaded}
+          onUpdateSettings={handleUpdateSettings}
+        />
+      </>
+    );
+  }
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

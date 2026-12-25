@@ -669,7 +669,7 @@ describe('第2回コードレビュー 統合検証テスト（アプリ実経�
     };
 
     const mockScale: UseTimemoreScaleResult = {
-      connectionState: 'connected',
+      receiving:true, connectionState: 'connected',
       deviceName: 'TES017',
       diagnosticMessage: 'connected',
       uiSnapshot: {

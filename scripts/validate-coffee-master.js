@@ -231,6 +231,7 @@ const countries = readJson(path.join(MASTER_DIR, 'countries.json'));
 const roasters = readJson(path.join(MASTER_DIR, 'roasters.json'));
 const roasterLocations = readJson(path.join(MASTER_DIR, 'roaster_locations.json'));
 const origins = readJson(path.join(MASTER_DIR, 'origins.json'));
+const searchAliases = readJson(path.join(MASTER_DIR, 'origin_search_aliases.json'));
 const coffees = readJson(path.join(MASTER_DIR, 'coffees.json'));
 const idRedirects = readJson(path.join(MASTER_DIR, 'id_redirects.json'));
 const metadata = readJson(path.join(MASTER_DIR, 'metadata.json'));
@@ -562,6 +563,17 @@ if (Array.isArray(origins)) {
     assertStringArray(o.sourceUrls, `${ctx}.sourceUrls`, { uri: true });
     assertNullableDate(o.verifiedAt, `${ctx}.verifiedAt`);
   });
+}
+
+if (!searchAliases || typeof searchAliases !== 'object' || Array.isArray(searchAliases)) {
+  fail('origin_search_aliases: 産地IDをキーとするオブジェクトが必要です');
+} else {
+  for (const [id, aliases] of Object.entries(searchAliases)) {
+    const ctx = `origin_search_aliases(${id})`;
+    if (!originIds.has(id)) fail(`${ctx}: 産地IDが存在しません`);
+    assertStringArray(aliases, ctx, { unique: true });
+    if (aliases?.length === 0) fail(`${ctx}: 読みが必要です`);
+  }
 }
 
 // parentOriginId の存在確認＆循環参照チェック

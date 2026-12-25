@@ -2,6 +2,7 @@ import coffeesData from '../../coffee-master/coffees.json';
 import countriesData from '../../coffee-master/countries.json';
 import idRedirectsData from '../../coffee-master/id_redirects.json';
 import metadataData from '../../coffee-master/metadata.json';
+import originSearchAliasesData from '../../coffee-master/origin_search_aliases.json';
 import originsData from '../../coffee-master/origins.json';
 import roasterLocationsData from '../../coffee-master/roaster_locations.json';
 import roastersData from '../../coffee-master/roasters.json';
@@ -798,28 +799,26 @@ export function listAllOrigins(
   return Array.from(index.originsById.values());
 }
 
+const roasterSearchKeys = new WeakMap<RoasterRecord, string[]>();
+
 export function searchRoasters(
   query: string,
   limit: number = 12,
   index: CoffeeMasterIndex = getDefaultCoffeeMasterIndex(),
 ): readonly RoasterRecord[] {
-  const q = query.trim().toLowerCase();
   const all = listAllRoasters(index);
-  if (!q) {
-    return all.slice(0, limit);
-  }
+  if (!query.trim()) return all.slice(0, limit);
+  const q = searchKey(query);
+  if (!q) return [];
   const scored: { roaster: RoasterRecord; rank: number }[] = [];
   for (const r of all) {
-    const fields = [r.name, r.nameJa ?? '', ...r.aliases].map(s =>
-      s.toLowerCase(),
-    );
-    if (fields.some(f => f === q)) {
-      scored.push({ roaster: r, rank: 0 });
-    } else if (fields.some(f => f.startsWith(q))) {
-      scored.push({ roaster: r, rank: 1 });
-    } else if (fields.some(f => f.includes(q))) {
-      scored.push({ roaster: r, rank: 2 });
+    let keys = roasterSearchKeys.get(r);
+    if (!keys) {
+      keys = [r.name, r.nameJa ?? '', ...r.aliases].map(searchKey);
+      roasterSearchKeys.set(r, keys);
     }
+    const rank = matchRank(keys, q);
+    if (rank >= 0) scored.push({ roaster: r, rank });
   }
   return scored
     .sort((a, b) => a.rank - b.rank || a.roaster.name.localeCompare(b.roaster.name))
@@ -827,35 +826,108 @@ export function searchRoasters(
     .map(s => s.roaster);
 }
 
+// Manual search only. OCR matching keeps its own terms and thresholds.
+const originSearchAliases: Readonly<Record<string, readonly string[]>> =
+  originSearchAliasesData;
+
+function searchKey(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
+    .replace(/[ぁ-ゖ]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60))
+    .replace(/[\s.・,、'’‘_/()‐‑–—-]/g, '');
+}
+
+function normalizeOriginSuffix(key: string): string {
+  return key
+    .replace(/(coffee)?washingstation$|cws$|ウォッシングステーション$|水洗処理場$|水洗所$|精製所$|ファクトリー$|factory$/, 'ws')
+    .replace(/farmerscooperativesociety$|生産者組合$|協同組合$|農協$|組合$|cooperative$/, 'fcs')
+    .replace(/マイクロミル$/, 'micromill');
+}
+
+const searchSuffixes: Partial<Record<OriginType, string[]>> = {
+  washing_station: ['ws', '精製所', 'ウォッシングステーション', 'ファクトリー'],
+  factory: ['ws', '精製所', 'ファクトリー'],
+  cooperative: ['fcs', '生産者組合', '農協'],
+  mill: ['micromill', 'マイクロミル'],
+  estate: ['農園'],
+  farm: ['農園'],
+};
+
+function searchVariants(values: (string | null | undefined)[]): string[] {
+  const keys = new Set<string>();
+  for (const value of values) {
+    if (!value) continue;
+    const key = searchKey(value);
+    keys.add(key);
+    keys.add(normalizeOriginSuffix(key));
+  }
+  return Array.from(keys);
+}
+
+interface OriginSearchEntry {
+  origin: OriginRecord;
+  names: string[];
+  context: string[];
+}
+
+const originSearchCache = new WeakMap<CoffeeMasterIndex, OriginSearchEntry[]>();
+
+function originSearchEntries(index: CoffeeMasterIndex) {
+  const cached = originSearchCache.get(index);
+  if (cached) return cached;
+  const entries = listAllOrigins(index).map(origin => {
+    const country = index.countriesByCode.get(origin.countryCode);
+    const readings = originSearchAliases[origin.id] ?? [];
+    const names = searchVariants([
+      origin.name, origin.nameJa, ...origin.aliases, ...readings,
+    ]);
+    // Keep partial input searchable before the user finishes typing a suffix.
+    for (const reading of readings) {
+      const key = searchKey(reading);
+      for (const suffix of searchSuffixes[origin.type] ?? []) {
+        if (!key.endsWith(suffix)) names.push(key + suffix);
+      }
+    }
+    const context = searchVariants([
+      origin.region,
+      origin.subRegion,
+      ...origin.regionAliases,
+      ...origin.producers.flatMap(p => [p.name, p.nameJa, ...p.aliases]),
+      ...(country ? [country.name, country.nameJa, ...country.aliases] : []),
+    ]);
+    return { origin, names, context };
+  });
+  originSearchCache.set(index, entries);
+  return entries;
+}
+
+function matchRank(keys: string[], query: string) {
+  if (keys.includes(query)) return 0;
+  if (keys.some(k => k.startsWith(query))) return 1;
+  return keys.some(k => k.includes(query)) ? 2 : -1;
+}
+
 export function searchOrigins(
   query: string,
   limit: number = 12,
   index: CoffeeMasterIndex = getDefaultCoffeeMasterIndex(),
 ): readonly OriginRecord[] {
-  const q = query.trim().toLowerCase();
-  const all = listAllOrigins(index);
-  if (!q) {
-    return all.slice(0, limit);
-  }
+  if (!query.trim()) return listAllOrigins(index).slice(0, limit);
+  const q = normalizeOriginSuffix(searchKey(query));
+  if (!q) return [];
   const scored: { origin: OriginRecord; rank: number }[] = [];
-  for (const o of all) {
-    const country = index.countriesByCode.get(o.countryCode);
-    const fields = [
-      o.name,
-      o.nameJa ?? '',
-      o.region ?? '',
-      o.subRegion ?? '',
-      ...o.aliases,
-      ...o.regionAliases,
-      ...o.producers.flatMap(p => [p.name, p.nameJa ?? '', ...p.aliases]),
-      ...(country ? [country.name, country.nameJa, ...country.aliases] : []),
-    ].map(s => s.toLowerCase());
-    if (fields.some(f => f === q)) {
-      scored.push({ origin: o, rank: 0 });
-    } else if (fields.some(f => f.startsWith(q))) {
-      scored.push({ origin: o, rank: 1 });
-    } else if (fields.some(f => f.includes(q))) {
-      scored.push({ origin: o, rank: 2 });
+  for (const { origin, names, context } of originSearchEntries(index)) {
+    // Show an organization before its member stations, even for kana aliases.
+    const direct = matchRank(names, q);
+    if (direct >= 0) {
+      scored.push({ origin, rank: direct });
+    } else {
+      const related = matchRank(context, q);
+      if (related >= 0) scored.push({ origin, rank: 3 + related });
     }
   }
   return scored

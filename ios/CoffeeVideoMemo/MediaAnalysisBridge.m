@@ -103,3 +103,36 @@ RCT_EXTERN_METHOD(getBundledModelsStatus
                   : (RCTPromiseRejectBlock)reject)
 
 @end
+
+
+#import <UIKit/UIKit.h>
+
+@interface BrewFeedback : NSObject <RCTBridgeModule>
+@end
+
+@implementation BrewFeedback
+RCT_EXPORT_MODULE()
++ (BOOL)requiresMainQueueSetup { return NO; }
+RCT_EXPORT_METHOD(symbols:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSMutableDictionary *images = [NSMutableDictionary dictionary];
+    NSDictionary *names = @{@"camera": @"camera", @"library": @"photo.on.rectangle", @"map": @"map", @"settings": @"gearshape"};
+    for (NSString *key in names) {
+      UIImage *symbol = [UIImage systemImageNamed:names[key]];
+      if (!symbol) continue;
+      UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:symbol.size];
+      NSData *png = [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *context) {
+        [symbol drawAtPoint:CGPointZero];
+      }];
+      if (png) images[key] = [@"data:image/png;base64," stringByAppendingString:[png base64EncodedStringWithOptions:0]];
+    }
+    resolve(images);
+  });
+}
+RCT_EXPORT_METHOD(notification:(BOOL)success) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    UINotificationFeedbackGenerator *generator = [UINotificationFeedbackGenerator new];
+    [generator notificationOccurred:success ? UINotificationFeedbackTypeSuccess : UINotificationFeedbackTypeError];
+  });
+}
+@end

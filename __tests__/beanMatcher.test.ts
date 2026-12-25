@@ -76,6 +76,20 @@ describe('domain / beanMatcher（OCRあいまい検索・2段階豆推論）', (
     );
     expect(result.bestMatch?.bean.farmId).toBe('origin-colombia-inmaculada');
     expect(result.bestMatch?.bean.farmLocation?.country).toBe('Colombia');
+    expect(result.bestMatch?.bean.farmLocation).toMatchObject({
+      precision: 'approximate',
+      latitude: 3.441034,
+      longitude: -76.620544,
+    });
+  });
+
+  test('農園固有の座標が未取得なら地域の精度を維持する', () => {
+    const result = matchCoffeeBeanFromOcr([
+      'PHILOCOFFEA',
+      'COLOMBIA',
+      'MONTEBLANCO',
+    ]);
+    expect(result.bestMatch?.bean.farmId).toBe('origin-colombia-monteblanco');
     expect(result.bestMatch?.bean.farmLocation?.precision).toBe('region');
   });
 

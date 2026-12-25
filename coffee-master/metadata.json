@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
-  "dataVersion": "2026.12.09.5",
-  "updatedAt": "2026-12-09",
+  "dataVersion": "2026.12.25.6",
+  "updatedAt": "2026-12-25",
   "counts": {
-    "countries": 30,
-    "roasters": 193,
-    "roasterLocations": 227,
-    "origins": 83,
+    "countries": 50,
+    "roasters": 1222,
+    "roasterLocations": 1316,
+    "origins": 1304,
     "coffees": 8,
     "idRedirects": 0
   },

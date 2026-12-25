@@ -203,7 +203,7 @@ export type TelemetryRecord =
 
 ## 5. コーヒーマスターと購入豆スナップショットの分離
 
-既存の [coffee-master/](./coffee-master/)（`roasters.json` 193件 / `roaster_locations.json` 227拠点 / `origins.json` 83件 / `coffees.json` 8件 / `countries.json` 30件 / `id_redirects.json`）を正規化マスターとして維持する。
+既存の [coffee-master/](./coffee-master/) を正規化マスターとして維持する。各データの件数と版は [metadata.json](./coffee-master/metadata.json) を参照。
 
 新しい撮影では [豆袋OCR](./RECOGNITION.md) で読めた項目を撮影時のスナップショットに保存する。読み取った項目は `estimated`、未取得は `null` とする。旧セッションのマスターID、MAP用地理情報、購入豆スナップショットは互換性のため保持する。
 
@@ -244,6 +244,56 @@ export interface SessionBeanSnapshot {
     | 'user_confirmed';
 }
 ```
+
+### 5.1 農園・精製所・生産者組合を独立して記録する案（検討中、未実装）
+
+**推奨方針**　1回の抽出で使った豆に対し、農園・精製所・生産者組合をそれぞれ任意で1件まで指定する。たとえば「Kieni Factory と Mugaga 組合が判明し、農園名は不明」という記録では、農園欄を空欄のまま保存できる。商品マスターやロースター別の銘柄一覧は必要としない。
+
+#### 現行の制約
+
+- [recordBeanSelection.ts](src/domain/recordBeanSelection.ts) の `BeanSelection` は `originId` を1件保持する。`saveRecordBean` は産地変更時に `originIds` を1件または空配列に置き換える。
+- [brewSession.ts](src/domain/brewSession.ts) の `BrewSession.farm` は1地点分。[mapProjection.ts](src/features/map/mapProjection.ts) の `extractPlace` も1件だけを参照する。`originIds` にIDを追加するだけでは、種別、記録時の名称・座標、個別の解除を復元できない。
+
+#### 保存案
+
+次の任意フィールドを `SessionBeanSnapshot` に持たせる。下記は設計例で、現在の型や保存ファイルには適用していない。
+
+```ts
+interface RecordedOrigin {
+  id: string;
+  name: string;
+  countryCode: string;
+  location: GeoLocationInfo | null;
+  resolvedFromOriginId: string | null;
+  masterDataVersion: string;
+}
+
+interface OriginSelections {
+  farm: TrackedValue<RecordedOrigin>;
+  processor: TrackedValue<RecordedOrigin>;
+  cooperative: TrackedValue<RecordedOrigin>;
+  area: TrackedValue<RecordedOrigin>;
+}
+// SessionBeanSnapshot に originSelections?: OriginSelections を追加する案
+```
+
+| 欄 | 対象の origin.type | 役割 |
+|---|---|---|
+| 農園 | farm、estate | 栽培した農園 |
+| 精製所 | washing_station、factory、mill | 加工施設 |
+| 生産者組合 | cooperative | 生産者組織、連合会 |
+| 産地 | region、village、country | 既存の地域指定、地域だけ判明した場合 |
+
+- マスターのIDを正本として選択を検証し、確定時の名前・位置・精度・参照元・版・来歴を欄ごとに保持する。名称や読みの変更で過去の記録を更新しない。親地域は位置の補完専用とする。
+- 同じセッションでの併記はその豆についてのみ有効。農園と精製所、精製所と組合はいずれも多対多になり得る。恒久的な関係をマスターに持たせる場合は別途、両端のID、関係種別、出典、確認日、有効期間を記録する。名称の部分一致・地理的近接・過去の併記を根拠に所属や委託を自動確定しない。
+- 既存の候補選択を各欄で再利用する。未選択文字列、異なる種別のID、単一産地で国が矛盾する新規選択は確定させない。消去は指定欄のみ、未編集欄は維持する。OCR原文と訂正履歴は独立して保存し、再解析で確定済みの値や明示的な解除を復活・上書きしない。ブレンドの複数産地指定は別途検討する。
+
+#### 互換性と移行順序
+
+1. 読み取り側を先に導入する。新フィールドがない記録だけ、既存の `originIds` と `farm.id` を照合し、リダイレクト解決後の種別が確定する場合に該当欄へ仮表示する。起動時の一括書き換えはしない。解決不能・同じ役割の複数ID・自由入力・OCR文字列は原文と元IDを保持し推測しない。
+2. 新規保存時は各欄を同一トランザクションで更新する。互換用 `originIds` は農園、精製所、組合、産地の順で重複を除いて生成し、移行できなかった旧IDは保持する。`farm` は旧表示用の代表地点として同じ優先順で投影する。新フィールドが存在し、ある欄が空の場合は旧値を補わない。旧版が再保存で情報を落とすため、書き込み開始前にスキーマ版と旧版への復帰手順を決める。
+3. 地図は役割ごとのピンを返し、同じ代表座標を共有する施設もIDで区別する。抽出回数はセッションIDで重複を除く。施設と地域代表点の違いを表示する。
+4. 受け入れ試験には、3欄の同時保存・再起動、精製所だけの記録、1欄の変更・解除、取消、旧データ読込と再保存、未解決ID、所属変更、OCR再解析、地図集計、保存失敗時の復元を含める。
 
 ---
 

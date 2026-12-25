@@ -1,3 +1,4 @@
+import type { ColorMode } from '../shared/theme';
 import { NativeModules } from 'react-native';
 import type { CaptureWorkflowMode } from '../features/camera/constants';
 import { logDiagnostic } from '../shared/diagnostics/diagnosticLogger';
@@ -23,6 +24,7 @@ export interface PersistedAppSettings {
   /** 撮影準備中の低負荷自動器具・豆袋スキャン ON/OFF */
   readonly autoPrepScanEnabled: boolean;
   readonly wifiOnlyAutoUpload: boolean;
+  readonly colorMode?: ColorMode;
   readonly onboardingCompleted: boolean;
   /** ユーザーが任意設定した目標レシピ（実測値とは完全分離） */
   readonly targetDoseGrams: number | null;
@@ -41,6 +43,7 @@ export const DEFAULT_APP_SETTINGS: PersistedAppSettings = {
   preferredZoom: 1.0,
   autoPrepScanEnabled: true,
   wifiOnlyAutoUpload: true,
+  colorMode: 'dark',
   onboardingCompleted: false,
   targetDoseGrams: null,
   targetWaterGrams: null,
@@ -173,6 +176,7 @@ function normalizePersistedSettings(raw: unknown): PersistedAppSettings {
       typeof obj.wifiOnlyAutoUpload === 'boolean'
         ? obj.wifiOnlyAutoUpload
         : DEFAULT_APP_SETTINGS.wifiOnlyAutoUpload,
+    colorMode: obj.colorMode === 'light' ? 'light' : 'dark',
     onboardingCompleted:
       typeof obj.onboardingCompleted === 'boolean'
         ? obj.onboardingCompleted

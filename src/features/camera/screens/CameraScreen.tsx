@@ -1,7 +1,16 @@
-import type {BeanBagCorrection} from '../../../domain/beanBagOcr';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createThemedStyles, Palette } from '../../../shared/theme';
+import { notifyResult } from '../../../shared/feedback';
+import type { BeanBagCorrection } from '../../../domain/beanBagOcr';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
+  Linking,
   findNodeHandle,
   GestureResponderEvent,
   Pressable,
@@ -38,7 +47,7 @@ import {
   SavePipelineUiState,
 } from '../components/BottomBrewHud';
 import { FirstLaunchOnboardingModal } from '../components/FirstLaunchOnboardingModal';
-import { MainNavRail, MainNavTab } from '../components/MainNavRail';
+import { Shutter, MainNavRail, MainNavTab } from '../components/MainNavRail';
 import { OptionFlyoutOverlay } from '../components/OptionFlyoutOverlay';
 import {
   PlacementGuideOverlay,
@@ -97,6 +106,7 @@ export interface CameraDiagnosticsSummary {
 
 export interface CameraScreenProps {
   activeNavTab?: MainNavTab;
+  onOpenSaved?: (id: string) => void;
   onNavigateTab?: (tab: MainNavTab) => void;
   onSessionSaved?: (session: BrewSession) => void;
   onDiagnosticsChange?: (summary: CameraDiagnosticsSummary) => void;
@@ -120,6 +130,7 @@ interface FocusIndicatorPoint {
 
 export function CameraScreen({
   activeNavTab: controlledNavTab,
+  onOpenSaved,
   onNavigateTab,
   onSessionSaved,
   onDiagnosticsChange,
@@ -129,6 +140,7 @@ export function CameraScreen({
   settingsLoaded = true,
   onUpdateSettings,
 }: CameraScreenProps = {}): React.JSX.Element {
+  const styles = useStyles();
   const cameraRef = useRef<Camera>(null);
   const recordingStartMonotonicRef = useRef<number | null>(null);
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -164,6 +176,7 @@ export function CameraScreen({
     appSettings.onboardingCompleted,
   );
   const [showWeighingPicker, setShowWeighingPicker] = useState<boolean>(false);
+  const lastSaved = useRef<string | null>(null);
   const [savePipelineState, setSavePipelineState] =
     useState<SavePipelineUiState>('idle');
   const [savePipelineMessage, setSavePipelineMessage] = useState<string | null>(
@@ -213,11 +226,9 @@ export function CameraScreen({
   const exposureEv = onUpdateSettings
     ? appSettings.preferredExposureEv
     : localExposureEv;
-  const zoom = onUpdateSettings
-    ? (appSettings.preferredZoom ?? 1.0)
-    : localZoom;
+  const zoom = onUpdateSettings ? appSettings.preferredZoom ?? 1.0 : localZoom;
   const autoPrepScanEnabled = onUpdateSettings
-    ? (appSettings.autoPrepScanEnabled ?? true)
+    ? appSettings.autoPrepScanEnabled ?? true
     : localAutoPrepScan;
   const onboardingCompleted = onUpdateSettings
     ? appSettings.onboardingCompleted
@@ -350,6 +361,7 @@ export function CameraScreen({
     device,
     selectedFormat,
     targetFps,
+    cameraPermission,
     hasCameraPermission,
     hasMicrophonePermission,
     isCameraActive,
@@ -386,7 +398,7 @@ export function CameraScreen({
     weighingContext,
     setWeighingContext,
     tare: tareScale,
-    handleExtractionCardPress,
+    receiving,
     beginRecordingSync,
     finishRecordingSync,
   } = scale;
@@ -396,7 +408,8 @@ export function CameraScreen({
     if (!device) {
       return exposureEv;
     }
-    const min = typeof device.minExposure === 'number' ? device.minExposure : -2;
+    const min =
+      typeof device.minExposure === 'number' ? device.minExposure : -2;
     const max = typeof device.maxExposure === 'number' ? device.maxExposure : 2;
     return Math.max(min, Math.min(max, exposureEv));
   }, [device, exposureEv]);
@@ -448,10 +461,7 @@ export function CameraScreen({
       invalidateAeSession();
 
       const currentRecStatus = recordingStatusRef.current;
-      if (
-        currentRecStatus === 'recording' ||
-        currentRecStatus === 'starting'
-      ) {
+      if (currentRecStatus === 'recording' || currentRecStatus === 'starting') {
         recordingStartMonotonicRef.current = null;
         finishRecordingSync();
         setRecordingStatus('error');
@@ -532,7 +542,10 @@ export function CameraScreen({
   }, [device?.id, isCameraActive]);
 
   const runPrepRecognitionOnce = useCallback(
-    async (options?: { readonly frameCount?: number; readonly silent?: boolean }) => {
+    async (options?: {
+      readonly frameCount?: number;
+      readonly silent?: boolean;
+    }) => {
       if (
         autoScanRunningRef.current ||
         recordingStatusRef.current === 'recording' ||
@@ -557,7 +570,9 @@ export function CameraScreen({
       const generation = prepScanGenerationRef.current;
       const canFinishScan = () =>
         generation === prepScanGenerationRef.current &&
-        !['starting', 'recording', 'stopping'].includes(recordingStatusRef.current);
+        !['starting', 'recording', 'stopping'].includes(
+          recordingStatusRef.current,
+        );
       if (!options?.silent) {
         setBeanOcrResult({
           state: 'scanning',
@@ -579,10 +594,12 @@ export function CameraScreen({
           frameCount: options?.frameCount ?? 3,
           intervalMs: options?.frameCount === 1 ? 0 : 240,
         });
-        const paths = Array.from(new Set([
-          ...(result.capturedPhotoPaths ?? []),
-          ...(result.photoPath ? [result.photoPath] : []),
-        ]));
+        const paths = Array.from(
+          new Set([
+            ...(result.capturedPhotoPaths ?? []),
+            ...(result.photoPath ? [result.photoPath] : []),
+          ]),
+        );
         try {
           if (!canFinishScan()) {
             return;
@@ -634,9 +651,13 @@ export function CameraScreen({
     let timerId: ReturnType<typeof setTimeout>;
     const schedule = () => {
       const current = equipmentSnapshotRef.current;
-      if (cancelled || autoScanAttemptsRef.current >= 3 ||
-          (beanOcrResultRef.current?.state === 'parsed' &&
-            current.resolvedMillName && current.resolvedDripperName)) {
+      if (
+        cancelled ||
+        autoScanAttemptsRef.current >= 3 ||
+        (beanOcrResultRef.current?.state === 'parsed' &&
+          current.resolvedMillName &&
+          current.resolvedDripperName)
+      ) {
         return;
       }
       timerId = setTimeout(() => {
@@ -644,10 +665,15 @@ export function CameraScreen({
           return;
         }
         autoScanAttemptsRef.current += 1;
-        runPrepRecognitionOnce({frameCount: 1, silent: true})
-          .catch(err => logDiagnostic({
-            category: 'ocr', level: 'warn', code: 'prep-scan/failed', message: String(err),
-          }))
+        runPrepRecognitionOnce({ frameCount: 1, silent: true })
+          .catch(err =>
+            logDiagnostic({
+              category: 'ocr',
+              level: 'warn',
+              code: 'prep-scan/failed',
+              message: String(err),
+            }),
+          )
           .finally(schedule);
       }, 4500);
     };
@@ -701,10 +727,11 @@ export function CameraScreen({
       const audioUnavailableReason = !hasMicrophonePermission
         ? 'microphone-permission-denied'
         : !audioRecordingEnabled
-          ? 'user-disabled-audio'
-          : null;
+        ? 'user-disabled-audio'
+        : null;
 
       const recButtonPressedMonotonicMs = getMonotonicTimeMs();
+      lastSaved.current = null;
       const recordingSessionId = generateBrewSessionId(Date.now());
       activeCaptureTokenRef.current = recordingSessionId;
       const isCurrentCapture = () =>
@@ -802,6 +829,8 @@ export function CameraScreen({
                 try {
                   const savedDraft = await saveBrewSession(draftSession);
                   metadataSavedOk = true;
+                  if (isCurrentCapture())
+                    lastSaved.current = recordingSessionId;
                   onSessionSaved?.(savedDraft.session);
                 } catch (err) {
                   const message =
@@ -811,7 +840,9 @@ export function CameraScreen({
                   if (isCurrentCapture()) {
                     setRecordingError(message);
                     setSavePipelineState('error');
-                    setSavePipelineMessage('メタデータ保存失敗');
+                    setSavePipelineMessage(
+                      '抽出情報を保存できません。空き容量を確認してください',
+                    );
                   }
                   logDiagnostic({
                     category: 'session',
@@ -851,7 +882,10 @@ export function CameraScreen({
                 // 3. 元動画の永続保存・サムネイル抽出・実測FPS検証
                 const thumbAnchorMs =
                   syncOutput.brewStartOffsetMs !== null
-                    ? Math.min(1500, Math.max(200, syncOutput.brewStartOffsetMs))
+                    ? Math.min(
+                        1500,
+                        Math.max(200, syncOutput.brewStartOffsetMs),
+                      )
                     : 500;
                 const [persistRes, thumbRes, metricsRes] =
                   await Promise.allSettled([
@@ -961,6 +995,8 @@ export function CameraScreen({
                     draftSession,
                   );
                   finalMetadataSaved = true;
+                  if (isCurrentCapture())
+                    lastSaved.current = recordingSessionId;
                   onSessionSaved?.(patchedSession);
                 } catch (err) {
                   logDiagnostic({
@@ -993,18 +1029,22 @@ export function CameraScreen({
                 const partialFailureLabel = !videoPersisted
                   ? '動画保存失敗'
                   : telemetryState === 'failed'
-                    ? 'テレメトリ保存失敗'
-                    : '一部保存失敗';
+                  ? 'テレメトリ保存失敗'
+                  : '一部保存失敗';
 
                 if (metadataSavedOk || finalMetadataSaved) {
                   if (isCurrentCapture()) {
                     // 第3回レビュー §5: 動画またはテレメトリ保存失敗時に「保存済」と偽表示しない
                     if (allCoreAssetsPersisted) {
                       setSavePipelineState('analyzing');
-                      setSavePipelineMessage('保存済 • 解析中...');
+                      setSavePipelineMessage(
+                        '動画を保存しました。抽出情報を解析中です',
+                      );
                     } else {
                       setSavePipelineState('partial-error');
-                      setSavePipelineMessage(`${partialFailureLabel} • 解析中...`);
+                      setSavePipelineMessage(
+                        `${partialFailureLabel} • 解析中...`,
+                      );
                     }
                   }
                   const analysisResult = await runPostCaptureAnalysisPipeline(
@@ -1022,7 +1062,9 @@ export function CameraScreen({
                       setSavePipelineMessage(`${partialFailureLabel}あり`);
                     } else if (analysisResult.status === 'failed') {
                       setSavePipelineState('saved');
-                      setSavePipelineMessage('保存完了（解析再試行可）');
+                      setSavePipelineMessage(
+                        '動画は保存済みです。抽出情報を解析できませんでした',
+                      );
                     } else {
                       setSavePipelineState('saved');
                       setSavePipelineMessage('保存完了');
@@ -1055,7 +1097,9 @@ export function CameraScreen({
               recordingStartMonotonicRef.current = null;
               finishRecordingSync();
               setRecordingStatus('error');
-              setRecordingError(`[${error.code}] ${error.message}`);
+              setRecordingError(
+                '録画が停止しました。空き容量を確認して再試行してください。',
+              );
               logDiagnostic({
                 category: 'camera',
                 level: 'error',
@@ -1142,12 +1186,15 @@ export function CameraScreen({
     }
 
     if (
+      receiving &&
       scaleConnectionState === 'connected' &&
       Math.abs(scaleSnapshot.weightGrams) > 0.5
     ) {
       Alert.alert(
         'スケールが 0.0g ではありません',
-        `現在の表示は ${scaleSnapshot.weightGrams.toFixed(1)} g です。ゼロリセット（Tare）してから録画を開始しますか？`,
+        `現在の表示は ${scaleSnapshot.weightGrams.toFixed(
+          1,
+        )} g です。ゼロリセット（Tare）してから録画を開始しますか？`,
         [
           { text: 'キャンセル', style: 'cancel' },
           {
@@ -1157,13 +1204,21 @@ export function CameraScreen({
             },
           },
           {
-            text: 'Tare (0.0g) して録画',
+            text: 'ゼロにして録画',
             onPress: () => {
               tareScale()
-                .catch(() => {})
-                .finally(() => {
-                  executeStartRecording().catch(() => {});
-                });
+                .then(ok => {
+                  if (ok) return executeStartRecording();
+                  Alert.alert(
+                    'ゼロにできませんでした',
+                    'スケールの表示を確認してもう一度お試しください。',
+                  );
+                })
+                .catch(() =>
+                  setRecordingError(
+                    '録画を開始できません。もう一度お試しください。',
+                  ),
+                );
             },
           },
         ],
@@ -1178,6 +1233,7 @@ export function CameraScreen({
     blockingReason,
     clearElapsedTimer,
     scaleConnectionState,
+    receiving,
     scaleSnapshot.weightGrams,
     tareScale,
     executeStartRecording,
@@ -1212,27 +1268,42 @@ export function CameraScreen({
     beanOcrResult?.state === 'scanning'
       ? 'detecting'
       : beanOcrResult?.state === 'parsed'
-        ? beanOcrResult.needsManualConfirmation
-          ? 'uncertain'
-          : 'recognized'
-        : beanOcrResult?.state === 'unmatched'
-          ? 'present_unidentified'
-          : 'unrecognized';
+      ? beanOcrResult.needsManualConfirmation
+        ? 'uncertain'
+        : 'recognized'
+      : beanOcrResult?.state === 'unmatched'
+      ? 'present_unidentified'
+      : 'unrecognized';
   const millZoneStatus: ZoneRecognitionBadgeStatus =
     equipmentSnapshot.resolvedMillName !== null
       ? 'recognized'
       : equipmentSnapshot.millPresence === 'present'
-        ? 'present_unidentified'
-        : 'unrecognized';
+      ? 'present_unidentified'
+      : 'unrecognized';
   const dripperZoneStatus: ZoneRecognitionBadgeStatus =
     equipmentSnapshot.resolvedDripperName !== null
       ? 'recognized'
       : equipmentSnapshot.dripperPresence === 'present'
-        ? 'present_unidentified'
-        : 'unrecognized';
+      ? 'present_unidentified'
+      : 'unrecognized';
 
   const isRecording =
     recordingStatus === 'recording' || recordingStatus === 'starting';
+  const lastConnection = useRef(scaleConnectionState);
+  useEffect(() => {
+    if (
+      !isRecording &&
+      recordingStatus !== 'stopping' &&
+      lastConnection.current !== 'connected' &&
+      scaleConnectionState === 'connected'
+    )
+      notifyResult(true);
+    lastConnection.current = scaleConnectionState;
+  }, [scaleConnectionState, isRecording, recordingStatus]);
+  useEffect(() => {
+    if (recordingStatus === 'completed') notifyResult(true);
+    if (recordingStatus === 'error') notifyResult(false);
+  }, [recordingStatus]);
   const isStopping = recordingStatus === 'stopping';
   const canOperateAeLock =
     canRecord30Fps &&
@@ -1242,190 +1313,262 @@ export function CameraScreen({
       aeLockState === 'locked' ||
       aeLockState === 'error');
 
+  const showGuide = settingsLoaded && !onboardingCompleted;
   return (
     <View style={styles.appRoot}>
-      {/* ミニマル上部 HUD（経過時間・実測重量/流速・計量用途・実解像度/30fps・AE状態のみ） */}
-      <TopStatusHud
-        elapsedMs={elapsedMs}
-        isRecording={isRecording}
-        aeLockState={aeLockState}
-        exposureEv={clampedExposure}
-        audioEnabled={audioRecordingEnabled}
-        hasMicrophonePermission={hasMicrophonePermission}
-        videoWidth={selectedFormat?.videoWidth}
-        videoHeight={selectedFormat?.videoHeight}
-        scaleConnectionState={scaleConnectionState}
-        scaleSnapshot={scaleSnapshot}
-        weighingContext={weighingContext}
-        onPressScaleBadge={handleExtractionCardPress}
-        onPressWeighingContextBadge={() =>
-          setShowWeighingPicker(prev => !prev)
-        }
-        onPressExposureBadge={() => handleToggleFlyout('exposure')}
-      />
-
-      {/* MAIN WORKSPACE: 左シングルレール + フル幅 16:9 ビューファインダー（Video First） */}
-      <View style={styles.workspace}>
-        <MainNavRail
-          activeTab={activeNavTab}
-          captureMode={captureMode}
-          activeFlyout={activeFlyout}
+      <View
+        style={styles.appRoot}
+        accessibilityElementsHidden={showGuide}
+        importantForAccessibility={showGuide ? 'no-hide-descendants' : 'auto'}
+      >
+        {/* ミニマル上部 HUD（経過時間・実測重量/流速・計量用途・実解像度/30fps・AE状態のみ） */}
+        <TopStatusHud
+          elapsedMs={elapsedMs}
+          isRecording={isRecording}
           aeLockState={aeLockState}
           exposureEv={clampedExposure}
-          isRecording={isRecording}
-          isStopping={isStopping}
-          canRecord={canRecord30Fps && targetFps === TARGET_FPS}
-          onSelectTab={handleSelectNavTab}
-          onToggleFlyout={handleToggleFlyout}
-          onToggleRecording={handleToggleRecording}
+          audioEnabled={audioRecordingEnabled}
+          hasMicrophonePermission={hasMicrophonePermission}
+          videoWidth={selectedFormat?.videoWidth}
+          videoHeight={selectedFormat?.videoHeight}
+          scaleConnectionState={scaleConnectionState}
+          scaleSnapshot={receiving ? scaleSnapshot : undefined}
+          weighingContext={weighingContext}
+          onCancel={() =>
+            scale.disconnect().catch(() => Alert.alert('切断できませんでした'))
+          }
+          onTare={() => {
+            const reset = async () => {
+              if (!(await tareScale()))
+                Alert.alert(
+                  '重量をゼロにできません',
+                  'スケールの接続を確認して再試行してください。',
+                );
+            };
+            if (isRecording)
+              Alert.alert(
+                '計測中の重量をゼロにしますか？',
+                '以降の重量の基準が変わります。',
+                [
+                  { text: 'キャンセル', style: 'cancel' },
+                  { text: 'ゼロにする', onPress: reset },
+                ],
+              );
+            else reset();
+          }}
+          onPressScaleBadge={async () => {
+            try {
+              if (scaleConnectionState === 'permission-denied') {
+                await Linking.openSettings();
+                return;
+              }
+              if (scaleConnectionState === 'connected')
+                await scale.disconnect();
+              await scale.scanAndConnect();
+            } catch {
+              Alert.alert(
+                '接続できません',
+                'Bluetoothとスケールの電源を確認してください。',
+              );
+            }
+          }}
+          onPressWeighingContextBadge={() =>
+            setShowWeighingPicker(prev => !prev)
+          }
+          onPressExposureBadge={() => handleToggleFlyout('exposure')}
         />
 
-        {/* 全幅カメラビューファインダー（右インスペクター・偽モニター撤去で映像最大化） */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="カメラプレビュー（タップでフォーカス）"
-          style={styles.viewfinderStage}
-          onPress={handleViewfinderTap}>
-          {hasCameraPermission && device && selectedFormat ? (
-            <Camera
-              ref={cameraRef}
-              style={StyleSheet.absoluteFill}
-              device={device}
-              format={selectedFormat}
-              fps={TARGET_FPS}
-              exposure={clampedExposure}
-              zoom={clampedZoom}
-              outputOrientation="device"
-              lowLightBoost={false}
-              videoHdr={false}
-              isActive={isCameraActive}
-              photo={true}
-              video={true}
-              audio={audioRecordingEnabled && hasMicrophonePermission}
-              onInitialized={onCameraInitialized}
-              onStarted={onCameraInitialized}
-              onPreviewStarted={onCameraInitialized}
-              onError={onCameraError}
-            />
-          ) : (
-            <View style={styles.viewfinderFallback}>
-              <Text style={styles.fallbackTitle}>{statusMessage}</Text>
-              {blockingReason ? (
-                <Text style={styles.fallbackBody}>{blockingReason}</Text>
-              ) : null}
-            </View>
-          )}
-
-          {/* タップフォーカスリング */}
-          {focusPoint ? (
-            <View
-              pointerEvents="none"
-              style={[
-                styles.focusRing,
-                {
-                  left: focusPoint.x - 28,
-                  top: focusPoint.y - 28,
-                },
-              ]}
-            />
-          ) : null}
-
-          {/* 3領域細いコーナーガイド（録画中は自動非表示・OCR/TFLite と完全同一座標） */}
-          <PlacementGuideOverlay
-            visible={showPlacementGuide}
-            captureMode={captureMode}
-            isRecording={isRecording}
-            millStatus={millZoneStatus}
-            dripperStatus={dripperZoneStatus}
-            beansStatus={beansZoneStatus}
-          />
-
-          {/* 実動作設定フライアウト */}
-          <OptionFlyoutOverlay
+        {/* MAIN WORKSPACE: 左シングルレール + フル幅 16:9 ビューファインダー（Video First） */}
+        <View style={styles.workspace}>
+          <MainNavRail
+            activeTab={activeNavTab}
             activeFlyout={activeFlyout}
-            captureMode={captureMode}
-            showPlacementGuide={showPlacementGuide}
-            autoPrepScanEnabled={autoPrepScanEnabled}
-            audioRecordingEnabled={audioRecordingEnabled}
-            hasMicrophonePermission={hasMicrophonePermission}
-            aeLockState={aeLockState}
-            aeLockBeforeRecording={aeLockBeforeRecording}
-            exposureEv={clampedExposure}
-            zoom={clampedZoom}
-            maxZoom={maxSupportedZoom}
-            canOperateAeLock={canOperateAeLock}
-            onSelectCaptureMode={mode => commitSetting({ captureMode: mode })}
-            onTogglePlacementGuide={() =>
-              commitSetting({ showPlacementGuide: !showPlacementGuide })
-            }
-            onToggleAutoPrepScan={() =>
-              commitSetting({ autoPrepScanEnabled: !autoPrepScanEnabled })
-            }
-            onToggleAudioRecording={() =>
-              commitSetting({
-                audioRecordingEnabled: !audioRecordingEnabled,
-              })
-            }
-            onToggleAeLockBeforeRecording={() =>
-              commitSetting({
-                aeLockBeforeRecording: !aeLockBeforeRecording,
-              })
-            }
-            onSelectAutoBrightness={handleSelectAutoBrightness}
-            onSelectLockBrightness={handleSelectLockBrightness}
-            onSelectExposureEv={ev =>
-              commitSetting({ preferredExposureEv: ev })
-            }
-            onSelectZoom={z => commitSetting({ preferredZoom: z })}
-            onRequestPermissions={requestPermissions}
-            onClose={() => setActiveFlyout(null)}
+            isRecording={isRecording}
+            isStopping={isStopping}
+            onSelectTab={handleSelectNavTab}
+            onToggleFlyout={handleToggleFlyout}
           />
 
-          {/* ミニマル下部ストリップ（エラー時・計量用途選択時・保存中/完了時のみ控えめに表示） */}
-          <BottomBrewHud
-            cameraStatus={status}
-            blockingReason={blockingReason}
-            recordingError={recordingError}
-            aeErrorMessage={aeErrorMessage}
-            measuredFpsNotice={measuredFpsNotice}
-            isRecording={isRecording}
-            savePipelineState={savePipelineState}
-            savePipelineMessage={savePipelineMessage}
-            weighingContext={weighingContext}
-            showWeighingPicker={
-              showWeighingPicker && scaleConnectionState === 'connected'
-            }
-            onSelectWeighingContext={purpose => {
-              setWeighingContext(purpose);
-              setShowWeighingPicker(false);
-            }}
-            beanOcrResult={beanOcrResult}
-            lastRecordedVideo={lastRecordedVideo}
-            onTriggerBeanScan={handleTriggerBeanScan}
-            onOpenLibrary={() => handleSelectNavTab('library')}
-            onRequestPermissions={requestPermissions}
-            onRetryCamera={retryCamera}
-          />
-        </Pressable>
+          {/* 全幅カメラビューファインダー（右インスペクター・偽モニター撤去で映像最大化） */}
+          <View style={styles.viewfinderStage}>
+            {hasCameraPermission && device && selectedFormat ? (
+              <Camera
+                ref={cameraRef}
+                style={StyleSheet.absoluteFill}
+                device={device}
+                format={selectedFormat}
+                fps={TARGET_FPS}
+                exposure={clampedExposure}
+                zoom={clampedZoom}
+                outputOrientation="device"
+                lowLightBoost={false}
+                videoHdr={false}
+                isActive={isCameraActive}
+                photo={true}
+                video={true}
+                audio={audioRecordingEnabled && hasMicrophonePermission}
+                onInitialized={onCameraInitialized}
+                onStarted={onCameraInitialized}
+                onPreviewStarted={onCameraInitialized}
+                onError={onCameraError}
+              />
+            ) : (
+              <View style={styles.viewfinderFallback}>
+                {!blockingReason && (
+                  <Text style={styles.fallbackTitle}>{statusMessage}</Text>
+                )}
+              </View>
+            )}
+
+            <Pressable
+              accessibilityRole="button"
+              accessible={!!device?.supportsFocus && hasCameraPermission}
+              accessibilityLabel="カメラの中央にフォーカス"
+              style={StyleSheet.absoluteFill}
+              onPress={handleViewfinderTap}
+            />
+            {/* タップフォーカスリング */}
+            {focusPoint ? (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.focusRing,
+                  {
+                    left: focusPoint.x - 28,
+                    top: focusPoint.y - 28,
+                  },
+                ]}
+              />
+            ) : null}
+
+            {/* 3領域細いコーナーガイド（録画中は自動非表示・OCR/TFLite と完全同一座標） */}
+            <PlacementGuideOverlay
+              visible={showPlacementGuide && status === 'ready'}
+              captureMode={captureMode}
+              isRecording={isRecording}
+              millStatus={millZoneStatus}
+              dripperStatus={dripperZoneStatus}
+              beansStatus={beansZoneStatus}
+            />
+
+            {/* 実動作設定フライアウト */}
+            <OptionFlyoutOverlay
+              activeFlyout={activeFlyout}
+              captureMode={captureMode}
+              showPlacementGuide={showPlacementGuide}
+              autoPrepScanEnabled={autoPrepScanEnabled}
+              audioRecordingEnabled={audioRecordingEnabled}
+              hasMicrophonePermission={hasMicrophonePermission}
+              aeLockState={aeLockState}
+              aeLockBeforeRecording={aeLockBeforeRecording}
+              exposureEv={clampedExposure}
+              zoom={clampedZoom}
+              maxZoom={maxSupportedZoom}
+              canOperateAeLock={canOperateAeLock}
+              onSelectCaptureMode={mode => commitSetting({ captureMode: mode })}
+              onTogglePlacementGuide={() =>
+                commitSetting({ showPlacementGuide: !showPlacementGuide })
+              }
+              onToggleAutoPrepScan={() =>
+                commitSetting({ autoPrepScanEnabled: !autoPrepScanEnabled })
+              }
+              onToggleAudioRecording={() =>
+                commitSetting({
+                  audioRecordingEnabled: !audioRecordingEnabled,
+                })
+              }
+              onToggleAeLockBeforeRecording={() =>
+                commitSetting({
+                  aeLockBeforeRecording: !aeLockBeforeRecording,
+                })
+              }
+              onSelectAutoBrightness={handleSelectAutoBrightness}
+              onSelectLockBrightness={handleSelectLockBrightness}
+              onSelectExposureEv={ev =>
+                commitSetting({ preferredExposureEv: ev })
+              }
+              onSelectZoom={z => commitSetting({ preferredZoom: z })}
+              onRequestPermissions={async () => {
+                if (await requestPermissions(true))
+                  commitSetting({ audioRecordingEnabled: true });
+              }}
+              onClose={() => setActiveFlyout(null)}
+            />
+
+            {/* ミニマル下部ストリップ（エラー時・計量用途選択時・保存中/完了時のみ控えめに表示） */}
+            <BottomBrewHud
+              cameraStatus={status}
+              blockingReason={blockingReason}
+              recordingError={recordingError}
+              aeErrorMessage={
+                aeErrorMessage
+                  ? '露出を固定できません。露出・ズームから再試行してください。'
+                  : null
+              }
+              measuredFpsNotice={measuredFpsNotice}
+              isRecording={isRecording}
+              savePipelineState={savePipelineState}
+              savePipelineMessage={savePipelineMessage}
+              weighingContext={weighingContext}
+              showWeighingPicker={
+                showWeighingPicker && scaleConnectionState === 'connected'
+              }
+              onSelectWeighingContext={purpose => {
+                setWeighingContext(purpose);
+                setShowWeighingPicker(false);
+              }}
+              beanOcrResult={beanOcrResult}
+              lastRecordedVideo={lastRecordedVideo}
+              onTriggerBeanScan={handleTriggerBeanScan}
+              onOpenLibrary={() => {
+                if (lastSaved.current && onOpenSaved)
+                  onOpenSaved(lastSaved.current);
+                else if (savePipelineState === 'error')
+                  Alert.alert(
+                    '保存できませんでした',
+                    '写真アプリで動画を確認し、端末の空き容量を確保してください。',
+                  );
+                else handleSelectNavTab('library');
+              }}
+              permissionDenied={
+                cameraPermission === 'denied' ||
+                cameraPermission === 'restricted'
+              }
+              onRequestPermissions={() => requestPermissions()}
+              onRetryCamera={retryCamera}
+            />
+          </View>
+          {!activeFlyout && (
+            <Shutter
+              recording={isRecording}
+              disabled={
+                isStopping ||
+                recordingStatus === 'starting' ||
+                (!isRecording && (!canRecord30Fps || targetFps !== TARGET_FPS))
+              }
+              onPress={handleToggleRecording}
+            />
+          )}
+        </View>
       </View>
 
       {/* 初回起動時のみの簡潔なオンボーディング（完了後は永続化され通常起動は即カメラ） */}
       <FirstLaunchOnboardingModal
-        visible={settingsLoaded && !onboardingCompleted}
-        hasCameraPermission={hasCameraPermission}
-        hasMicrophonePermission={hasMicrophonePermission}
-        onRequestPermissions={requestPermissions}
-        onComplete={() => commitSetting({ onboardingCompleted: true })}
+        visible={showGuide}
+        onComplete={() => {
+          commitSetting({ onboardingCompleted: true });
+          if (cameraPermission === 'not-determined') requestPermissions();
+        }}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (APP_THEME: Palette) => StyleSheet.create({
   appRoot: {
     flex: 1,
     flexDirection: 'column',
-    backgroundColor: BREW_THEME.ink,
+    backgroundColor: APP_THEME.black,
   },
   workspace: {
     flex: 1,
@@ -1452,12 +1595,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
-  fallbackBody: {
-    color: BREW_THEME.oatmeal,
-    fontSize: 12,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
   focusRing: {
     position: 'absolute',
     width: 56,
@@ -1469,3 +1606,5 @@ const styles = StyleSheet.create({
     zIndex: 12,
   },
 });
+
+const useStyles = createThemedStyles(makeStyles);

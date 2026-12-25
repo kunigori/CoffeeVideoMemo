@@ -69,14 +69,16 @@
 
 ### 2.4 MEDIA / RECORD / MAP / SETTINGS
 
+UI改修の検証はJestとiPhone 16 Proシミュレーターを使用。初回案内、権限拒否時の撮影画面、ライブラリ、地図、設定の遷移を確認。通常版と別の識別子で合成MP4を再生し、一時停止、全画面、縦横切替、メモ・豆情報シートの表示を確認。実動画・スケール・触覚・VoiceOverの操作と端末ごとのレイアウトは実機検証対象。
+
 | 機能 | 実装到達段階 | iOS 実機検証 | Android 実機検証 | 実呼び出し元・根拠 |
 | --- | --- | --- | --- | --- |
 | MEDIA 原本 MP4 実再生・非破壊オーバーレイ・チャプター・ハイライト | **統合テスト済み** | 未検証 | 未検証 | `LibraryScreen.tsx` → `StaggerPlaybackOverlay.tsx` / `BrewCurveChart.tsx` / `brewVideoEdits.ts` |
-| RECORD 24種工程タイムライン編集（追加/種別変更/開始終了時刻/論理削除）＆動画再生位置連動 | **統合テスト済み** | 未検証 | 未検証 | `LibraryScreen.tsx`（再生位置連動バー・再解析ボタン）→ `RecordMetadataEditor.tsx` → `addProcessEventByUser` / `updateProcessEventByUser` / `deleteProcessEventByUser` / `updateSessionExtendedDetails` |
+| RECORD 24種工程タイムライン編集（追加/種別変更/開始終了時刻/論理削除）＆動画再生位置連動 | **統合テスト済み** | 未検証 | 未検証 | `LibraryScreen.tsx`（再生位置連動バー・編集シート）→ `RecordMetadataEditor.tsx` → `addProcessEventByUser` / `updateProcessEventByUser` / `deleteProcessEventByUser` / `updateSessionExtendedDetails` |
 | オフライン動画書き出し合成 | **アプリ接続済み（iOSのみ） / 未実装（Android）** | 未検証 | 未実装 | iOS は `AVVideoCompositionCoreAnimationTool`＋`ph://` 解決済。Android は UI 上で未対応を正直に表示 |
 | MAP（ロースター / 農園・拠点ピン切替） | **統合テスト済み** | 部分確認（Apple Maps フォールバック確認済、Google Maps 未検証） | 未検証 | `MapScreen.tsx` → `mapProjection.ts`（ID基準統計・デモ公開記録明示） |
-| 公開設定・Wi-Fi 自動アップロードキュー | **ダミー・モック** | — | — | ローカル JSON の状態切替のみ。バックエンド未構築 |
-| SETTINGS & 開発者診断ログ | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（ユーザー設定と開発者モード分離） |
+| 公開設定・Wi-Fi 自動アップロードキュー | **ダミー・モック** | — | — | バックエンド未構築。過去の設定値は保持し、通常画面での切替は非表示 |
+| SETTINGS & 開発者診断ログ | **統合テスト済み** | 未検証 | 未検証 | `SettingsScreen.tsx`（開発ビルドのみ診断・再解析を表示） |
 
 ---
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, AppStateStatus } from 'react-native';
+import { Alert, Linking, AppState, AppStateStatus } from 'react-native';
 import {
   Camera,
   CameraDevice,
@@ -98,7 +98,7 @@ export interface UseCameraConfigResult {
   blockingReason: string | null;
   cameraError: string | null;
   canRecord30Fps: boolean;
-  requestPermissions: () => Promise<void>;
+  requestPermissions: (microphone?: boolean) => Promise<boolean>;
   onCameraInitialized: () => void;
   onCameraError: (error: CameraRuntimeError) => void;
   retryCamera: () => void;
@@ -133,45 +133,46 @@ export function useCameraConfig(
     setMicrophonePermission(Camera.getMicrophonePermissionStatus());
   }, []);
 
-  const requestPermissions = useCallback(async () => {
-    setIsRequestingPermission(true);
-    try {
-      const currentCam = Camera.getCameraPermissionStatus();
-      if (currentCam !== 'granted') {
-        const nextCam = await Camera.requestCameraPermission();
-        setCameraPermission(nextCam);
-      } else {
-        setCameraPermission(currentCam);
+  const requestPermissions = useCallback(
+    async (microphone = false) => {
+      const current = microphone
+        ? Camera.getMicrophonePermissionStatus()
+        : Camera.getCameraPermissionStatus();
+      if (current === 'granted') {
+        syncPermissions();
+        return true;
       }
-
-      const currentMic = Camera.getMicrophonePermissionStatus();
-      if (currentMic !== 'granted') {
-        const nextMic = await Camera.requestMicrophonePermission();
-        setMicrophonePermission(nextMic);
-      } else {
-        setMicrophonePermission(currentMic);
+      if (current !== 'not-determined') {
+        try {
+          await Linking.openSettings();
+        } catch {
+          Alert.alert(
+            '設定を開けません',
+            '端末の設定からアクセスを許可してください。',
+          );
+        }
+        return false;
       }
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'カメラまたはマイクの権限要求に失敗しました。';
-      setCameraError(message);
-    } finally {
-      setIsRequestingPermission(false);
-    }
-  }, []);
-
-  // 初回マウント時に未決定の権限を要求
-  useEffect(() => {
-    const camStatus = Camera.getCameraPermissionStatus();
-    const micStatus = Camera.getMicrophonePermissionStatus();
-    if (camStatus === 'not-determined' || micStatus === 'not-determined') {
-      requestPermissions().catch(() => {
-        // requestPermissions内でエラー処理済み
-      });
-    }
-  }, [requestPermissions]);
+      if (!microphone) setIsRequestingPermission(true);
+      try {
+        const result = microphone
+          ? await Camera.requestMicrophonePermission()
+          : await Camera.requestCameraPermission();
+        if (microphone) setMicrophonePermission(result);
+        else setCameraPermission(result);
+        return result === 'granted';
+      } catch {
+        Alert.alert(
+          'アクセスを確認できません',
+          '端末の設定を確認してください。',
+        );
+        return false;
+      } finally {
+        if (!microphone) setIsRequestingPermission(false);
+      }
+    },
+    [syncPermissions],
+  );
 
   // アプリのフォアグラウンド/バックグラウンド監視
   // バックグラウンド時は isAppActive=false により Camera の isActive=false となり安全に停止する。
@@ -261,7 +262,7 @@ export function useCameraConfig(
     statusMessage: string;
     blockingReason: string | null;
   } => {
-    if (isRequestingPermission || cameraPermission === 'not-determined') {
+    if (isRequestingPermission) {
       return {
         status: 'checking-permission',
         statusMessage: 'カメラ権限を確認中...',
@@ -272,9 +273,11 @@ export function useCameraConfig(
     if (!hasCameraPermission) {
       return {
         status: 'permission-denied',
-        statusMessage: 'カメラ権限が拒否されています',
+        statusMessage: 'カメラへのアクセスが必要です',
         blockingReason:
-          'カメラへのアクセスが許可されていません。OSの設定画面からカメラ権限を許可してください。',
+          cameraPermission === 'not-determined'
+            ? '撮影にはカメラを許可してください。'
+            : '設定でカメラへのアクセスを許可してください。',
       };
     }
 
@@ -291,8 +294,7 @@ export function useCameraConfig(
       return {
         status: 'unsupported-fps',
         statusMessage: '30fps非対応デバイス',
-        blockingReason:
-          'このカメラは30fps録画に対応していません（仕様により24fpsや60fpsへの自動フォールバックは行いません）。',
+        blockingReason: '30fpsに対応する端末で撮影してください。',
       };
     }
 
@@ -300,7 +302,7 @@ export function useCameraConfig(
       return {
         status: 'error',
         statusMessage: 'カメラエラーが発生しました',
-        blockingReason: cameraError,
+        blockingReason: 'ほかのカメラアプリを閉じて再試行してください。',
       };
     }
 

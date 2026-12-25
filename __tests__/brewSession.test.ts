@@ -853,6 +853,18 @@ describe('brewSession domain, repository & mapProjection', () => {
       'file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/BrewSessions/brew_legacy_v1_001/thumbnail.jpg',
     );
 
+    const original = report.sessions[0]!;
+    const localPath = 'BrewSessions/brew_legacy_v1_001/video.mp4';
+    await memAdapter.saveSessionJson(original.sessionId, JSON.stringify({
+      ...original, video: {...original.video, localPath},
+    }));
+    const restored = (await loadAllLocalBrewSessions())[0]!;
+    expect(restored.video.localPath).toBe('file:///memory-test/' + localPath);
+    await saveBrewSession(restored);
+    expect((await memAdapter.readAllSessionsJson()).some(json =>
+      json.includes(localPath) && !json.includes('file:///memory-test/' + localPath),
+    )).toBe(true);
+
     // [Case 14] アプリ設定の永続化と再読込復元
     setAppSettingsStorageAdapter(createMemoryAppSettingsAdapter());
     await saveAppSettings({

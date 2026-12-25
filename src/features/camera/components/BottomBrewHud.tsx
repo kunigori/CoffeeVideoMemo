@@ -1,5 +1,11 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import type { WeighingPurpose } from '../../../domain/timemoreScaleProtocol';
 import { BREW_THEME } from '../constants';
 import type { CameraReadyStatus } from '../hooks/useCameraConfig';
@@ -26,6 +32,7 @@ export const WEIGHING_PURPOSE_ORDER: readonly WeighingPurpose[] = [
 ] as const;
 
 export interface BottomBrewHudProps {
+  permissionDenied?: boolean;
   cameraStatus: CameraReadyStatus;
   blockingReason: string | null;
   recordingError: string | null;
@@ -53,6 +60,7 @@ export interface BottomBrewHudProps {
  * - 待機時は控えめな「スキャン」チップ・認識済み豆名・録画完了通知のみを最小スペースで表示する。
  */
 export function BottomBrewHud({
+  permissionDenied,
   cameraStatus,
   blockingReason,
   recordingError,
@@ -83,104 +91,131 @@ export function BottomBrewHud({
   return (
     <View style={styles.overlayBottom} pointerEvents="box-none">
       {showWeighingPicker && onSelectWeighingContext ? (
-        <View style={styles.weighingPickerBar}>
-          <Text style={styles.weighingPickerLabel}>計量用途:</Text>
+        <ScrollView horizontal contentContainerStyle={styles.weighingPickerBar}>
+          <Text maxFontSizeMultiplier={1.8} style={styles.weighingPickerLabel}>
+            計量用途:
+          </Text>
           <View style={styles.weighingChipRow}>
             {WEIGHING_PURPOSE_ORDER.map(purpose => {
               const selected = weighingContext === purpose;
               return (
                 <TouchableOpacity
                   key={purpose}
+                  accessibilityState={{ selected }}
                   accessibilityRole="button"
                   accessibilityLabel={`計量用途を${WEIGHING_PURPOSE_SHORT_LABELS[purpose]}に設定`}
                   style={[
                     styles.weighingChip,
                     selected && styles.weighingChipActive,
                   ]}
-                  onPress={() => onSelectWeighingContext(purpose)}>
+                  onPress={() => onSelectWeighingContext(purpose)}
+                >
                   <Text
+                    maxFontSizeMultiplier={1.8}
                     style={[
                       styles.weighingChipText,
                       selected && styles.weighingChipTextActive,
-                    ]}>
+                    ]}
+                  >
                     {WEIGHING_PURPOSE_SHORT_LABELS[purpose]}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-        </View>
+        </ScrollView>
       ) : null}
 
       {alertMessage ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText} numberOfLines={2}>
+        <ScrollView
+          style={styles.alertContainer}
+          contentContainerStyle={styles.errorBanner}
+        >
+          <Text
+            maxFontSizeMultiplier={1.8}
+            accessibilityRole="alert"
+            style={styles.errorText}
+          >
             {alertMessage}
           </Text>
           {cameraStatus === 'permission-denied' ? (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel="カメラ権限を許可する"
+              accessibilityLabel={
+                permissionDenied ? '設定を開く' : 'カメラを許可'
+              }
               style={styles.bannerActionBtn}
-              onPress={onRequestPermissions}>
-              <Text style={styles.bannerActionText}>権限許可</Text>
+              onPress={onRequestPermissions}
+            >
+              <Text maxFontSizeMultiplier={1.8} style={styles.bannerActionText}>
+                {permissionDenied ? '設定を開く' : 'カメラを許可'}
+              </Text>
             </TouchableOpacity>
           ) : cameraStatus === 'error' ? (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="カメラを再試行する"
               style={styles.bannerActionBtn}
-              onPress={onRetryCamera}>
-              <Text style={styles.bannerActionText}>再試行</Text>
+              onPress={onRetryCamera}
+            >
+              <Text maxFontSizeMultiplier={1.8} style={styles.bannerActionText}>
+                再試行
+              </Text>
             </TouchableOpacity>
           ) : null}
-        </View>
+        </ScrollView>
       ) : null}
 
       {!isRecording ? (
         <View style={styles.pillRow} pointerEvents="box-none">
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="豆袋・器具をスキャン"
-            activeOpacity={0.82}
-            disabled={isScanning}
-            style={[
-              styles.scanChip,
-              bagScanned && styles.scanChipMatched,
-            ]}
-            onPress={onTriggerBeanScan}>
-            <Text
-              style={[
-                styles.scanChipText,
-                bagScanned && styles.scanChipTextMatched,
-              ]}
-              numberOfLines={1}>
-              {isScanning
-                ? '認識中...'
-                : bagScanned
-                  ? '○ 豆袋を読取（RECORDで確認）'
+          {!alertMessage && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="豆袋・器具をスキャン"
+              activeOpacity={0.82}
+              disabled={isScanning}
+              style={[styles.scanChip, bagScanned && styles.scanChipMatched]}
+              onPress={onTriggerBeanScan}
+            >
+              <Text
+                maxFontSizeMultiplier={1.8}
+                style={[
+                  styles.scanChipText,
+                  bagScanned && styles.scanChipTextMatched,
+                ]}
+                numberOfLines={1}
+              >
+                {isScanning
+                  ? '認識中...'
+                  : bagScanned
+                  ? '✓ 豆袋を読み取りました'
                   : beanOcrResult?.state === 'unmatched'
-                    ? '○ 文字を読取（RECORDで確認）'
-                    : '豆・器具スキャン'}
-            </Text>
-          </TouchableOpacity>
+                  ? '文字を確認・再スキャン'
+                  : beanOcrResult
+                  ? '豆・器具を再スキャン'
+                  : '豆・器具をスキャン'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {savePipelineState === 'saving' ? (
             <View
               accessibilityLabel="録画データ保存中"
-              style={styles.savingPill}>
-              <Text style={styles.savingPillText} numberOfLines={1}>
+              style={styles.savingPill}
+            >
+              <Text maxFontSizeMultiplier={1.8} style={styles.savingPillText}>
                 {savePipelineMessage ?? '保存中...'}
               </Text>
             </View>
           ) : savePipelineState === 'analyzing' ? (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel="保存済み・解析中の記録一覧を開く"
+              accessibilityLabel="保存済み・解析中の記録を開く"
               activeOpacity={0.82}
               style={styles.savingPill}
-              onPress={onOpenLibrary}>
-              <Text style={styles.savingPillText} numberOfLines={1}>
+              onPress={onOpenLibrary}
+            >
+              <Text maxFontSizeMultiplier={1.8} style={styles.savingPillText}>
                 {savePipelineMessage ?? '保存済 • 解析中...'}
               </Text>
             </TouchableOpacity>
@@ -191,8 +226,12 @@ export function BottomBrewHud({
               accessibilityLabel="保存エラー詳細を確認するため記録一覧を開く"
               activeOpacity={0.82}
               style={styles.saveErrorPill}
-              onPress={onOpenLibrary}>
-              <Text style={styles.saveErrorPillText} numberOfLines={1}>
+              onPress={onOpenLibrary}
+            >
+              <Text
+                maxFontSizeMultiplier={1.8}
+                style={styles.saveErrorPillText}
+              >
                 {savePipelineMessage ?? '一部保存失敗あり'}
               </Text>
             </TouchableOpacity>
@@ -202,8 +241,13 @@ export function BottomBrewHud({
               accessibilityLabel="記録一覧を開く"
               activeOpacity={0.82}
               style={styles.savedToast}
-              onPress={onOpenLibrary}>
-              <Text style={styles.savedToastText} numberOfLines={1}>
+              onPress={onOpenLibrary}
+            >
+              <Text
+                maxFontSizeMultiplier={1.8}
+                style={styles.savedToastText}
+                numberOfLines={1}
+              >
                 {savePipelineMessage ?? '保存完了'} (
                 {lastRecordedVideo.durationSec.toFixed(1)}s)
                 {measuredFpsNotice ? ` • ${measuredFpsNotice}` : ''}
@@ -211,7 +255,11 @@ export function BottomBrewHud({
             </TouchableOpacity>
           ) : measuredFpsNotice ? (
             <View style={styles.noticePill}>
-              <Text style={styles.noticePillText} numberOfLines={1}>
+              <Text
+                maxFontSizeMultiplier={1.8}
+                style={styles.noticePillText}
+                numberOfLines={1}
+              >
                 {measuredFpsNotice}
               </Text>
             </View>
@@ -224,14 +272,17 @@ export function BottomBrewHud({
 
 const styles = StyleSheet.create({
   overlayBottom: {
+    maxHeight: '94%',
     position: 'absolute',
     left: 12,
-    right: 12,
+    right: 82,
     bottom: 10,
     gap: 6,
     zIndex: 15,
   },
+  alertContainer: { flexShrink: 1 },
   errorBanner: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -244,12 +295,15 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   errorText: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 220,
     color: BREW_THEME.ivory,
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '700',
   },
   bannerActionBtn: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: BREW_THEME.cobalt,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -257,16 +311,19 @@ const styles = StyleSheet.create({
   },
   bannerActionText: {
     color: '#ffffff',
-    fontSize: 11.5,
+    fontSize: 15,
     fontWeight: '800',
   },
   pillRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   scanChip: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: 'rgba(25, 25, 23, 0.78)',
     borderWidth: 1,
     borderColor: BREW_THEME.edge,
@@ -281,13 +338,15 @@ const styles = StyleSheet.create({
   },
   scanChipText: {
     color: BREW_THEME.oatmeal,
-    fontSize: 11.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   scanChipTextMatched: {
     color: BREW_THEME.acid,
   },
   savedToast: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: 'rgba(25, 25, 23, 0.84)',
     borderWidth: 1,
     borderColor: BREW_THEME.cobalt2,
@@ -298,10 +357,12 @@ const styles = StyleSheet.create({
   },
   savedToastText: {
     color: BREW_THEME.ivory,
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: '700',
   },
   savingPill: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: 'rgba(40, 85, 217, 0.25)',
     borderWidth: 1,
     borderColor: BREW_THEME.cobalt2,
@@ -312,10 +373,12 @@ const styles = StyleSheet.create({
   },
   savingPillText: {
     color: BREW_THEME.ivory,
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: '800',
   },
   saveErrorPill: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: 'rgba(229, 75, 53, 0.24)',
     borderWidth: 1,
     borderColor: BREW_THEME.verm,
@@ -326,7 +389,7 @@ const styles = StyleSheet.create({
   },
   saveErrorPillText: {
     color: BREW_THEME.ivory,
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: '800',
   },
   weighingPickerBar: {
@@ -343,7 +406,7 @@ const styles = StyleSheet.create({
   },
   weighingPickerLabel: {
     color: BREW_THEME.soft,
-    fontSize: 10.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   weighingChipRow: {
@@ -352,6 +415,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   weighingChip: {
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: BREW_THEME.panel2,
     borderWidth: 1,
     borderColor: BREW_THEME.edge,
@@ -365,7 +430,7 @@ const styles = StyleSheet.create({
   },
   weighingChipText: {
     color: BREW_THEME.oatmeal,
-    fontSize: 10.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   weighingChipTextActive: {
@@ -383,7 +448,7 @@ const styles = StyleSheet.create({
   },
   noticePillText: {
     color: BREW_THEME.oatmeal,
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: '600',
   },
 });

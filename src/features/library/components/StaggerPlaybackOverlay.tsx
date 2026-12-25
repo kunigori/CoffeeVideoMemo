@@ -1,3 +1,5 @@
+import { beanTitle, stageTitle } from '../recordLabels';
+import { useReducedMotion } from '../../../shared/feedback';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -31,21 +33,30 @@ export function StaggerPlaybackOverlay({
   session,
   timeline,
 }: StaggerPlaybackOverlayProps): React.JSX.Element | null {
+  const reduce = useReducedMotion();
   const animPhase = useRef(new Animated.Value(1)).current;
   const animMetrics = useRef(new Animated.Value(1)).current;
   const animBean = useRef(new Animated.Value(1)).current;
 
-  const phaseKey = `${session.sessionId}_${timeline.activePourIndex ?? 'none'}_${timeline.phase}`;
+  const phaseKey = `${session.sessionId}_${
+    timeline.activePourIndex ?? 'none'
+  }_${timeline.phase}`;
 
   useEffect(() => {
     if (!visible) {
+      return;
+    }
+    if (reduce) {
+      animPhase.setValue(1);
+      animMetrics.setValue(1);
+      animBean.setValue(1);
       return;
     }
     animPhase.setValue(0);
     animMetrics.setValue(0);
     animBean.setValue(0);
 
-    Animated.stagger(75, [
+    const animation = Animated.stagger(75, [
       Animated.timing(animPhase, {
         toValue: 1,
         duration: 240,
@@ -61,8 +72,10 @@ export function StaggerPlaybackOverlay({
         duration: 280,
         useNativeDriver: true,
       }),
-    ]).start();
-  }, [phaseKey, visible, animPhase, animMetrics, animBean]);
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [reduce, phaseKey, visible, animPhase, animMetrics, animBean]);
 
   if (!visible) {
     return null;
@@ -88,11 +101,13 @@ export function StaggerPlaybackOverlay({
         ]}>
         <View style={styles.phaseBadge}>
           <View style={styles.phaseDot} />
-          <Text style={styles.phaseBadgeText}>{timeline.activePourLabel}</Text>
+          <Text style={styles.phaseBadgeText}>
+            {stageTitle(timeline.activePourLabel)}
+          </Text>
         </View>
 
         <View style={styles.timerBadge}>
-          <Text style={styles.timerLabel}>BREW TIME</Text>
+          <Text style={styles.timerLabel}>抽出時間</Text>
           <Text style={styles.timerValue}>
             {formatMmSs(timeline.brewElapsedMs)}
           </Text>
@@ -117,7 +132,7 @@ export function StaggerPlaybackOverlay({
             },
           ]}>
           <View style={styles.metricCol}>
-            <Text style={styles.metricKey}>WEIGHT</Text>
+            <Text style={styles.metricKey}>重量</Text>
             <Text style={styles.metricVal}>
               {timeline.weightGrams.toFixed(1)}
               <Text style={styles.metricUnit}> g</Text>
@@ -125,7 +140,7 @@ export function StaggerPlaybackOverlay({
           </View>
           <View style={styles.metricDivider} />
           <View style={styles.metricCol}>
-            <Text style={styles.metricKey}>FLOW RATE</Text>
+            <Text style={styles.metricKey}>流速</Text>
             <Text style={[styles.metricVal, styles.metricValAccent]}>
               {timeline.flowRateGramsPerSec.toFixed(1)}
               <Text style={styles.metricUnit}> g/s</Text>
@@ -152,10 +167,12 @@ export function StaggerPlaybackOverlay({
             {session.roaster.name}
           </Text>
           <Text style={styles.beanSummary} numberOfLines={1}>
-            {session.beans.displaySummary}
+            {beanTitle(session)}
           </Text>
           <Text style={styles.beanMeta} numberOfLines={1}>
-            {session.beans.country} / {session.farm.name}
+            {[session.beans.country, session.farm.name]
+              .filter(value => value !== 'UNKNOWN' && value !== '未登録農園')
+              .join(' / ')}
           </Text>
         </Animated.View>
       </View>
@@ -197,7 +214,7 @@ const styles = StyleSheet.create({
   },
   phaseBadgeText: {
     color: APP_THEME.ivory,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
@@ -212,13 +229,13 @@ const styles = StyleSheet.create({
   },
   timerLabel: {
     color: APP_THEME.textMuted,
-    fontSize: 7,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 1,
   },
   timerValue: {
     color: APP_THEME.ivory,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
     fontFamily: 'Courier',
     fontVariant: ['tabular-nums'],
@@ -245,7 +262,7 @@ const styles = StyleSheet.create({
   },
   metricKey: {
     color: APP_THEME.textMuted,
-    fontSize: 7.5,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
@@ -260,7 +277,7 @@ const styles = StyleSheet.create({
     color: APP_THEME.acidLime,
   },
   metricUnit: {
-    fontSize: 10,
+    fontSize: 13,
     color: APP_THEME.beige,
   },
   metricDivider: {
@@ -280,18 +297,18 @@ const styles = StyleSheet.create({
   },
   beanRoaster: {
     color: APP_THEME.brown,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   beanSummary: {
     color: APP_THEME.black,
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   beanMeta: {
     color: APP_THEME.charcoal,
-    fontSize: 8.5,
+    fontSize: 13,
     fontWeight: '600',
   },
 });
